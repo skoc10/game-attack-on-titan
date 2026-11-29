@@ -87,6 +87,8 @@ export const CFG = {
   // `seek` m içindeki düşmanları bulur, yumruğu formun yumruğunun `dmg` katı vurur.
   // İşaret fişeği: sandıktan `perCrate` çıkar (en çok `max`, başta `start`); `range` m'ye kadar atılır, `burn` sn yanar.
   // Yandığı yerin `radius` m çevresindeki devler oraya yürür; av `notice` m'den yakına gelince ona döner.
+  // Kükreyiş süreleri (sn): Canavar Dev'in buyruğu, düşman dönüşümcünün kükremesi, oyuncunun dev formu.
+  roar: { giant: 1.8, shifter: 1.3, titan: 1.6, inhale: 0.3 },
   flare: { start: 1, max: 5, perCrate: 2, range: 160, speed: 55, gravity: 30, burn: 14, radius: 320, notice: 28 },
   // Beceri ağacı: Çevik Adım hız katı, Derin Nefes gaz katı, Kaçış hızı/dokunulmazlık/bekleme/gaz,
   // Kol Kesme'de kolların yeniden çıkma süresi, Girdap'ın erişimi, süresi ve beklemesi.

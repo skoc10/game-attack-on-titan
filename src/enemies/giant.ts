@@ -72,6 +72,9 @@ export class Giant {
   raid: { x: number; z: number; r: number; siege: boolean; march?: boolean } | null = null;
   /** Sura toslayışı sürüyor: sura değdiği an gedik açılır. */
   breaching = false;
+  /** Kükreyiş: kalan süre ve sıradaki ses halkasına kalan süre (gövde kükreme duruşunda kalır). */
+  roarT = 0;
+  private roarRingT = 0;
   /** İşaret fişeği: yandığı yer ve kalan süre; o sürece dev oraya yürür (av çok yakına gelmedikçe). */
   private lureX = 0;
   private lureZ = 0;
@@ -248,6 +251,37 @@ export class Giant {
 
   get alive() {
     return this.state !== 'dead';
+  }
+
+  /** Kükreyişi başlatır: `t` sn sürer; gövde kükreme duruşuna geçer, ağızdan buhar ve ses halkaları yayılır. */
+  roar(game: Game, t: number) {
+    this.roarT = t;
+    this.roarRingT = 0;
+    const d = Math.hypot(game.player.pos.x - this.pos.x, game.player.pos.z - this.pos.z);
+    game.shakeCam(Math.max(0, 1 - d / (this.h * 12)));
+  }
+
+  /** Kükreyişin efektleri: ağızdan öne fışkıran buhar, yayılan ses halkaları, ayakların çevresinde kalkan toz. */
+  private roarFx(dt: number, game: Game) {
+    this.roarT -= dt;
+    const fx = Math.sin(this.yaw + this.lookYaw);
+    const fz = Math.cos(this.yaw + this.lookYaw);
+    this.body.jaw.getWorldPosition(v);
+    v.x += fx * this.h * 0.04;
+    v.z += fz * this.h * 0.04;
+    for (let i = 0; i < 2; i++) {
+      const sp = 6 + this.h * 0.6;
+      game.particles.emit(v.x, v.y, v.z, fx * sp + (Math.random() - 0.5) * 4, 1 + Math.random() * 3, fz * sp + (Math.random() - 0.5) * 4, 0.7, 0xece6da, 0, 0.6 + this.h * 0.05, 0.4);
+    }
+    this.roarRingT -= dt;
+    if (this.roarRingT <= 0) {
+      this.roarRingT = 0.28;
+      game.rings.spawn(v.x, v.y, v.z, this.h * 1.6 + 8, 0xfff0d8, 0.45);
+      game.rings.spawn(this.pos.x, this.pos.y + 0.3, this.pos.z, this.h * 1.2 + 6, 0xb8ab92, 0.6);
+      game.smoke.burst(v.set(this.pos.x, this.pos.y + 0.5, this.pos.z), 6, 6 + this.h * 0.3, 1.4, 0xa39a86, this.h * 0.3, 1, 2 + this.h * 0.15, 1.6);
+      const d = Math.hypot(game.player.pos.x - this.pos.x, game.player.pos.z - this.pos.z);
+      game.shakeCam(Math.max(0, 0.6 - d / (this.h * 14)));
+    }
   }
 
   /** İşaret fişeğinin yandığı yere yönelir. */
@@ -761,6 +795,7 @@ export class Giant {
     }
     if (this.attackKind === 'command') {
       this.commandCd = 26 + Math.random() * 8;
+      this.roar(game, CFG.roar.giant);
       game.onCommand(this);
       return false;
     }
@@ -857,6 +892,7 @@ export class Giant {
       }
     }
     if (this.lureT > 0) this.lureT -= dt;
+    if (this.roarT > 0) this.roarFx(dt, game);
     if (this.commandT > 0) {
       this.commandT -= dt;
       // Buyruk altındaki devin başının üstünde kızıl kıvılcımlar.
@@ -1171,7 +1207,8 @@ export class Giant {
         break;
       }
       case 'recover':
-        if (this.stateT > 0.8) this.setState('chase');
+        // Kükreyen dev kükreyişi bitene dek yerinde kalır.
+        if (this.stateT > 0.8 && this.roarT <= 0) this.setState('chase');
         break;
       case 'stunned':
         if (this.stateT > this.stunDur) this.setState('chase');
@@ -1344,6 +1381,7 @@ export class Giant {
       case 'stun': {
         // Kükreme: sarsıcı ses dalgası avı savurur, kancaları koparır.
         const r = ab.radius * 0.6;
+        this.roar(game, CFG.roar.shifter);
         game.audio.roar();
         game.shakeCam(0.4 + near);
         game.rings.spawn(this.pos.x, this.pos.y, this.pos.z, r, f.color, 0.7);
@@ -1678,13 +1716,23 @@ export class Giant {
             jawOpen = 0.5;
           }
         } else if (this.attackKind === 'command') {
-          // Buyruk: baş geride, ağız sonuna kadar açık, kollar iki yana açılmış.
-          headX = -0.65;
-          jawOpen = 1;
-          aL = aR = 0.35;
-          armInR = 0.9;
-          armZL = -0.9;
-          tiltX = -0.18;
+          // Buyruk: önce eğilip derin nefes alır (omuzlar kalkar), sonra doğrulup geriye yaslanır, ağzını açar.
+          if (this.stateT < 0.75) {
+            const t = this.stateT / 0.75;
+            headX = 0.45 * t;
+            tiltX = 0.3 * t;
+            aL = aR = 0.25;
+            jawOpen = 0.15;
+            lL = -0.2;
+            lR = 0.2;
+          } else {
+            headX = -0.5;
+            jawOpen = 0.7;
+            aL = aR = 0.35;
+            armInR = 0.9;
+            armZL = -0.9;
+            tiltX = -0.12;
+          }
         } else if (this.attackKind === 'charge') {
           // Tos hazırlığı: baş eğik, omuzlar önde, bir ayak geride toprağı eşeler.
           tiltX = 0.55;
@@ -1836,6 +1884,20 @@ export class Giant {
           tiltX = 0.45;
         }
         break;
+    }
+    if (this.roarT > 0 && this.state !== 'dead' && this.state !== 'held' && this.state !== 'downed') {
+      // Kükreyiş: göğüs dışarı, baş geride, çene sonuna kadar açık, kollar iki yana açılmış ve gergin; gövde titrer.
+      const sh = Math.sin(this.stateT * 55) * 0.04;
+      headX = -0.7 + sh;
+      tiltX = -0.22 + sh;
+      jawOpen = 1;
+      aL = aR = 0.45;
+      elbowL = elbowR = -0.9;
+      armInR = 1.1;
+      armZL = -1.1;
+      lL = -0.25;
+      lR = 0.25;
+      jawRate = 30;
     }
     if (this.state === 'held') {
       // Ağızda çabalama: kollar savrulur, bacaklar tepinir, baş sarkık.
