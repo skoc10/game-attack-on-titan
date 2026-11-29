@@ -235,6 +235,11 @@ Her öldürdüğün dev **beceri puanı** verir: sıradan dev 1, seçkin dev ya 
 | Kılıç | **Kol Kesme** | 4 | — | Devin önkoluna değen savruş kollarını koparır: dev sendeler, elindeki avı bırakır; 12 saniye seni tutamaz, vuramaz, kaya atamaz (kopan yerden buhar tüter, sonra kollar yeniden çıkar). Bölüm sonu devleri ve dönüşümcülerde işlemez |
 | Kılıç | **Girdap** (`Z`) | 6 | Kol Kesme | Yerinde dönerek 3,4 m çevrendeki her devin ensesini, bacağını ve kolunu kesersin; 3,5 sn bekleme |
 
+## Kükreme animasyonları
+
+- **Dev formunda kükreyince** (Kükreme gücü olan formlar): önce gövde öne eğilip derin nefes alır, omuzlar kalkar. Sonra göğüs dışarı, baş geride, çene sonuna kadar açık, kollar iki yana gergin kükrer ve gövde titrer. Ağzından ileri buhar fışkırır, ağız hizasından ses halkaları ve ayaklarının çevresinden toz halkaları yayılır, ekran sarsılır. Çıldırmışken halkalar kızıldır.
+- **Canavar Dev'in buyruğu:** önce eğilip nefes alır, sonra geriye yaslanıp kollarını iki yana açar ve 1,8 saniye kükrer; o sırada yerinden kımıldamaz. Düşman dönüşümcülerin kükremesi de aynı duruşla 1,3 saniye sürer.
+
 ## Kan soyları
 
 Bazı karakterlerin kanında özgün bir soy vardır (karakter kartında yazar):

@@ -61,6 +61,9 @@ export class TitanForm {
   /** Bu yumruğun süresi, hasar çarpanı, sersemletmesi ve seri bitirici olup olmadığı. */
   private punchDur = 0.5;
   private punchMult = 1;
+  /** Kükreyiş: kalan süre ve efekt zamanlayıcısı (önce nefes alır, sonra kükrer). */
+  roarT = 0;
+  private roarFxT = 0;
   /** Çıldırma modu açık mı (bar yarıya inince; dönüşüm bitene dek sürer). */
   berserk = false;
   private rageSteamT = 0;
@@ -152,6 +155,7 @@ export class TitanForm {
     this.heat = 0;
     this.heatT = 0;
     this.setBerserk(false);
+    this.roarT = 0;
     this.kickT = -1;
     this.kickCd = 0;
     this.jumped = false;
@@ -584,7 +588,11 @@ export class TitanForm {
         g.shakeCam(ab.fill ? 1.4 : 1);
         this.ring(p, ab.radius * 0.8, H * 0.85, this.def.color);
         // Taç Soyu: kükreyiş (ışık ya da sis değil) bazen yanında dost dönüşümcüleri uyandırır.
-        if (ab.name.includes('Kükre')) g.blood.onRoar();
+        if (ab.name.includes('Kükre')) {
+          g.blood.onRoar();
+          this.roarT = CFG.roar.titan;
+          this.roarFxT = 0;
+        }
         if (ab.fill) {
           // Haykırış: dev barı sonuna kadar dolar; ikinci, daha geniş bir halka yayılır.
           g.meter.value = g.meter.max;
@@ -673,6 +681,36 @@ export class TitanForm {
         g.audio.swing();
         break;
       }
+    }
+  }
+
+  /** Kükreyişin efektleri: ağızdan öne fışkıran buhar, yayılan ses halkaları, ayakların çevresinde toz. */
+  private updateRoar(dt: number, p: Player) {
+    if (this.roarT <= 0) return;
+    this.roarT -= dt;
+    const R = CFG.roar;
+    if (CFG.roar.titan - this.roarT < R.inhale) return; // nefes alıyor
+    const g = this.game;
+    const d = this.def;
+    const fx = Math.sin(p.faceYaw);
+    const fz = Math.cos(p.faceYaw);
+    this.body.jaw.getWorldPosition(v);
+    v.x += fx * d.height * 0.05;
+    v.z += fz * d.height * 0.05;
+    // Buhar ağzın önünden ileri fışkırır (yüzü örtmesin diye biraz önden başlar).
+    v.x += fx * d.height * 0.06;
+    v.z += fz * d.height * 0.06;
+    for (let i = 0; i < 2; i++) {
+      const sp = 10 + d.height * 0.8;
+      g.particles.emit(v.x, v.y, v.z, fx * sp + (Math.random() - 0.5) * 5, 1 + Math.random() * 3, fz * sp + (Math.random() - 0.5) * 5, 0.6, 0xece6da, 0, 0.5 + d.height * 0.035, 0.4);
+    }
+    this.roarFxT -= dt;
+    if (this.roarFxT <= 0) {
+      this.roarFxT = 0.25;
+      g.rings.spawn(v.x, v.y, v.z, d.height * 2 + 10, this.berserk ? 0xff5a3a : 0xfff0d8, 0.45);
+      g.rings.spawn(p.pos.x, p.pos.y + 0.3, p.pos.z, d.height * 1.4 + 8, 0xb8ab92, 0.6);
+      g.smoke.burst(v.set(p.pos.x, p.pos.y + 0.5, p.pos.z), 6, 7 + d.height * 0.3, 1.4, 0xa39a86, d.radius * 1.5, 1, 2 + d.height * 0.15, 1.6);
+      g.shakeCam(0.45);
     }
   }
 
@@ -848,6 +886,7 @@ export class TitanForm {
     }
     this.updateCarry(dt, p);
     this.updateBerserk(dt, p);
+    this.updateRoar(dt, p);
     if (this.comboT > 0) {
       this.comboT -= dt;
       if (this.comboT <= 0) this.combo = 0;
@@ -1127,6 +1166,29 @@ export class TitanForm {
         lR = 0.45;
       }
     }
+    let armOut = 0;
+    if (this.roarT > 0 && !this.emerging && this.biteT < 0) {
+      const R = CFG.roar;
+      const since = R.titan - this.roarT;
+      tiltRate = 12;
+      if (since < R.inhale) {
+        // Nefes: gövde öne eğilir, omuzlar kalkar, baş göğse iner.
+        tilt = 0.28;
+        headX = 0.45;
+        jaw = 0.15;
+        aL = aR = 0.3;
+      } else {
+        // Kükreyiş: göğüs dışarı, baş geride, çene sonuna kadar açık, kollar iki yana gergin; gövde titrer.
+        const sh = Math.sin(performance.now() * 0.05) * 0.035;
+        tilt = -0.25 + sh;
+        headX = -0.7 + sh;
+        jaw = 1;
+        aL = aR = 0.35;
+        armOut = 0.85;
+        lL = -0.2;
+        lR = 0.2;
+      }
+    }
     const k = 1 - Math.exp(-dt * 18);
     b.armL.rotation.x = lerp(b.armL.rotation.x, aL, k);
     b.armR.rotation.x = lerp(b.armR.rotation.x, aR, k);
@@ -1135,8 +1197,8 @@ export class TitanForm {
     b.tilt.rotation.x = lerp(b.tilt.rotation.x, tilt, 1 - Math.exp(-dt * tiltRate));
     b.head.rotation.x = lerp(b.head.rotation.x, headX, k);
     b.jaw.rotation.x = lerp(b.jaw.rotation.x, jaw, 1 - Math.exp(-dt * 26));
-    b.armL.rotation.z = lerp(b.armL.rotation.z, 0, k);
-    b.armR.rotation.z = lerp(b.armR.rotation.z, 0, k);
+    b.armL.rotation.z = lerp(b.armL.rotation.z, -armOut, k);
+    b.armR.rotation.z = lerp(b.armR.rotation.z, armOut, k);
     b.armL.rotation.y = lerp(b.armL.rotation.y, inL, k);
     b.armR.rotation.y = lerp(b.armR.rotation.y, inR, k);
     autoBend(b, k, {
