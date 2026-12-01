@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CFG } from '../data/config';
 import { CHARACTERS, CHAR_IDS } from '../data/characters';
 import { FORMS, INNATE, INNATE_IDS, rollTitan, TITAN_IDS } from '../data/titans';
-import { GIANT_TYPES } from '../enemies/giantTypes';
+import { BOSSES, GIANT_TYPES } from '../enemies/giantTypes';
 import { buyChar, canBuyChar, coinsFor, newSave, ownsChar, sanitizeSave, selectChar } from './progression';
 import { TitanMeter } from './titanMeter';
 
@@ -186,5 +186,48 @@ describe('Yiğit ve Hücum Devi', () => {
     m.addNeedle('kaya');
     expect(m.cycle()).toBe('kaya');
     expect(m.cycle()).toBe('haykiran');
+  });
+});
+
+describe('beş yeni dev', () => {
+  it('her birinin bir sahibi var; hem av puanı hem seviye ister', () => {
+    for (const [id, form] of [['cem', 'anormal'], ['arda', 'pence'], ['elif', 'kristal'], ['toprak', 'muazzam'], ['bulut', 'dag']] as const) {
+      const c = CHARACTERS[id];
+      expect(c.titan).toBe(form);
+      expect(c.price).toBeGreaterThan(CHARACTERS.oguz.price);
+      expect(c.level).toBeGreaterThan(CHARACTERS.oguz.level);
+    }
+  });
+
+  it('formların özellikleri: Pençe emekler ve yükseğe sıçrar, Kristal kabloyla bağlı ve çekiç yapar, yıkıcılar çok büyük ve buharlı', () => {
+    expect(FORMS.pence.crawl).toBe(true);
+    expect(FORMS.pence.jump).toBeGreaterThan(FORMS.ofke.jump);
+    expect(FORMS.pence.drain).toBeLessThan(FORMS.ofke.drain);
+    expect(FORMS.pence.opts.boneFace).toBeDefined();
+    expect(FORMS.pence.opts.mane).toBeDefined();
+    expect(FORMS.pence.opts.claws).toBeDefined();
+    expect(FORMS.kristal.crystal!.tether).toBeGreaterThan(50);
+    expect(FORMS.kristal.hammer).toBeDefined();
+    expect(FORMS.kristal.opts.stripes).toBeDefined();
+    expect(FORMS.kristal.height).toBe(FORMS.haykiran.height);
+    expect(FORMS.anormal.erratic).toBe(true);
+    expect(FORMS.dag.height).toBeGreaterThan(FORMS.muazzam.height);
+    for (const id of ['dag', 'muazzam'] as const) {
+      expect(FORMS[id].colossal).toBeDefined();
+      expect(FORMS[id].opts.muscle).toBe(true);
+      expect(FORMS[id].height).toBeGreaterThan(CFG.world.gateH);
+    }
+    expect(FORMS.muazzam.opts.ribs).toBeDefined();
+    expect(FORMS.muazzam.opts.skullBone).toBeDefined();
+  });
+
+  it('düşmanları: Anormal sıradan devlerin arasında çıkar; Dağ ve Muazzam sur tekmeleyen, buharlı, nadiren saçlı bölüm sonu devleri', () => {
+    expect(GIANT_TYPES.abnormal.erratic).toBe(true);
+    for (const id of ['dag', 'muazzam'] as const) {
+      const b = BOSSES[id];
+      expect(b.colossal!.kick).toBeGreaterThan(30);
+      expect(b.colossal!.aura).toBeGreaterThan(20);
+      expect(b.hairChance!).toBeLessThan(0.3);
+    }
   });
 });

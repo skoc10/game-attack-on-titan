@@ -3,7 +3,7 @@ import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { Giant } from '../enemies/giant';
 import { BOSSES, GIANT_TYPES, shifterType, type BossId, type CommonKind } from '../enemies/giantTypes';
-import { TITANS, type TitanId } from '../data/titans';
+import { FORMS, type FormId } from '../data/titans';
 import { GIANT_FOREST, inGiantForest, ringOf, spawnable } from './layout';
 import { HUNTRESS, huntressType } from '../data/huntress';
 
@@ -11,9 +11,9 @@ const S = CFG.spawn;
 
 /** Bölgelere göre dev türlerinin doğma olasılıkları (her tabloda toplam 1). */
 export const SPAWN_TABLES: Record<'inner' | 'middle' | 'outer' | 'forest', [CommonKind, number][]> = {
-  inner: [['normal', 0.6], ['runner', 0.09], ['leaper', 0.07], ['crawler', 0.06], ['screamer', 0.05], ['thrower', 0.04], ['pack', 0.06], ['longarm', 0.03]],
-  middle: [['normal', 0.32], ['runner', 0.11], ['leaper', 0.1], ['armored', 0.11], ['crawler', 0.07], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.06], ['brute', 0.05], ['longarm', 0.04], ['climber', 0.02]],
-  outer: [['normal', 0.2], ['runner', 0.11], ['leaper', 0.11], ['armored', 0.15], ['crawler', 0.07], ['thrower', 0.08], ['screamer', 0.05], ['pack', 0.07], ['brute', 0.07], ['longarm', 0.06], ['climber', 0.03]],
+  inner: [['normal', 0.57], ['abnormal', 0.03], ['runner', 0.09], ['leaper', 0.07], ['crawler', 0.06], ['screamer', 0.05], ['thrower', 0.04], ['pack', 0.06], ['longarm', 0.03]],
+  middle: [['normal', 0.28], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.1], ['armored', 0.11], ['crawler', 0.07], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.06], ['brute', 0.05], ['longarm', 0.04], ['climber', 0.02]],
+  outer: [['normal', 0.16], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.11], ['armored', 0.15], ['crawler', 0.07], ['thrower', 0.08], ['screamer', 0.05], ['pack', 0.07], ['brute', 0.07], ['longarm', 0.06], ['climber', 0.03]],
   // Dev ağaçlar ormanı: gövdelere tırmananlar çoğunlukta.
   forest: [['climber', 0.34], ['pack', 0.14], ['normal', 0.14], ['runner', 0.1], ['leaper', 0.1], ['longarm', 0.1], ['brute', 0.08]],
 };
@@ -32,10 +32,10 @@ function pickKind(x: number, z: number, game: Game): CommonKind {
 }
 
 /** Hangi surlar arasında hangi dönüşümcüler dolaşır: içte çevik formlar, dışta en ağırları. */
-const SHIFTER_ZONES: Record<number, TitanId[]> = {
+const SHIFTER_ZONES: Record<number, FormId[]> = {
   1: ['ofke', 'firtina', 'buz'],
-  2: ['kaya', 'isin', 'buz', 'ofke'],
-  3: ['zirve', 'kaya', 'isin', 'firtina'],
+  2: ['kaya', 'isin', 'buz', 'ofke', 'pence', 'kristal'],
+  3: ['zirve', 'kaya', 'isin', 'firtina', 'pence', 'kristal'],
 };
 
 /** Devleri oyuncunun çevresinde üretir, uzaklaşanları kaldırır. */
@@ -83,8 +83,8 @@ export class Spawner {
   }
 
   /** Bir dönüşümcü: yıldırım düşer, form buharın içinden yükselir ve avını aramaya başlar. */
-  spawnShifter(id: TitanId, x: number, z: number, game: Game) {
-    const form = TITANS[id];
+  spawnShifter(id: FormId, x: number, z: number, game: Game) {
+    const form = FORMS[id];
     const g = new Giant(shifterType(form), x, z, game, form);
     g.yaw = Math.atan2(game.player.pos.x - x, game.player.pos.z - z);
     game.giants.push(g);
@@ -143,6 +143,39 @@ export class Spawner {
       return;
     }
     this.shepherdT = 5;
+  }
+
+  /** Dev yıkıcı (Dağ Devi ya da Muazzam Dev): Kalkan Suru'nun ötesinde, sırayla, uzun aralıklarla doğar. */
+  colossus: Giant | null = null;
+  private colossusT: number = CFG.colossus.first;
+  private colossusNext: 'dag' | 'muazzam' = 'muazzam';
+  private updateColossus(dt: number, game: Game) {
+    const c = this.colossus;
+    if (c && c.alive && !c.gone) return;
+    if (c) {
+      this.colossus = null;
+      this.colossusT = CFG.colossus.respawn;
+    }
+    if (this.colossusT > 0) this.colossusT -= dt;
+    const p = game.player;
+    if (this.colossusT > 0 || p.dead || game.raid.active || ringOf(p.pos.x, p.pos.z) < 2) return;
+    for (let tries = 0; tries < 20; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 500 + Math.random() * 300;
+      const x = p.pos.x + Math.sin(a) * d;
+      const z = p.pos.z + Math.cos(a) * d;
+      if (ringOf(x, z) < 3 || !spawnable(x, z, 120, 90) || inGiantForest(x, z, 250)) continue;
+      const id = this.colossusNext;
+      this.colossusNext = id === 'dag' ? 'muazzam' : 'dag';
+      const g = this.spawnBossAt(id, x, z, game);
+      g.tag = 'colossus';
+      g.yaw = Math.atan2(p.pos.x - x, p.pos.z - z);
+      this.colossus = g;
+      game.strikeAt(x, g.pos.y, z, g.h, 0xff7a4a);
+      game.hud.banner(g.type.name.toLocaleUpperCase('tr'), 'Ufukta dağ gibi bir dev — buharı yakar, tekmesi suru yıkar; ensesine ulaşmak için buharından geç');
+      return;
+    }
+    this.colossusT = 5;
   }
 
   /** Oyuncu dev ağaçlar ormanına girince, Kız Dev yoksa (ve yeniden doğma süresi dolduysa) doğar. */
@@ -237,6 +270,7 @@ export class Spawner {
     if (game.raid.active) return;
     this.updateHuntress(dt, game);
     this.updateShepherd(dt, game);
+    this.updateColossus(dt, game);
     this.updateShifters(dt, game);
     this.timer -= dt;
     if (this.timer > 0 || alive >= S.maxAlive) return;

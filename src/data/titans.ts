@@ -3,8 +3,8 @@ import type { HumanoidOpts, Palette } from '../enemies/humanoid';
 export type TitanId = 'ofke' | 'firtina' | 'kaya' | 'zirve' | 'isin' | 'buz' | 'haykiran';
 export const TITAN_IDS: TitanId[] = ['ofke', 'firtina', 'kaya', 'zirve', 'isin', 'buz', 'haykiran'];
 /** Karakterlere özgü formlar: iğneyle değil, o karakterin kendi gücüyle (bar dolunca) açılır. */
-export type InnateId = 'golge' | 'ors' | 'simsek' | 'mancinik' | 'safak' | 'toslayan' | 'uzunkol' | 'avci' | 'koc' | 'coban';
-export const INNATE_IDS: InnateId[] = ['golge', 'ors', 'simsek', 'mancinik', 'safak', 'toslayan', 'uzunkol', 'avci', 'koc', 'coban'];
+export type InnateId = 'golge' | 'ors' | 'simsek' | 'mancinik' | 'safak' | 'toslayan' | 'uzunkol' | 'avci' | 'koc' | 'coban' | 'anormal' | 'pence' | 'kristal' | 'muazzam' | 'dag';
+export const INNATE_IDS: InnateId[] = ['golge', 'ors', 'simsek', 'mancinik', 'safak', 'toslayan', 'uzunkol', 'avci', 'koc', 'coban', 'anormal', 'pence', 'kristal', 'muazzam', 'dag'];
 export type FormId = TitanId | InnateId;
 
 /** Bir dev formu gücü. Her tür, aynı kodla farklı sayılarla çalışır. */
@@ -67,6 +67,16 @@ export interface TitanDef {
    * Darbeler `dmg` kat sert, yumruklar `speed` kat kısa sürede, koşu `move` kat hızlı; bar `drain` kat hızlı yanar.
    */
   berserk?: { at: number; dmg: number; speed: number; move: number; drain: number };
+  /** Dört ayak üstünde koşar (Pençe Devi). */
+  crawl?: boolean;
+  /** Anormal: sarsak, düzensiz, çok hızlı hareketler. */
+  erratic?: boolean;
+  /** Kristal: dönüştüğü yerde bir koza kalır, gövde ona `tether` m'lik bir kabloyla bağlıdır; güçleri kristal diken çıkarır. */
+  crystal?: { tether: number };
+  /** Kristal çekiç: güçlenince eline dev bir çekiç oluşur; yumruğun erişimi `range` kat, savurması `push` m. */
+  hammer?: { range: number; push: number };
+  /** Dev yıkıcı: tekmesi suru deler; çevresindeki devleri `aura` m içinde saniyede `dps` can yakan buharla haşlar; ayak izi bırakır. */
+  colossal?: { aura: number; dps: number };
   /** Kutudan çıkma ağırlığı. */
   weight: number;
   palette: Palette;
@@ -490,6 +500,132 @@ export const INNATE: Record<InnateId, TitanDef> = {
     weight: 0,
     palette: { skin: 0x5c483a, top: 0x5c483a, legs: 0x54412f, eye: 0xc8a070, glow: 0xc8a070 },
     opts: { style: 'titan', outline: 0.0022, bulk: 1.2, head: 0.95, arm: 1.55, fur: { color: 0x4a3628, tip: 0x8a6c50 }, horns: 0xb4a27e },
+  },
+  // Anormal Dev'in formu: sarsak, ne yapacağı belli olmayan, çok hızlı bir dev.
+  anormal: {
+    id: 'anormal',
+    name: 'Anormal Dev',
+    needle: '',
+    tagline: 'Kimse ne yapacağını bilemez.',
+    color: 0xe0c060,
+    height: 14,
+    radius: 2.2,
+    speed: 26,
+    sprint: 40,
+    jump: 30,
+    gravity: 46,
+    drain: 1.5,
+    armor: 1.1,
+    camDist: 28,
+    punch: { name: 'Savuruş', dmg: 140, range: 8, reach: 6, time: 0.3, cost: 1.2, armorBreak: false },
+    q: { kind: 'rush', name: 'Çılgın Atılış', cost: 10, cd: 3, speed: 90, time: 0.45, dmg: 200, hitRadius: 6, armorBreak: false },
+    e: { kind: 'burst', name: 'Savrulma', cost: 14, cd: 7, radius: 16, dmg: 180, stun: 2, armorBreak: false },
+    slam: { name: 'Düşüş', cost: 8, radius: 13, dmg: 120 },
+    weight: 0,
+    palette: { skin: 0xcfa892, top: 0xcfa892, legs: 0xcfa892, sleeve: 0xcfa892, eye: 0xe0c060, glow: 0xe0c060 },
+    opts: { style: 'titan', outline: 0.0026, bulk: 0.8, head: 1.25, arm: 1.25 },
+    erratic: true,
+  },
+  // Pençe Devi: kemik yüzlü, aslan yeleli, uzun pençeli küçük dev. Dört ayak üstünde çok hızlı koşar, çok yükseğe sıçrar, barı zor biter.
+  pence: {
+    id: 'pence',
+    name: 'Pençe Devi',
+    needle: '',
+    tagline: 'Pençe önce gelir.',
+    color: 0xffc04a,
+    height: 13,
+    radius: 2.2,
+    speed: 25,
+    sprint: 40,
+    jump: 42,
+    gravity: 46,
+    drain: 0.85,
+    armor: 0.9,
+    camDist: 27,
+    punch: { name: 'Pençe', dmg: 165, range: 8, reach: 6, time: 0.3, cost: 1.2, armorBreak: false },
+    q: { kind: 'rush', name: 'Sıçrayış', cost: 10, cd: 3, speed: 85, time: 0.5, dmg: 230, hitRadius: 6, armorBreak: true },
+    e: { kind: 'burst', name: 'Pençe Fırtınası', cost: 16, cd: 8, radius: 15, dmg: 220, stun: 1.5, armorBreak: false },
+    slam: { name: 'Üstüne Atla', cost: 8, radius: 13, dmg: 170 },
+    weight: 0,
+    palette: { skin: 0x7a5a44, top: 0x7a5a44, legs: 0x6e503c, sleeve: 0x7a5a44, eye: 0xffc04a, glow: 0xffc04a },
+    opts: { style: 'titan', outline: 0.0026, bulk: 0.88, head: 0.95, arm: 1.15, boneFace: 0xe8dcc4, mane: { color: 0x5e3f24, tip: 0xc89a5a }, claws: 0xf2ecdc },
+    crawl: true,
+  },
+  // Kristal Dev: bembeyaz, ağzının iki yanında beyaz çizgiler ve aralarında kızıllık. Dönüştüğü yerde kozası kalır, ona kabloyla bağlıdır.
+  kristal: {
+    id: 'kristal',
+    name: 'Kristal Dev',
+    needle: '',
+    tagline: 'Toprak onun silahı.',
+    color: 0xbfe8ff,
+    height: 18,
+    radius: 2.8,
+    speed: 13,
+    sprint: 19,
+    jump: 20,
+    gravity: 42,
+    drain: 1.3,
+    armor: 0.7,
+    camDist: 34,
+    punch: { name: 'Yumruk', dmg: 160, range: 9, reach: 7, time: 0.55, cost: 1.5, armorBreak: false },
+    q: { kind: 'burst', name: 'Kristal Dikenler', cost: 18, cd: 8, radius: 28, dmg: 240, stun: 2, armorBreak: true },
+    e: { kind: 'buff', name: 'Kristal Çekiç', cost: 22, cd: 16, dur: 12, mult: 2.4 },
+    slam: { name: 'Dev Diken', cost: 14, radius: 18, dmg: 300 },
+    weight: 0,
+    palette: { skin: 0xf2f0ec, top: 0xf2f0ec, legs: 0xeceae4, sleeve: 0xf2f0ec, eye: 0xff6a5a, glow: 0xff6a5a },
+    opts: { style: 'titan', outline: 0.0026, bulk: 1.02, head: 0.94, arm: 1.08, stripes: { color: 0xffffff, accent: 0xc8322a } },
+    crystal: { tether: 150 },
+    hammer: { range: 1.9, push: 9 },
+  },
+  // Muazzam Dev'in formu: kastan gövde, dışarı çıkmış kaburgalar ve kafatası kemiği; buharı çevresini haşlar, tekmesi suru deler.
+  muazzam: {
+    id: 'muazzam',
+    name: 'Muazzam Dev',
+    needle: '',
+    tagline: 'Sur, adım kadar.',
+    color: 0xff7a4a,
+    height: 45,
+    radius: 6,
+    speed: 8,
+    sprint: 12,
+    jump: 0,
+    gravity: 44,
+    drain: 1.7,
+    armor: 0.35,
+    camDist: 100,
+    punch: { name: 'Ezen Yumruk', dmg: 360, range: 18, reach: 15, time: 1, cost: 3, armorBreak: true },
+    q: { kind: 'burst', name: 'Kaynar Buhar', cost: 18, cd: 9, radius: 60, dmg: 230, stun: 2, armorBreak: false },
+    e: { kind: 'stun', name: 'Dev Kükreyişi', cost: 16, cd: 14, radius: 110, stun: 4 },
+    slam: { name: 'Tepinme', cost: 12, radius: 34, dmg: 280 },
+    weight: 0,
+    palette: { skin: 0xa04236, top: 0xa04236, legs: 0x963c30, sleeve: 0xa04236, eye: 0xff9a4a, glow: 0xff9a4a },
+    opts: { style: 'titan', outline: 0.002, bulk: 1.05, head: 0.95, arm: 1.1, muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
+    colossal: { aura: 40, dps: 160 },
+  },
+  // Dağ Devi'nin formu: bütün devlerin en irisi; kastan gövde, dev ayaklar. Tekmesi suru deler, buharı çevresini haşlar.
+  dag: {
+    id: 'dag',
+    name: 'Dağ Devi',
+    needle: '',
+    tagline: 'Gölgesi bir köyü örter.',
+    color: 0xff5a2a,
+    height: 60,
+    radius: 8,
+    speed: 7,
+    sprint: 10,
+    jump: 0,
+    gravity: 44,
+    drain: 1.9,
+    armor: 0.3,
+    camDist: 130,
+    punch: { name: 'Dağ Yumruğu', dmg: 420, range: 22, reach: 19, time: 1.15, cost: 3, armorBreak: true },
+    q: { kind: 'burst', name: 'Kaynar Buhar', cost: 20, cd: 10, radius: 75, dmg: 260, stun: 2, armorBreak: false },
+    e: { kind: 'stun', name: 'Dağ Kükreyişi', cost: 18, cd: 15, radius: 140, stun: 5 },
+    slam: { name: 'Tepinme', cost: 14, radius: 44, dmg: 320 },
+    weight: 0,
+    palette: { skin: 0x9a3a30, top: 0x9a3a30, legs: 0x8e352b, sleeve: 0x9a3a30, eye: 0xffb04a, glow: 0xffb04a },
+    opts: { style: 'titan', outline: 0.0018, bulk: 0.95, head: 0.9, arm: 1.05, muscle: true, feet: 2.1 },
+    colossal: { aura: 55, dps: 200 },
   },
 };
 

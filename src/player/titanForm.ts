@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import type { Giant, TitanHitOpts } from '../enemies/giant';
 import type { Player } from './player';
+import type { Tether } from '../world/crystals';
 import { angDiff, lerp } from '../core/rng';
 import { CFG } from '../data/config';
 import { FORMS, type Ability, type FormId, type TitanDef } from '../data/titans';
@@ -61,6 +62,13 @@ export class TitanForm {
   /** Bu yumruğun süresi, hasar çarpanı, sersemletmesi ve seri bitirici olup olmadığı. */
   private punchDur = 0.5;
   private punchMult = 1;
+  /** Kristal Dev: dönüşülen yerde kalan koza ve kablosu; güçlenince eldeki kristal çekiç. */
+  private tether: Tether | null = null;
+  private tetherWarnT = 0;
+  private hammerMesh: THREE.Object3D | null = null;
+  /** Dev yıkıcı: buharın sıradaki yakışı ve ayak izine kalan yol. */
+  private auraT = 0;
+  private stepLeft = 0;
   /** Kükreyiş: kalan süre ve efekt zamanlayıcısı (önce nefes alır, sonra kükrer). */
   roarT = 0;
   private roarFxT = 0;
@@ -156,6 +164,11 @@ export class TitanForm {
     this.heatT = 0;
     this.setBerserk(false);
     this.roarT = 0;
+    this.dropCrystal();
+    if (this.def.crystal) {
+      const pp = this.game.player.pos;
+      this.tether = this.game.crystals.makeTether(pp.x, pp.z, this.def.crystal.tether);
+    }
     this.kickT = -1;
     this.kickCd = 0;
     this.jumped = false;
@@ -266,6 +279,7 @@ export class TitanForm {
   /** Formdan çıkış: gövde olduğu yerde kalır ve ölen bir dev gibi yıkılır. */
   exit() {
     this.setBerserk(false);
+    this.dropCrystal();
     if (this.carried) {
       this.carried.fling(this.game, this.game.player.faceYaw, 6);
       this.carried = null;
@@ -610,6 +624,12 @@ export class TitanForm {
         this.buffT = ab.dur;
         this.buffMult = ab.mult;
         this.setStone(true);
+        if (this.def.hammer && !this.hammerMesh) {
+          // Kristal çekiç: elde kristalden dev bir çekiç oluşur.
+          this.hammerMesh = g.crystals.makeHammer();
+          this.body.handR.add(this.hammerMesh);
+          g.crystals.burst(p.pos.x, p.pos.z, 6, 6, H * 0.25);
+        }
         g.audio.clang();
         g.hud.toast(`${ab.name.toLocaleUpperCase('tr')} — zırh kırılır`);
         break;
@@ -623,6 +643,7 @@ export class TitanForm {
         g.audio.swing();
         break;
       case 'burst':
+        if (this.def.crystal) g.crystals.burst(p.pos.x, p.pos.z, ab.radius, 34, H * 0.55);
         this.hitArea(p, p.pos.x, p.pos.z, ab.radius, ab.dmg * this.mult, ab.armorBreak || this.stone, ab.stun);
         g.audio.stomp();
         g.shakeCam(1.1);
@@ -768,6 +789,64 @@ export class TitanForm {
     }
   }
 
+  /** Kristal Dev: kablo gövdeyi kozaya bağlar, kablonun boyundan öteye gidilemez. */
+  private updateCrystal(dt: number, p: Player) {
+    if (!this.tether) return;
+    if (this.tetherWarnT > 0) this.tetherWarnT -= dt;
+    this.body.nape.getWorldPosition(v);
+    if (this.game.crystals.holdTether(this.tether, p.pos, v)) {
+      p.vel.x *= 0.3;
+      p.vel.z *= 0.3;
+      if (this.tetherWarnT <= 0) {
+        this.tetherWarnT = 3;
+        this.game.hud.toast('Kablo yetmiyor — kozadan daha uzağa gidemezsin');
+      }
+    }
+  }
+
+  private dropHammer() {
+    if (!this.hammerMesh) return;
+    this.hammerMesh.parent?.remove(this.hammerMesh);
+    this.hammerMesh = null;
+  }
+
+  private dropCrystal() {
+    this.dropHammer();
+    if (this.tether) {
+      this.game.crystals.dropTether(this.tether);
+      this.tether = null;
+    }
+  }
+
+  /** Dev yıkıcı form: gövdesinden kaynar buhar tüter, çevresindeki devleri haşlar; yürürken ayak izi bırakır. */
+  private updateColossal(dt: number, p: Player) {
+    const C = this.def.colossal;
+    if (!C || this.emerging) return;
+    const g = this.game;
+    const d = this.def;
+    for (let i = 0; i < 2; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = d.radius * (0.6 + Math.random() * 0.8);
+      g.particles.emit(p.pos.x + Math.sin(a) * r, p.pos.y + d.height * (0.2 + Math.random() * 0.7), p.pos.z + Math.cos(a) * r, Math.sin(a) * 3, 4 + Math.random() * 4, Math.cos(a) * 3, 1.6, 0xe8e4dc, 0, 2 + d.height * 0.04, 1.2);
+    }
+    this.auraT -= dt;
+    if (this.auraT <= 0) {
+      this.auraT = 0.5;
+      for (const gi of g.giants) {
+        if (gi.alive && Math.hypot(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z) < C.aura) gi.titanHit(C.dps * 0.5, g, false, p.pos, true, { push: 2 });
+      }
+    }
+    const sp = Math.hypot(p.vel.x, p.vel.z);
+    if (p.onGround && sp > 0.5) {
+      this.stepLeft -= sp * dt;
+      if (this.stepLeft <= 0) {
+        this.stepLeft = d.height * 0.35;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        g.footprints.add(p.pos.x + Math.cos(p.faceYaw) * side * d.radius * 0.5, p.pos.z - Math.sin(p.faceYaw) * side * d.radius * 0.5, d.height * 0.11 * ((d.opts.feet as number | undefined) ?? 1), p.faceYaw);
+      }
+    }
+  }
+
   private get mult() {
     const os = this.def.onslaught;
     const rage = this.berserk && this.def.berserk ? this.def.berserk.dmg : 1;
@@ -859,7 +938,14 @@ export class TitanForm {
     const s = this.def.slam;
     if (this.slamCd > 0 || !g.meter.spend(s.cost)) return;
     this.slamCd = 1.2;
-    this.hitArea(p, p.pos.x, p.pos.z, s.radius, s.dmg * this.mult, this.stone || this.def.punch.armorBreak);
+    if (this.def.crystal) {
+      // Dev diken: önünde yerden kocaman bir kristal fırlar, çevresinde küçükleri.
+      const fx = p.pos.x + Math.sin(p.faceYaw) * s.radius * 0.6;
+      const fz = p.pos.z + Math.cos(p.faceYaw) * s.radius * 0.6;
+      g.crystals.spike(fx, fz, this.def.height * 2.2, 0.16);
+      g.crystals.burst(fx, fz, s.radius * 0.5, 10, this.def.height * 0.6);
+      this.hitArea(p, fx, fz, s.radius, s.dmg * this.mult, true);
+    } else this.hitArea(p, p.pos.x, p.pos.z, s.radius, s.dmg * this.mult, this.stone || this.def.punch.armorBreak);
     g.demolition.smash(p.pos.x, p.pos.z, s.radius * 0.7, p.pos);
     g.audio.stomp();
     g.shakeCam(1);
@@ -893,8 +979,13 @@ export class TitanForm {
     }
     if (this.buffT > 0) {
       this.buffT -= dt;
-      if (this.buffT <= 0) this.setStone(false);
+      if (this.buffT <= 0) {
+        this.setStone(false);
+        this.dropHammer();
+      }
     }
+    this.updateCrystal(dt, p);
+    this.updateColossal(dt, p);
     if (this.rushT > 0 && this.rush) {
       this.rushT -= dt;
       const hits = this.hitArea(p, p.pos.x, p.pos.z, this.rush.hitRadius, this.rush.dmg * this.mult, this.rush.armorBreak || this.stone, 0, this.rushHit);
@@ -910,9 +1001,13 @@ export class TitanForm {
       this.punchT += dt;
       if (!this.punchDone && this.punchT >= this.punchDur * 0.45) {
         this.punchDone = true;
-        const cx = p.pos.x + Math.sin(p.faceYaw) * d.punch.reach;
-        const cz = p.pos.z + Math.cos(p.faceYaw) * d.punch.reach;
-        const hits = this.hitArea(p, cx, cz, d.punch.range, d.punch.dmg * this.mult * this.punchMult, d.punch.armorBreak || this.stone, this.punchStun, undefined, { melee: true, guardBreak: this.finisher, push: this.finisher ? 6 : this.combo > 0 ? 1.2 : undefined });
+        // Kristal çekiçle yumruk geniş bir savuruştur: daha uzağa yetişir, devleri savurur, gardı kırar.
+        const hm = this.hammerMesh && this.def.hammer ? this.def.hammer : null;
+        const reachP = d.punch.reach * (hm ? 1.4 : 1);
+        const cx = p.pos.x + Math.sin(p.faceYaw) * reachP;
+        const cz = p.pos.z + Math.cos(p.faceYaw) * reachP;
+        const hits = this.hitArea(p, cx, cz, d.punch.range * (hm ? hm.range : 1), d.punch.dmg * this.mult * this.punchMult, d.punch.armorBreak || this.stone, this.punchStun, undefined, { melee: true, guardBreak: this.finisher || !!hm, push: hm ? hm.push : this.finisher ? 6 : this.combo > 0 ? 1.2 : undefined });
+        if (hm) g.crystals.burst(cx, cz, d.punch.range * 0.6, 5, d.height * 0.25);
         // Yumruk değdiği evleri ve yapıları da yıkar.
         g.demolition.smash(cx, cz, d.punch.range * 0.6, p.pos);
         if (hits > 0) {
@@ -951,6 +1046,12 @@ export class TitanForm {
         g.smoke.burst(v, 6, 6, 1.1, 0xa39a86, d.radius, 1.5, 2 + d.height * 0.15, 1.3);
         // Tekme evlere ve yapılara da değer: değdiği yerleri yıkar.
         g.demolition.smash(cx, cz, d.punch.range * K.range * 0.8 + d.radius * 0.5, p.pos);
+        // Dev yıkıcının tekmesi suru deler.
+        if (d.colossal) {
+          g.breaker.playerRam(cx, cz, d.radius + 18, null, 24);
+          g.rings.spawn(cx, p.pos.y, cz, d.height * 1.2, 0xd8cdb4, 0.7);
+          g.shakeCam(1.4);
+        }
       }
       if (this.kickT >= this.kickDur) this.kickT = -1;
     }
@@ -1167,6 +1268,26 @@ export class TitanForm {
       }
     }
     let armOut = 0;
+    if (this.def.crawl && p.onGround && !this.emerging && this.punchT < 0 && this.biteT < 0 && this.kickT < 0 && !this.guarding) {
+      // Dört ayak: gövde öne yatık, kollar ön bacak gibi yere basar, bacaklar karnın altında kırık.
+      const sw = moving ? Math.sin(this.phase * 1.3) : 0;
+      tilt = 1.1;
+      tiltRate = 10;
+      headX = -0.9;
+      aL = -1.2 - sw * 0.7;
+      aR = -1.2 + sw * 0.7;
+      lL = -1.9 + sw * 0.5;
+      lR = -1.9 - sw * 0.5;
+      kneeR = 1.9;
+    }
+    if (this.def.erratic && moving && p.onGround && this.punchT < 0) {
+      // Anormal: kollar gelişigüzel savrulur, gövde öne yatık, baş sallanır.
+      aL = -1.4 + Math.sin(this.phase * 1.7) * 1.1;
+      aR = 0.5 + Math.cos(this.phase * 1.3) * 1.2;
+      tilt = 0.35 + Math.sin(this.phase * 0.9) * 0.1;
+      headX = 0.2 + Math.sin(this.phase * 2.3) * 0.25;
+      jaw = 0.6;
+    }
     if (this.roarT > 0 && !this.emerging && this.biteT < 0) {
       const R = CFG.roar;
       const since = R.titan - this.roarT;

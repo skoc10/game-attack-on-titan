@@ -87,6 +87,9 @@ export const CFG = {
   // `seek` m içindeki düşmanları bulur, yumruğu formun yumruğunun `dmg` katı vurur.
   // İşaret fişeği: sandıktan `perCrate` çıkar (en çok `max`, başta `start`); `range` m'ye kadar atılır, `burn` sn yanar.
   // Yandığı yerin `radius` m çevresindeki devler oraya yürür; av `notice` m'den yakına gelince ona döner.
+  // Dev yıkıcılar (Dağ Devi, Muazzam Dev): ilk doğuş ve öldükten sonra yeniden doğma (sn); tekme hazırlığı ve beklemesi;
+  // tekmenin `kill` oranı içindekiler ölür; sura yakın (`wallNear` m) olan oyuncuya da sur yıkılırken hasar gelir.
+  colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22 },
   // Kükreyiş süreleri (sn): Canavar Dev'in buyruğu, düşman dönüşümcünün kükremesi, oyuncunun dev formu.
   roar: { giant: 1.8, shifter: 1.3, titan: 1.6, inhale: 0.3 },
   flare: { start: 1, max: 5, perCrate: 2, range: 160, speed: 55, gravity: 30, burn: 14, radius: 320, notice: 28 },

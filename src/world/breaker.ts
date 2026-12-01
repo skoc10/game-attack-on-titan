@@ -180,13 +180,14 @@ export class Breaker {
    * Oyuncu Zırhlı Dev formunda hücumla sura toslayınca çağrılır: halka surda gedik açılabiliyorsa açar.
    * `reach` gövdenin sura uzanan genişliği.
    */
-  playerRam(x: number, z: number, reach: number) {
+  playerRam(x: number, z: number, reach: number, who: string | null = null, halfW: number = CFG.wallBreak.halfWidth) {
     const spot = breachSpot(x, z, reach);
     if (!spot) return false;
     const rubble: THREE.Mesh[] = [];
-    const breach = this.openBreach(spot.ring, spot.ang, CFG.wallBreak.halfWidth, rubble);
+    const breach = this.openBreach(spot.ring, spot.ang, halfW, rubble);
     this.made.push({ breach, rubble, t: CFG.wallBreak.repair });
-    this.game.hud.banner('SURU DELDİN', `${W.walls[spot.ring].name}’nda gedik açıldı — ${CFG.wallBreak.repair} sn sonra onarılır, devler de geçebilir`);
+    if (who) this.game.hud.banner('SUR YIKILDI', `${who} ${W.walls[spot.ring].name}’nu tekmeyle yıktı — devler gedikten geçebilir`);
+    else this.game.hud.banner('SURU DELDİN', `${W.walls[spot.ring].name}’nda gedik açıldı — ${CFG.wallBreak.repair} sn sonra onarılır, devler de geçebilir`);
     return true;
   }
 
