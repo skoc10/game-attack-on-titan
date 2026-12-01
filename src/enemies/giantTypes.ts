@@ -1,7 +1,8 @@
 import { CFG, type MeterKind } from '../data/config';
 import type { TitanDef } from '../data/titans';
+import type { HumanoidOpts } from './humanoid';
 
-export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'boss' | 'shifter';
+export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'boss' | 'shifter' | 'abnormal';
 /** Kendiliğinden doğan sıradan türler (dönüşümcüler dev formlarından kurulur). */
 export type CommonKind = Exclude<GiantKind, 'shifter'>;
 
@@ -53,6 +54,21 @@ export interface GiantType {
   /** Kürk ve boynuz (görünüş). */
   fur?: { color: number; tip: number };
   horns?: number;
+  /** Ek görünüş (kemik yüz, kaburgalar, kas gövde, iri ayak...). */
+  look?: Partial<HumanoidOpts>;
+  /** Saçlı doğma olasılığı (verilmezse olağan devlerdeki gibi). */
+  hairChance?: number;
+  /** Anormal: hızlı, sarsak ve düzensiz koşar; ani yön değiştirir, birden atılır. */
+  erratic?: boolean;
+  /**
+   * Dev boyutlu yıkıcı: tekmesi suru yıkar ve çok geniş alana vurur; ayak izi bırakır;
+   * çevresine kaynar buhar salar (`aura` m içinde saniyede `dps` can yakar).
+   */
+  colossal?: { kick: number; aura: number; dps: number };
+  /** Sıçrayan devler gibi uzaktaki havadaki avına atılır. */
+  leaps?: boolean;
+  /** Kristal Dev: dönüştüğü yerde koza kalır, ondan `tether` m'den uzağa gidemez; güçleri kristal diken çıkarır. */
+  crystal?: { tether: number };
 }
 
 export const GIANT_TYPES: Record<CommonKind, GiantType> = {
@@ -286,6 +302,30 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     downTime: 6,
     reach: 1.55,
   },
+  // Anormal Dev: sıradan devlerin arasında çıkan, sarsak ve çok hızlı, ne yapacağı belli olmayan dev.
+  abnormal: {
+    kind: 'abnormal',
+    name: 'Anormal Dev',
+    minH: 7,
+    maxH: 13,
+    speed: 7.4,
+    turn: 3.4,
+    hpBase: 110,
+    hpPerM: 0,
+    legCuts: 1,
+    napeCuts: 1,
+    aggro: 260,
+    dmg: 22,
+    armored: false,
+    meter: 'elite',
+    xp: 60,
+    bulk: [0.75, 0.9],
+    head: [1.05, 1.3],
+    arm: 1.2,
+    skins: [0xcfa892, 0xc29a84, 0xd8b6a2],
+    downTime: 4,
+    erratic: true,
+  },
   screamer: {
     kind: 'screamer',
     name: 'Çığırtkan',
@@ -333,7 +373,7 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
   },
 };
 
-export type BossId = 'gate' | 'bekci' | 'kadim' | 'yikici' | 'koc' | 'coban';
+export type BossId = 'gate' | 'bekci' | 'kadim' | 'yikici' | 'koc' | 'coban' | 'dag' | 'muazzam';
 
 /** Bölüm sonu devleri: aynı gövde ve davranış, farklı boy ve dayanıklılık. */
 export const BOSSES: Record<BossId, GiantType> = {
@@ -388,6 +428,54 @@ export const BOSSES: Record<BossId, GiantType> = {
     shepherd: true,
     fur: { color: 0x4a3628, tip: 0x8a6c50 },
     horns: 0xb4a27e,
+  },
+  // Dağ Devi: derisi yok, baştan aşağı kas; ayakları dev gibi, ayak izi bırakır. Tekmesi suru yıkar, çevresine kaynar buhar salar.
+  dag: {
+    ...GIANT_TYPES.boss,
+    name: 'Dağ Devi',
+    minH: 60,
+    maxH: 60,
+    speed: 2.6,
+    turn: 0.7,
+    hpBase: 9000,
+    armored: false,
+    legCuts: 6,
+    napeCuts: 5,
+    aggro: 600,
+    dmg: 60,
+    xp: 4000,
+    bulk: [0.95, 0.95],
+    head: [0.9, 0.9],
+    arm: 1.05,
+    skins: [0x9a3a30],
+    downTime: 10,
+    hairChance: 0.15,
+    look: { muscle: true, feet: 2.1 },
+    colossal: { kick: 70, aura: 55, dps: 14 },
+  },
+  // Muazzam Dev: kastan gövde, ciğerlerin üstünde dışarı çıkmış kaburgalar, açıkta kafatası kemiği; buharı yakar.
+  muazzam: {
+    ...GIANT_TYPES.boss,
+    name: 'Muazzam Dev',
+    minH: 45,
+    maxH: 45,
+    speed: 3,
+    turn: 0.8,
+    hpBase: 7000,
+    armored: false,
+    legCuts: 5,
+    napeCuts: 4,
+    aggro: 560,
+    dmg: 50,
+    xp: 3200,
+    bulk: [1.05, 1.05],
+    head: [0.95, 0.95],
+    arm: 1.1,
+    skins: [0xa04236],
+    downTime: 9,
+    hairChance: 0.15,
+    look: { muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
+    colossal: { kick: 55, aura: 45, dps: 11 },
   },
   // Zırhlı Dev: baştan aşağı metal plakalı, sur ötesinde dolaşan zırhlı dev. Kollarıyla yüzünü kapatıp sura toslar, gedik açar.
   koc: {
@@ -462,5 +550,9 @@ export function shifterType(form: TitanDef): GiantType {
     arm: form.opts.arm ?? 1,
     skins: [form.palette.skin],
     downTime: 6,
+    crawl: form.crawl,
+    leaps: form.crawl,
+    erratic: form.erratic,
+    crystal: form.crystal,
   };
 }

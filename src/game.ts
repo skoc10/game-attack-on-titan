@@ -19,6 +19,8 @@ import { clearSave, loadSave, storeSave } from './core/save';
 import { Camps } from './world/camps';
 import { Bloodline } from './player/bloodline';
 import { Flares } from './player/flares';
+import { Crystals } from './world/crystals';
+import { Footprints } from './world/footprints';
 import { SkillTree } from './ui/skillTree';
 import { skillPointsFor } from './data/skills';
 import { Demolition } from './world/demolish';
@@ -87,6 +89,9 @@ export class Game {
   readonly stations: Stations;
   /** Yapılardaki doğuş noktaları. */
   readonly camps: Camps;
+  /** Kristal Dev'in kristalleri ve dev yıkıcıların ayak izleri. */
+  readonly crystals: Crystals;
+  readonly footprints: Footprints;
   /** Beceri ağacı paneli (K) ve işaret fişekleri (J). */
   readonly skillTree: SkillTree;
   readonly flares: Flares;
@@ -205,6 +210,8 @@ export class Game {
     this.camps = new Camps(this);
     this.blood = new Bloodline(this);
     this.skillTree = new SkillTree(this);
+    this.crystals = new Crystals(this);
+    this.footprints = new Footprints(this);
     this.flares = new Flares(this);
     this.demolition = new Demolition(this);
     this.grass = new Grass(this.scene, this.world);
@@ -1044,6 +1051,8 @@ export class Game {
     this.camps.update(sdt);
     this.blood.update(sdt);
     this.flares.update(sdt);
+    this.crystals.update(sdt);
+    this.footprints.update(sdt);
     this.demolition.update(sdt);
     this.crates.update(sdt, this.player.pos.x, this.player.pos.z);
     this.stations.update(sdt, this);

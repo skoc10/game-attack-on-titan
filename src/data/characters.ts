@@ -2,8 +2,8 @@ import type { HairStyle } from '../enemies/humanoid';
 import type { FormId } from './titans';
 import type { BloodId } from '../player/bloodline';
 
-export type CharId = 'aras' | 'defne' | 'bora' | 'ilkim' | 'kuzey' | 'zeren' | 'tugrul' | 'ece' | 'mete' | 'aybuke' | 'nehir' | 'kaan' | 'sena' | 'alp' | 'yigit' | 'oguz';
-export const CHAR_IDS: CharId[] = ['aras', 'defne', 'bora', 'ilkim', 'kuzey', 'zeren', 'tugrul', 'ece', 'mete', 'aybuke', 'nehir', 'kaan', 'sena', 'alp', 'yigit', 'oguz'];
+export type CharId = 'aras' | 'defne' | 'bora' | 'ilkim' | 'kuzey' | 'zeren' | 'tugrul' | 'ece' | 'mete' | 'aybuke' | 'nehir' | 'kaan' | 'sena' | 'alp' | 'yigit' | 'oguz' | 'cem' | 'arda' | 'elif' | 'toprak' | 'bulut';
+export const CHAR_IDS: CharId[] = ['aras', 'defne', 'bora', 'ilkim', 'kuzey', 'zeren', 'tugrul', 'ece', 'mete', 'aybuke', 'nehir', 'kaan', 'sena', 'alp', 'yigit', 'oguz', 'cem', 'arda', 'elif', 'toprak', 'bulut'];
 
 /**
  * Av puanıyla alınan karakter. Sayılar sınıfın değerleriyle çarpılır (1 = değişmez).
@@ -247,5 +247,73 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     drain: 0.9,
     titan: 'coban',
     look: { skin: 0xc49a76, hair: 0x5a4030, hairStyle: 'long', top: 0x5a4a38, cloak: 0x6e5844, eye: 0xc8a070 },
+  },
+  cem: {
+    ...base,
+    id: 'cem',
+    name: 'Cem',
+    title: 'Deli Koşucu',
+    bio: 'Kimse onun bir sonraki adımını tahmin edemez; devler bile.',
+    perk: 'Hız +%15 · kendi formu: Anormal Dev',
+    price: 12500,
+    level: 15,
+    speed: 1.15,
+    titan: 'anormal',
+    look: { skin: 0xe4c0a0, hair: 0x5a3a22, hairStyle: 'spiky', top: 0x5a4a2a, cloak: 0x8a6a1a, eye: 0xc8a040 },
+  },
+  arda: {
+    ...base,
+    id: 'arda',
+    name: 'Arda',
+    title: 'Pençe Ustası',
+    bio: 'Sur ötesinin kayalıklarında büyüdü; tırmanmayı yürümekten önce öğrendi.',
+    perk: 'Kanca çekişi +%20 · formda bar %15 yavaş biter · kendi formu: Pençe Devi',
+    price: 14000,
+    level: 16,
+    reel: 1.2,
+    drain: 0.85,
+    titan: 'pence',
+    look: { skin: 0xc89a74, hair: 0x2a1a10, hairStyle: 'short', top: 0x4a3a28, cloak: 0xb07a2a, eye: 0xd8a040 },
+  },
+  elif: {
+    ...base,
+    id: 'elif',
+    name: 'Elif',
+    title: 'Kristal Ustası',
+    bio: 'Yer altındaki kristal damarları onun sesini duyar.',
+    perk: 'Kılıç dayanımı +%30 · dev barı %10 hızlı dolar · kendi formu: Kristal Dev',
+    price: 16000,
+    level: 17,
+    blades: 1.3,
+    meter: 1.1,
+    titan: 'kristal',
+    look: { skin: 0xf0d8c4, hair: 0xe8e4dc, hairStyle: 'ponytail', top: 0xd8dce4, cloak: 0x8a2a2a, eye: 0xc84a4a },
+  },
+  toprak: {
+    ...base,
+    id: 'toprak',
+    name: 'Toprak',
+    title: 'Sur Yıkan',
+    bio: 'Atası bir surun yıkılışını izlemiş; o, yıkanın kendisi olmaya yemin etti.',
+    perk: 'Can +%30 · kendi formu: Muazzam Dev',
+    price: 19000,
+    level: 18,
+    hp: 1.3,
+    titan: 'muazzam',
+    look: { skin: 0xd4a888, hair: 0x3a2618, hairStyle: 'short', top: 0x5a2a22, cloak: 0x6a1a14, eye: 0xc86a3a },
+  },
+  bulut: {
+    ...base,
+    id: 'bulut',
+    name: 'Bulut',
+    title: 'Dağın Gölgesi',
+    bio: 'Dönüşünce bulutlara değer; dönüşmediğinde kimse onu fark etmez.',
+    perk: 'Can +%20 · dev barı %20 hızlı dolar · kendi formu: Dağ Devi',
+    price: 22000,
+    level: 20,
+    hp: 1.2,
+    meter: 1.2,
+    titan: 'dag',
+    look: { skin: 0xe0b896, hair: 0x1a1410, hairStyle: 'neat', top: 0x3a2a2a, cloak: 0x9a3a2a, eye: 0xd87a3a },
   },
 };

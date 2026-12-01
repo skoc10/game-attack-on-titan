@@ -4,7 +4,8 @@ import { CFG } from '../data/config';
 import { angDiff, lerp, turnToward } from '../core/rng';
 import { rollVoice, type IdleVoice } from '../core/audioMath';
 import type { GiantSound } from '../core/audio';
-import { DISTRICTS, wallBetween, wallPush } from '../world/layout';
+import { DISTRICTS, wallBetween, wallDist, wallPush } from '../world/layout';
+import type { Tether } from '../world/crystals';
 import { trunkR } from '../world/world';
 import type { Tree } from '../world/forest';
 import { animateCollapse, newCollapse, type Collapse } from './collapse';
@@ -55,7 +56,7 @@ export class Giant {
   persistent = false;
   private attackCd = 0;
   private leapCd = 2;
-  private attackKind: 'swipe' | 'stomp' | 'grab' | 'throw' | 'bite' | 'kick' | 'smash' | 'charge' | 'boulder' | 'shard' | 'command' | 'power' = 'swipe';
+  private attackKind: 'swipe' | 'stomp' | 'grab' | 'throw' | 'bite' | 'kick' | 'smash' | 'charge' | 'boulder' | 'shard' | 'command' | 'power' | 'wallkick' = 'swipe';
   /** Canavar Dev'in yeniden kükremesine kalan süre. */
   private commandCd = 8;
   /** Canavar Dev'in buyruğu altında kalan süre: avına koşar, hızlanır, kolay vazgeçmez. */
@@ -72,6 +73,15 @@ export class Giant {
   raid: { x: number; z: number; r: number; siege: boolean; march?: boolean } | null = null;
   /** Sura toslayışı sürüyor: sura değdiği an gedik açılır. */
   breaching = false;
+  /** Anormal: ani yön değiştirme ve birden hızlanma zamanlayıcıları. */
+  private jinkT = 0;
+  private jinkSign = 1;
+  private burstT = 0;
+  /** Dev yıkıcı: sura takıldığından beri geçen süre ve buharın sıradaki yakışına kalan süre. */
+  private wallBlockT = 0;
+  private auraT = 0;
+  /** Kristal Dev'in kozası ve kablosu. */
+  private tether: Tether | null = null;
   /** Kükreyiş: kalan süre ve sıradaki ses halkasına kalan süre (gövde kükreme duruşunda kalır). */
   roarT = 0;
   private roarRingT = 0;
@@ -167,7 +177,8 @@ export class Giant {
       // Ten rengi her devde biraz farklı; bazıları şişman, bazıları sıska; kol boyu da değişir.
       const skin = new THREE.Color(type.skins[Math.floor(r() * type.skins.length)]).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.12, (r() - 0.5) * 0.08).getHex();
       const hairRoll = r();
-      const hairStyle: HairStyle = type.plating || type.fur || hairRoll < 0.3 ? 'none' : hairRoll < 0.75 ? 'short' : 'long';
+      const bald = type.hairChance !== undefined ? hairRoll >= type.hairChance : hairRoll < 0.3;
+      const hairStyle: HairStyle = type.plating || type.fur || bald ? 'none' : (type.hairChance !== undefined ? hairRoll < type.hairChance * 0.5 : hairRoll < 0.75) ? 'short' : 'long';
       const hairColors = [0x2a2220, 0x4a3524, 0x6b5a48, 0x8a8478];
       const fat = !type.armored && type.kind !== 'runner' && r() < 0.28;
       this.body = buildHumanoid(
@@ -193,7 +204,8 @@ export class Giant {
           fur: type.fur,
           horns: type.horns,
           face: type.screamer ? 1 : Math.floor(r() * 4),
-          belly: fat ? 0.4 + r() * 0.6 : 0,
+          belly: fat && !type.colossal ? 0.4 + r() * 0.6 : 0,
+          ...type.look,
         },
       );
     }
@@ -538,6 +550,71 @@ export class Giant {
     if (this.h >= 16 && near > 0.4) game.rings.spawn(v.x, v.y, v.z, this.h * 0.5, 0xd8cdb4, 0.3);
   }
 
+  /** Dev yıkıcının ayak izi: her adımda bastığı yerde iz kalır. */
+  private footprint(game: Game) {
+    this.footWorld(this.stepNo % 2, v);
+    game.footprints.add(v.x, v.z, this.h * 0.11 * ((this.type.look?.feet as number | undefined) ?? 1), this.yaw);
+  }
+
+  /**
+   * Dev yıkıcının buharı: çevresine sürekli kaynar buhar salar; `aura` m içindeki oyuncuyu ve devleri haşlar.
+   * O yüzden ona yaklaşmak zordur.
+   */
+  private steamAura(dt: number, game: Game) {
+    const C = this.type.colossal!;
+    for (let i = 0; i < 3; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = this.radius * (0.6 + Math.random() * 0.8);
+      game.particles.emit(this.pos.x + Math.sin(a) * r, this.pos.y + this.h * (0.2 + Math.random() * 0.7), this.pos.z + Math.cos(a) * r, Math.sin(a) * 3, 4 + Math.random() * 4, Math.cos(a) * 3, 1.8, 0xe8e4dc, 0, 2 + this.h * 0.05, 1.2);
+    }
+    this.auraT -= dt;
+    if (this.auraT > 0) return;
+    this.auraT = 0.5;
+    const p = game.player;
+    const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    if (!p.dead && d < C.aura && p.pos.y < this.pos.y + this.h * 1.1) {
+      p.takeHit(C.dps * 0.5, this.pos, 6);
+      game.hud.toast(`${this.type.name}'nin buharı yakıyor — uzaklaş ya da hızla geç`);
+    }
+    for (const o of game.giants) {
+      if (o === this || !o.alive || o.heavy) continue;
+      if (Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) < C.aura) o.titanHit(C.dps * 4, game, false, this.pos, true, { push: 2 });
+    }
+  }
+
+  /** Dev yıkıcının tekmesi: çok geniş alana vurur, dibindekini öldürür; sura değerse suru yıkar (yakınındakiler de yaralanır). */
+  private wallKick(game: Game) {
+    const C = this.type.colossal!;
+    const K = CFG.colossus;
+    const p = game.player;
+    const fx = this.pos.x + Math.sin(this.yaw) * this.h * 0.35;
+    const fz = this.pos.z + Math.cos(this.yaw) * this.h * 0.35;
+    const gy = game.world.heightAt(fx, fz);
+    const broke = game.breaker.playerRam(fx, fz, this.bodyR + 25, this.type.name, 24);
+    const dmg = (this.type.dmg + this.h) * CFG.giantPower.dmg;
+    const d = Math.hypot(p.pos.x - fx, p.pos.z - fz);
+    // Sur yıkılırken surun dibindeki oyuncuya taş ve sarsıntı ulaşır; çok yakındaysa ölür.
+    const nearWall = broke && wallDist(p.pos.x, p.pos.z) < K.wallNear && d < C.kick * 2.2;
+    if (!p.dead) {
+      if (d < C.kick * K.kill || (nearWall && d < K.wallKill + C.kick * 0.5 && wallDist(p.pos.x, p.pos.z) < K.wallKill)) p.takeHit(99999, this.pos, 40);
+      else if (d < C.kick) p.takeHit(dmg * 3 * (1 - d / C.kick) + dmg, this.pos, 40);
+      else if (nearWall) p.takeHit(dmg * 1.2, this.pos, 24);
+    }
+    for (const o of game.giants) {
+      if (o === this || !o.alive) continue;
+      if (Math.hypot(o.pos.x - fx, o.pos.z - fz) < C.kick) o.titanHit(dmg * 4, game, true, this.pos, true, { push: 8 });
+    }
+    game.demolition.smash(fx, fz, C.kick * 0.35, this.pos, true, false);
+    v.set(fx, gy + 2, fz);
+    game.rings.spawn(fx, gy, fz, C.kick, 0xd8cdb4, 0.8);
+    game.rings.spawn(fx, gy, fz, C.kick * 0.5, 0xffb070, 0.6);
+    game.smoke.burst(v, 24, 22, 3, 0xa39a86, C.kick * 0.3, 3, 10 + this.h * 0.2, 2.2);
+    game.particles.burst(v, 80, 40, 1.6, 0x8c8272, C.kick * 0.2, -12);
+    game.audio.explosion(fx, fz);
+    game.audio.stomp(1.5);
+    game.shakeCam(Math.max(0.3, 1.6 - Math.hypot(p.pos.x - fx, p.pos.z - fz) / 400));
+  }
+
   /** Yerdeyken mi öldürüldü (ölüm efekti buna göre değişir). */
   get wasLying() {
     return this.lying;
@@ -705,6 +782,10 @@ export class Giant {
     // Zaten yerdeyse devrilmez; ayaktaysa önce sendeler, sonra kütük gibi devrilir.
     // Sürünen devler zaten yere yakındır: devrilmez, olduğu yerde yığılır.
     if (this.state === 'held') this.unhold(game);
+    if (this.tether) {
+      game.crystals.dropTether(this.tether);
+      this.tether = null;
+    }
     this.lying = this.state === 'downed' || this.state === 'held' || !!this.type.crawl;
     this.impacted = false;
     this.say(this.lying ? 'rattle' : 'death', this.heavy ? 2.5 : 1.4);
@@ -791,6 +872,11 @@ export class Giant {
       game.audio.swing();
       game.boulders.spray(at, p.pos.x + p.vel.x * 0.6, p.pos.z + p.vel.z * 0.6, 26, 16, dmg * 0.13, game);
       this.attackCd = 4.5 + Math.random() * 2;
+      return false;
+    }
+    if (this.attackKind === 'wallkick') {
+      this.wallKick(game);
+      this.attackCd = CFG.colossus.cd;
       return false;
     }
     if (this.attackKind === 'command') {
@@ -893,6 +979,9 @@ export class Giant {
     }
     if (this.lureT > 0) this.lureT -= dt;
     if (this.roarT > 0) this.roarFx(dt, game);
+    if (this.type.colossal) this.steamAura(dt, game);
+    if (this.wallBlockT > 0) this.wallBlockT -= dt;
+    if (this.type.crystal && !this.tether) this.tether = game.crystals.makeTether(this.pos.x + 12, this.pos.z + 12, this.type.crystal.tether);
     if (this.commandT > 0) {
       this.commandT -= dt;
       // Buyruk altındaki devin başının üstünde kızıl kıvılcımlar.
@@ -1063,6 +1152,13 @@ export class Giant {
             break;
           }
         }
+        // Dev yıkıcı: sura takıldıysa ya da avı dibindeyse ayağını kaldırıp tekme atar (sur yıkılır, geniş alana vurur).
+        if (this.type.colossal && this.attackCd <= 0 && (this.wallBlockT > 0 || dist < this.reach(titan) * 1.2)) {
+          this.attackKind = 'wallkick';
+          this.setState('windup');
+          this.say('growl', 3);
+          break;
+        }
         // Toslayan: uzaktaki avına başını eğip hızla koşar.
         if (this.type.charger && this.chargeCd <= 0 && this.attackCd <= 0 && dist > 25 && dist < 90 && dy < this.h * 0.6) {
           this.attackKind = 'charge';
@@ -1093,7 +1189,7 @@ export class Giant {
           else this.attackKind = pickMelee({ crawl: !!this.type.crawl, titan, low: dy < this.h * 0.5, grabChance: this.grabChance, grabRoll: Math.random(), biteRoll: Math.random(), kickRoll: Math.random() });
           this.setState('windup');
           this.say(this.attackKind === 'bite' ? 'growl' : 'grunt');
-        } else if (this.type.kind === 'leaper' && this.leapCd <= 0 && !p.onGround && p.mode === 'foot' && dist > 12 && dist < 60) {
+        } else if ((this.type.kind === 'leaper' || this.type.leaps) && this.leapCd <= 0 && !p.onGround && p.mode === 'foot' && dist > 12 && dist < 60) {
           const T = Math.min(1.3, Math.max(0.6, dist / 35));
           const tx = p.pos.x + p.vel.x * T * 0.6;
           const tz = p.pos.z + p.vel.z * T * 0.6;
@@ -1107,7 +1203,7 @@ export class Giant {
       }
       case 'windup': {
         moveYaw = this.attackKind === 'smash' && this.raid ? Math.atan2(this.raid.x - this.pos.x, this.raid.z - this.pos.z) : Math.atan2(dx, dz);
-        const wind = this.attackKind === 'power' ? (this.power?.kind === 'beam' ? 1.3 : 1.05) : this.attackKind === 'stomp' ? 1.2 : this.attackKind === 'throw' ? 1.05 : this.attackKind === 'grab' ? 0.9 : this.attackKind === 'bite' ? CFG.bite.windup : this.attackKind === 'kick' ? CFG.giantKick.windup : this.attackKind === 'smash' ? (this.raid?.siege ? 1.7 : 1.05) : this.attackKind === 'charge' ? 0.9 : this.attackKind === 'boulder' ? 1.8 : this.attackKind === 'shard' ? 1.4 : this.attackKind === 'command' ? 1.3 : 0.75;
+        const wind = this.attackKind === 'power' ? (this.power?.kind === 'beam' ? 1.3 : 1.05) : this.attackKind === 'stomp' ? 1.2 : this.attackKind === 'throw' ? 1.05 : this.attackKind === 'grab' ? 0.9 : this.attackKind === 'bite' ? CFG.bite.windup : this.attackKind === 'kick' ? CFG.giantKick.windup : this.attackKind === 'smash' ? (this.raid?.siege ? 1.7 : 1.05) : this.attackKind === 'charge' ? 0.9 : this.attackKind === 'boulder' ? 1.8 : this.attackKind === 'shard' ? 1.4 : this.attackKind === 'command' ? 1.3 : this.attackKind === 'wallkick' ? CFG.colossus.windup : 0.75;
         // Kaya ezerken avucundan toz ve kırıntı dökülür.
         if (this.attackKind === 'shard' && this.stateT > 0.8 && Math.random() < 0.4) game.particles.burst(this.handsWorld(), 3, 6, 0.6, 0xa39a86, this.h * 0.04);
         if (this.attackKind === 'power') this.telegraph(game);
@@ -1256,6 +1352,18 @@ export class Giant {
       }
     }
 
+    if (this.type.erratic && move > 0) {
+      // Anormal: sarsak, düzensiz koşu; ara sıra yana kırar, birden hızlanır.
+      this.jinkT -= dt;
+      this.burstT -= dt;
+      if (this.jinkT <= 0) {
+        this.jinkT = 0.6 + Math.random() * 1.4;
+        this.jinkSign = Math.random() < 0.5 ? -1 : 1;
+        if (Math.random() < 0.35) this.burstT = 0.5 + Math.random() * 0.5;
+      }
+      moveYaw += Math.sin(this.stateT * 5.3 + this.phase * 0.4) * 0.45 + (this.jinkT > 0.3 ? this.jinkSign * 0.7 : 0);
+      move *= 1.2 + (this.burstT > 0 ? 0.9 : 0);
+    }
     if (this.state !== 'leap') {
       if (this.avoidT > 0) {
         this.avoidT -= dt;
@@ -1299,6 +1407,7 @@ export class Giant {
           this.stepNo = stepNo;
           if (dist < 40 + this.h * 5) game.audio.footstep(this.h, this.pos.x, this.pos.z);
           this.tremor(game, dist);
+          if (this.type.colossal) this.footprint(game);
         }
         this.moving = true;
       }
@@ -1330,7 +1439,13 @@ export class Giant {
       const rushing = this.state === 'rush';
       game.demolition.smash(this.pos.x, this.pos.z, this.bodyR * (rushing ? 1.3 : 1.05), this.pos, rushing || this.h >= CFG.trample.structuresH, false);
     }
-    if (this.state !== 'leap' && wallPush(this.pos, this.bodyR, 0, this.h) && this.breaching && this.state === 'rush') {
+    if (this.tether && this.alive) {
+      this.napeWorld(v);
+      game.crystals.holdTether(this.tether, this.pos, v);
+    }
+    const walled = this.state !== 'leap' && wallPush(this.pos, this.bodyR, 0, this.h);
+    if (walled && this.type.colossal) this.wallBlockT = 1.5;
+    if (walled && this.breaching && this.state === 'rush') {
       // Toslayış sura ulaştı: gedik açılır, dev bir an sersemler.
       this.breaching = false;
       game.breaker.onImpact(this);
@@ -1408,6 +1523,7 @@ export class Giant {
         return true;
       case 'burst': {
         const r = ab.radius * 0.8;
+        if (this.type.crystal) game.crystals.burst(this.pos.x, this.pos.z, r, 26, this.h * 0.5);
         game.audio.stomp();
         game.shakeCam(0.4 + near);
         game.rings.spawn(this.pos.x, this.pos.y, this.pos.z, r, f.color, 0.6);
@@ -1749,7 +1865,7 @@ export class Giant {
           headX = -0.2;
           jawOpen = 0.55;
           lL = lR = 0;
-        } else if (this.attackKind === 'kick') {
+        } else if (this.attackKind === 'kick' || this.attackKind === 'wallkick') {
           // Tekme hazırlığı: diz göğse çekilir, gövde geriye yaslanır, kollar dengeyi tutar.
           lR = -1.15;
           kneeR = 1.9;
@@ -1813,7 +1929,7 @@ export class Giant {
           lL = -0.3;
           lR = 0.2;
         }
-        if (this.attackKind === 'kick' && this.stateT < 0.35) {
+        if ((this.attackKind === 'kick' || this.attackKind === 'wallkick') && this.stateT < 0.5) {
           // Bacak ileri açılmış, gövde geride.
           lR = -1.55;
           kneeR = 0.04;
@@ -1884,6 +2000,14 @@ export class Giant {
           tiltX = 0.45;
         }
         break;
+    }
+    if (this.type.erratic && this.moving && (this.state === 'chase' || this.state === 'wander')) {
+      // Anormal: kollar gelişigüzel savrulur, gövde öne yatık, baş yana düşük; adımlar sarsak.
+      aL = -1.4 + Math.sin(this.phase * 1.7) * 1.1;
+      aR = 0.5 + Math.cos(this.phase * 1.3) * 1.2;
+      tiltX = 0.35 + Math.sin(this.phase * 0.9) * 0.1;
+      headX = 0.2 + Math.sin(this.phase * 2.3) * 0.25;
+      jawOpen = 0.6;
     }
     if (this.roarT > 0 && this.state !== 'dead' && this.state !== 'held' && this.state !== 'downed') {
       // Kükreyiş: göğüs dışarı, baş geride, çene sonuna kadar açık, kollar iki yana açılmış ve gergin; gövde titrer.
@@ -2015,6 +2139,10 @@ export class Giant {
   }
 
   dispose(scene: THREE.Scene) {
+    if (this.tether) {
+      this.game.crystals.dropTether(this.tether);
+      this.tether = null;
+    }
     scene.remove(this.body.root);
     disposeHumanoid(this.body);
   }

@@ -47,6 +47,20 @@ export interface HumanoidOpts {
   fur?: { color: number; tip: number };
   /** Kıvrık koç boynuzları (renk). */
   horns?: number;
+  /** Yüzü örten kemik maske: alın, elmacık ve çene kemikleri (renk). */
+  boneFace?: number;
+  /** Başı ve boynu saran gür aslan yelesi (koyu kök, açık uç). */
+  mane?: { color: number; tip: number };
+  /** Ellerde uzun, sivri pençeler (renk). */
+  claws?: number;
+  /** Göğsün iki yanında, ciğerlerin üstünde dışarı çıkmış kaburga kemikleri (renk). */
+  ribs?: number;
+  /** Kafatasının tepesinde açıkta kalan kemik plaka (renk). */
+  skullBone?: number;
+  /** Ağzın iki yanına uzanan beyaz çizgiler ve aralarında kızıllık. */
+  stripes?: { color: number; accent: number };
+  /** Ayakların büyüklüğü (1 olağan). */
+  feet?: number;
 }
 
 /** Ten malzemesi: insanlarda çizgi film gölgesi, devlerde yumuşak, gerçekçi deri. */
@@ -715,6 +729,93 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
       tuft(head, Math.sin(a) * 0.07, 0.11 + rnd() * 0.06, Math.cos(a) * 0.07, 0.026, 0.045 + rnd() * 0.03, Math.sin(a));
     }
     for (let i = 0; i < 10; i++) tuft(jaw, (rnd() - 0.5) * 0.075, -0.02, 0.035 + rnd() * 0.035, 0.022, 0.05 + rnd() * 0.04, 0);
+  }
+
+  if (o.boneFace !== undefined) {
+    // Kemik maske: alnı, burnu, elmacıkları ve çeneyi örten sert plakalar; göz çukurları karanlıkta kalır.
+    const bone = rig.surf(o.boneFace, 0.5);
+    const ink = rig.surf(shade(o.boneFace, 0.45), 0.6);
+    rig.part(head, GEO.sphere, bone, 0.074, 0.03, 0.05, 0, 0.115, 0.04, false); // alın
+    rig.part(head, GEO.box, bone, 0.02, 0.05, 0.02, 0, 0.075, 0.078, false); // burun sırtı
+    for (const s of [-1, 1]) {
+      rig.part(head, GEO.sphere, bone, 0.03, 0.018, 0.03, s * 0.045, 0.062, 0.062, false); // elmacık
+      rig.part(head, GEO.sphere, ink, 0.02, 0.016, 0.008, s * 0.031, 0.09, 0.074, false); // derin göz çukuru
+    }
+    rig.part(jaw, GEO.sphere, bone, 0.062, 0.022, 0.06, 0, -0.03, 0.03, false); // çene kemiği
+    for (const tx of [-0.03, -0.015, 0, 0.015, 0.03]) rig.part(jaw, GEO.cone, bone, 0.006, 0.016, 0.006, tx, -0.006, 0.07, false); // sivri dişler
+  }
+
+  if (o.mane) {
+    // Aslan yelesi: başın çevresinde ve boynun üstünde gür, dışa kabaran tutamlar.
+    const M = o.mane;
+    const mA = rig.surf(M.color, 0.95);
+    const mB = rig.surf(M.tip, 0.95);
+    let seed = 991;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 40; i++) {
+      const a = rnd() * Math.PI * 2;
+      const up = rnd();
+      const t = rig.part(head, GEO.sphere, rnd() < 0.5 ? mA : mB, 0.03 + rnd() * 0.015, 0.05 + rnd() * 0.035, 0.022, Math.sin(a) * 0.08, 0.04 + up * 0.11, Math.cos(a) * 0.07 - 0.02, false);
+      t.rotation.set(Math.cos(a) * 0.6, a, Math.sin(a) * 0.6);
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = Math.PI * (0.2 + rnd() * 1.6);
+      const t = rig.part(tilt, GEO.sphere, rnd() < 0.5 ? mA : mB, 0.035, 0.06 + rnd() * 0.03, 0.025, Math.sin(a) * 0.07, 0.8 + rnd() * 0.05, Math.cos(a) * 0.06, false);
+      t.rotation.set(Math.cos(a) * 0.5, a, Math.sin(a) * 0.5);
+    }
+  }
+
+  if (o.claws !== undefined) {
+    // Uzun pençeler: parmakların ucundan öne ve aşağı kıvrılan sivri tırnaklar.
+    const claw = rig.surf(o.claws, 0.4);
+    for (const a of [aL, aR]) {
+      for (const fx of [-0.016, -0.005, 0.006, 0.017]) {
+        const c = rig.part(a.fore, GEO.cone, claw, 0.006, 0.06, 0.006, fx * sb, -Lf - 0.085 * sb, 0.02, false);
+        c.rotation.x = Math.PI * 0.85;
+      }
+    }
+  }
+
+  if (o.ribs !== undefined) {
+    // Dışarı çıkmış kaburgalar: göğsün iki yanında, ciğerlerin üstünde kavisli kemik çubukları.
+    const bone = rig.surf(o.ribs, 0.5);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const r = rig.part(tilt, GEO.capsule, bone, 0.009, 0.022, 0.009, s * 0.105 * B, 0.74 - i * 0.03, 0.035 * B, false);
+        r.rotation.z = s * (1.15 - i * 0.05);
+        r.rotation.y = s * 0.4;
+      }
+    }
+  }
+
+  if (o.skullBone !== undefined) {
+    // Kafatası: tepeden alna doğru açıkta kalan kemik ve yanlara inen iki kemik şerit.
+    const bone = rig.surf(o.skullBone, 0.5);
+    rig.part(head, GEO.sphere, bone, 0.06, 0.03, 0.065, 0, 0.152, -0.01, false);
+    for (const s of [-1, 1]) {
+      const b = rig.part(head, GEO.box, bone, 0.012, 0.05, 0.05, s * 0.06, 0.12, 0, false);
+      b.rotation.z = s * 0.35;
+    }
+  }
+
+  if (o.stripes) {
+    // Çizgili ağız: dudak köşelerinden yanaklara uzanan beyaz çizgiler, aralarında kızıllık.
+    const white = rig.surf(o.stripes.color, 0.5);
+    const red = rig.surf(o.stripes.accent, 0.6);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const y = 0.03 + i * 0.008;
+        const st = rig.part(head, GEO.box, i % 2 ? red : white, 0.03, 0.0035, 0.004, s * 0.035, y, 0.07 - Math.abs(s) * 0.004, false);
+        st.rotation.y = -s * 0.5;
+      }
+    }
+  }
+
+  if (o.feet !== undefined && o.feet !== 1) {
+    // İri ayaklar: ayakların büyüklüğü (yürüyüşte yere basan alan da büyür).
+    for (const l of [lL, lR]) {
+      rig.part(l.shin, GEO.sphere, bootMat, 0.05 * sb * o.feet, 0.026 * o.feet, 0.085 * sb * o.feet, 0, -Ls - 0.012, 0.03 * o.feet);
+    }
   }
 
   if (o.horns !== undefined) {

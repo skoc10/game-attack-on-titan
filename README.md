@@ -235,6 +235,25 @@ Her öldürdüğün dev **beceri puanı** verir: sıradan dev 1, seçkin dev ya 
 | Kılıç | **Kol Kesme** | 4 | — | Devin önkoluna değen savruş kollarını koparır: dev sendeler, elindeki avı bırakır; 12 saniye seni tutamaz, vuramaz, kaya atamaz (kopan yerden buhar tüter, sonra kollar yeniden çıkar). Bölüm sonu devleri ve dönüşümcülerde işlemez |
 | Kılıç | **Girdap** (`Z`) | 6 | Kol Kesme | Yerinde dönerek 3,4 m çevrendeki her devin ensesini, bacağını ve kolunu kesersin; 3,5 sn bekleme |
 
+## Beş yeni dev
+
+Hepsi hem haritada düşman olarak çıkar hem de yeni bir karakterin kendi formudur (bar tamamen dolunca iğnesiz dönüşülür).
+
+| Dev | Boy | Sahibi (◆ · Sv) | Görünüş | Özellikleri |
+|---|---|---|---|---|
+| **Anormal Dev** | 7–13 m (form 14 m) | Cem (12500 · 15) | İri başlı, sıska | Sıradan devlerin arasında çıkar. Sarsak ve düzensiz koşar, ani yana kırar, birden hızlanır; kolları gelişigüzel savrulur. Form: çok hızlı, kısa aralıklı vuruşlar, çılgın atılış |
+| **Pençe Devi** | 13 m | Arda (14000 · 16) | Kemik yüz maskesi, aslan yelesi, uzun pençeler | Dört ayak üstünde koşar, çok yükseğe sıçrar (düşman olarak havadaki avına atılır). Form: barı çok yavaş biter, pençeleri hızlı ve keskin, zırh delen sıçrayış |
+| **Kristal Dev** | 18 m | Elif (16000 · 17) | Bembeyaz; ağzının iki yanında beyaz çizgiler, aralarında kızıllık | Dönüştüğü yerde kristal bir koza kalır, gövde ona 150 m'lik kabloyla bağlıdır ve kablonun yettiği yerden öteye gidemez. Q: yerden çok sayıda kristal diken; Space: önünde dev bir kristal diken; E: elde kristal çekiç (yumruk geniş savuruş olur, devleri savurur, gardı kırar) |
+| **Muazzam Dev** | 45 m | Toprak (19000 · 18) | Kastan gövde, ciğerlerin üstünde dışarı çıkmış kaburgalar, kafatası kemiği, iri ayaklar | Ayak izi bırakır, tekmesi suru yıkar, çevresine kaynar buhar salar |
+| **Dağ Devi** | 60 m | Bulut (22000 · 20) | Kastan gövde, dev ayaklar | En irisi. Ayak izi bırakır, tekmesi suru yıkar, buharı çevresini haşlar |
+
+**Dağ Devi ve Muazzam Dev (düşman):**
+- Kalkan Suru'nun ötesinde sırayla, uzun aralıklarla doğarlar. Yalnızca %15'i saçlıdır; çoğu kel olur.
+- Çevrelerindeki kaynar buhar seni (55 / 45 m içinde) ve yakındaki devleri yakar; yaklaşmak zordur.
+- Sura takılınca ya da sen dibindeyken ayağını kaldırıp tekme atarlar. Tekme sura değerse **sur yıkılır** ve gedik açılır.
+- Tekme çok geniş alana vurur. Dibindeysen ölürsün. Sur yıkılırken surun dibindeysen sen de yaralanırsın, çok yakınsan ölürsün.
+- Formları da tekmeyle suru deler, çevresindeki devleri buharla haşlar ve ayak izi bırakır.
+
 ## Kükreme animasyonları
 
 - **Dev formunda kükreyince** (Kükreme gücü olan formlar): önce gövde öne eğilip derin nefes alır, omuzlar kalkar. Sonra göğüs dışarı, baş geride, çene sonuna kadar açık, kollar iki yana gergin kükrer ve gövde titrer. Ağzından ileri buhar fışkırır, ağız hizasından ses halkaları ve ayaklarının çevresinden toz halkaları yayılır, ekran sarsılır. Çıldırmışken halkalar kızıldır.
