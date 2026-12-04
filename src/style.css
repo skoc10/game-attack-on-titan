@@ -1124,6 +1124,44 @@ kbd {
 #hud .inv.show {
   display: block;
 }
+#hud [data-id='inv'].show {
+  pointer-events: auto;
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+}
+#hud [data-id='inv'] li[data-key] {
+  cursor: pointer;
+}
+#hud [data-id='inv'] li[data-key]:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+#hud .inv li.branch,
+#hud .inv .branchLabel {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--dim);
+  padding: 8px 0 2px;
+  border-top: none;
+}
+#hud .inv .invSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+#hud .inv .invAct {
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #f0e6d0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--c);
+  padding: 3px 9px;
+  cursor: pointer;
+}
+#hud .inv .invAct:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
 #hud .inv ul {
   list-style: none;
   margin: 8px 0 0;

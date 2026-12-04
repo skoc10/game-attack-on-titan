@@ -188,11 +188,17 @@ export class Hud {
     const iv = g.inventory.view();
     this.el.inv.classList.toggle('show', iv !== null);
     if (iv) {
+      let section = '';
       const rows = iv.rows
-        .map((r) => `<li class="${r.off ? 'off' : ''}" style="--c:${r.color}" data-key="Digit${r.key}"><kbd>${r.key}</kbd><div><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div><em>${esc(r.tag)}</em></li>`)
+        .map((r) => {
+          const head = r.section !== section ? `<li class="branch">${esc(r.section.toLocaleUpperCase('tr'))}</li>` : '';
+          section = r.section;
+          const act = r.action ? `<button class="invAct" data-key="Digit${r.key}">${esc(r.action)}</button>` : '';
+          return `${head}<li class="${r.off ? 'off' : ''}" style="--c:${r.color}" data-key="Digit${r.key}"><kbd>${r.key}</kbd><div><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div><span class="invSide"><em>${esc(r.tag)}</em>${act}</span></li>`;
+        })
         .join('');
       const gear = iv.gear.map((x) => `<span style="--c:${x.color}">${esc(x.name)} <b>${esc(x.value)}</b></span>`).join('');
-      this.html('inv', `<div class="npcHead"><b>ÇANTA</b><span>yürürken de açık kalır</span></div><ul>${rows}</ul><div class="invGear">${gear}</div><div class="npcKeys" data-key="Escape"><kbd>I</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
+      this.html('inv', `<div class="npcHead"><b>ÇANTA</b><span>tıkla ya da rakama bas</span></div><ul>${rows}</ul><div class="branchLabel">TAŞIDIKLARIN</div><div class="invGear">${gear}</div><div class="npcKeys" data-key="Escape"><kbd>I</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
     }
     // Beceri ağacı
     const sv = g.skillTree.view();

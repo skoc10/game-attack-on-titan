@@ -2,7 +2,7 @@ import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { hex, TITAN_IDS, TITANS } from '../data/titans';
 import { storeSave } from '../core/save';
-import { addSargi, gainHood, takeSargi, toggleHood, toggleGear } from '../systems/inventory';
+import { addSargi, gainGear, gainHood, takeSargi, toggleHood, toggleGear } from '../systems/inventory';
 
 export interface InvRow {
   key: string;
@@ -12,6 +12,10 @@ export interface InvRow {
   tag: string;
   off: boolean;
   color: string;
+  /** Satırın bölümü: giyilenler ya da kullanılanlar. */
+  section: 'Kıyafetler' | 'Eşyalar';
+  /** Tıklanınca ne olur (TAK, ÇIKAR, KULLAN); eşya yoksa boş. */
+  action: string;
 }
 
 export interface InvView {
@@ -27,7 +31,26 @@ export interface InvView {
 export class Inventory {
   open = false;
 
-  constructor(private readonly game: Game) {}
+  constructor(private readonly game: Game) {
+    // Masaüstünde çanta açıkken fare serbest kalır; satırlara tıklamak o satırın tuşuna basmak gibidir.
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.open || this.game.input.touch) return;
+      const t = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-id="inv"] [data-key]');
+      if (!t) return;
+      e.preventDefault();
+      this.game.input.simulatePress(t.dataset.key!);
+    });
+  }
+
+  /** Çantayı açar/kapatır. Açıkken fare kilidi bırakılır ki eşyalara tıklanabilsin. */
+  setOpen(on: boolean) {
+    const g = this.game;
+    if (this.open === on) return;
+    this.open = on;
+    if (on) {
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else if (g.running && !g.input.touch) g.input.requestLock();
+  }
 
   private get inv() {
     return this.game.save.inv;
@@ -39,12 +62,12 @@ export class Inventory {
     const inp = g.input;
     if (inp.pressed('KeyH')) this.useSargi();
     if (inp.pressed('KeyI')) {
-      this.open = !this.open;
+      this.setOpen(!this.open);
       g.audio.pickup();
     }
     if (!this.open) return;
     if (inp.pressed('Escape')) {
-      this.open = false;
+      this.setOpen(false);
       return;
     }
     if (inp.pressed('Digit1')) this.toggleHood();
@@ -69,7 +92,7 @@ export class Inventory {
     const g = this.game;
     const name = item === 'glasses' ? 'Gözcü Gözlüğü' : 'Kızıl Atkı';
     if (!toggleGear(this.inv, item)) {
-      g.hud.toast(`${name} sende yok — Levazımcı Nuran’dan alınır`);
+      g.hud.toast(`${name} sende yok — açık mavi ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır`);
       return;
     }
     const on = item === 'glasses' ? this.inv.wearGlasses : this.inv.wearScarf;
@@ -128,6 +151,23 @@ export class Inventory {
     storeSave(g.save);
   }
 
+  /** Teçhizat sandığı açıldı: sende olmayan gözlük ya da atkı çıkar; ikisi de varsa av puanına çevrilir. */
+  giveGear() {
+    const g = this.game;
+    const got = gainGear(this.inv, Math.random());
+    if (got === 'glasses') {
+      g.hud.banner('GÖZCÜ GÖZLÜĞÜ', 'Gizli dönüşümcülerin gözleri parlar · I ile çantada tak/çıkar');
+      g.audio.levelUp();
+    } else if (got === 'scarf') {
+      g.hud.banner('KIZIL ATKI', 'Devin elinden daha çabuk kurtulursun · I ile çantada tak/çıkar');
+      g.audio.levelUp();
+    } else {
+      g.grantCoins(CFG.crate.coins);
+      g.hud.toast(`Yedek teçhizat — Nuran’a sattın: +${CFG.crate.coins} av puanı`);
+    }
+    storeSave(g.save);
+  }
+
   view(): InvView | null {
     if (!this.open) return null;
     const g = this.game;
@@ -144,6 +184,8 @@ export class Inventory {
         tag: !inv.hood ? 'YOK' : inv.wear ? 'GİYİLİ' : 'ÇANTADA',
         off: !inv.hood,
         color: '#2f9a4e',
+        section: 'Kıyafetler',
+        action: !inv.hood ? '' : inv.wear ? 'ÇIKAR' : 'GİY',
       },
       {
         key: '2',
@@ -152,24 +194,31 @@ export class Inventory {
         tag: `×${inv.sargi}/${CFG.inv.sargiMax}`,
         off: inv.sargi <= 0 || p.hp >= p.maxHp,
         color: '#ff7fa0',
+        section: 'Eşyalar',
+        action: inv.sargi > 0 ? 'KULLAN' : '',
       },
       {
         key: '3',
         name: 'Gözcü Gözlüğü',
-        sub: inv.glasses ? 'Takılıyken köylülerin arasındaki gizli dönüşümcülerin gözleri parlar.' : 'Henüz yok — Levazımcı Nuran’dan alınır.',
+        sub: inv.glasses ? 'Takılıyken köylülerin arasındaki gizli dönüşümcülerin gözleri parlar, mini haritada görünürler.' : 'Henüz yok — açık mavi ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır.',
         tag: !inv.glasses ? 'YOK' : inv.wearGlasses ? 'TAKILI' : 'ÇANTADA',
         off: !inv.glasses,
         color: '#7fd0ff',
+        section: 'Kıyafetler',
+        action: !inv.glasses ? '' : inv.wearGlasses ? 'ÇIKAR' : 'TAK',
       },
       {
         key: '4',
         name: 'Kızıl Atkı',
-        sub: inv.scarf ? 'Takılıyken devin elinden %30 daha çabuk kurtulursun.' : 'Henüz yok — Levazımcı Nuran’dan alınır.',
+        sub: inv.scarf ? 'Takılıyken devin elinden %30 daha çabuk kurtulursun.' : 'Henüz yok — açık mavi ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır.',
         tag: !inv.scarf ? 'YOK' : inv.wearScarf ? 'TAKILI' : 'ÇANTADA',
         off: !inv.scarf,
         color: '#d8302a',
+        section: 'Kıyafetler',
+        action: !inv.scarf ? '' : inv.wearScarf ? 'ÇIKAR' : 'TAK',
       },
     ];
+    rows.sort((a, b) => (a.section === b.section ? 0 : a.section === 'Kıyafetler' ? -1 : 1));
     const needles = TITAN_IDS.filter((id) => g.meter.needles[id] > 0);
     const gear = [
       { name: 'Patlar mızrak', value: `${p.spears}/${p.maxSpears}`, color: '#ffee33' },

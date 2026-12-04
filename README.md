@@ -241,9 +241,9 @@ Her öldürdüğün dev **beceri puanı** verir: sıradan dev 1, seçkin dev ya 
 
 **Dönüşümcü köylüler.** Bazı köylüler (şehirde nadir, uzak köylerde daha sık) gizli birer dönüşümcüdür. Kılıçla vurursan kaçar, birkaç saniye sonra kendi devine dönüşür. O devi enseden keserek öldürürsen iğnesi senin olur.
 
-**Gözcü Gözlüğü** (tüccarda 350 altın, 3 ile tak/çıkar): dönüşümcü köylülerin gözleri parlar ve mini haritada kırmızı halkayla görünürler.
+**Gözcü Gözlüğü** (açık mavi ışıklı **teçhizat sandıklarından** çıkar ya da tüccardan 350 altına alınır): dönüşümcü köylülerin gözleri parlar ve mini haritada kırmızı halkayla görünürler.
 
-**Kızıl Atkı** (tüccarda 220 altın, 4 ile tak/çıkar): boynuna sarılan kırmızı atkı; bir devin elinden kurtulmak %30 daha kolay olur.
+**Kızıl Atkı** (teçhizat sandıklarından çıkar ya da tüccardan 220 altına alınır): boynuna sarılan kırmızı atkı; bir devin elinden kurtulmak %30 daha kolay olur.
 
 ## Çift kanca ve kamera yatışı
 
@@ -254,6 +254,16 @@ Kancayla savrulurken kamera, ipin olduğu yana ve yanlamasına kayışına doğr
 ## Ses düzeltmeleri
 
 Uzun gürültü sesleri (gümbürtü, buhar, çöküş) artık ortasında kesilip çıt etmez. Aynı anda çalan ses sayısı sınırlıdır; büyük çöküşlerde ve kalabalık savaşta ses cızırdamaz. Yaprak hışırtısı her karede titremez. Çıkışta sert bir sınırlayıcı üst üste binen yüksek sesleri bozulmadan bastırır.
+
+## Çanta (envanter)
+
+`I` ile açılır. Açıkken fare serbest kalır; satırlara ya da yanlarındaki düğmelere tıklayarak (ya da rakam tuşlarıyla) eşyaları kullanırsın. Çanta yürürken de açık kalır.
+
+- **Kıyafetler:** Orman Kapşonu (GİY/ÇIKAR), Gözcü Gözlüğü ve Kızıl Atkı (TAK/ÇIKAR). Her satırda eşyanın sende olup olmadığı ve takılı mı çantada mı olduğu yazar.
+- **Eşyalar:** Sargı (KULLAN).
+- **Taşıdıkların:** patlar mızrak, gaz, kılıç, dev iğneleri ve av puanı.
+
+Açık mavi ışıklı **teçhizat sandıkları** nadirdir: sende olmayan gözlüğü ya da atkıyı verir ve hemen takılır. İkisi de sendeyse yedek av puanına çevrilir.
 
 ## Dönüşüm hareketi
 

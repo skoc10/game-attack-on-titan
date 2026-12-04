@@ -28,7 +28,7 @@ const CONTROLS: [string, string][] = [
   ['Z / X', 'Girdap / Kaçış (beceri ağacından alınınca)'],
   ['B', 'Çelik Soyu: uyanış'],
   ['C', 'Billur koza: 6 sn dokunulmaz ol'],
-  ['I', 'Çanta: kapşonu giy/çıkar, sargı kullan'],
+  ['I', 'Çanta: kapşon, gözlük ve atkıyı tak/çıkar, sargı kullan (tıklayarak ya da rakamla)'],
   ['H', 'Sargı sar (canın %60’ı)'],
   ['Tab', 'Dönüşülecek devi seç (iğne türü)'],
   ['T', 'Deve dönüş (bar yarı + iğne)'],
