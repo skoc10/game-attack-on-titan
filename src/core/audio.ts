@@ -67,6 +67,7 @@ export class GameAudio {
   private lastStepT = 0;
   private combo = 0;
   private comboT = 0;
+  private readonly panners = new Map<number, StereoPannerNode>();
 
   /** İlk kullanıcı etkileşiminde çağrılmalı. */
   unlock() {
@@ -168,9 +169,16 @@ export class GameAudio {
   private out(pan: number) {
     if (!this.ctx || !this.bus) return null;
     if (Math.abs(pan) < 0.02 || !this.ctx.createStereoPanner) return this.bus;
-    const p = this.ctx.createStereoPanner();
-    p.pan.value = pan;
-    p.connect(this.bus);
+    // Sağ/sol konum 9 basamağa yuvarlanır ve her basamağın düğümü bir kez kurulur:
+    // her seste yeni düğüm açılıp bırakılsaydı uzun oyunda binlercesi birikirdi.
+    const slot = Math.max(-4, Math.min(4, Math.round(pan * 4.7)));
+    let p = this.panners.get(slot);
+    if (!p) {
+      p = this.ctx.createStereoPanner();
+      p.pan.value = slot / 4.7;
+      p.connect(this.bus);
+      this.panners.set(slot, p);
+    }
     return p;
   }
 
@@ -420,7 +428,7 @@ export class GameAudio {
     this.noise(0.12, 0.25, 4200, 2400, 2, 0.05);
   }
   hurt() {
-    this.tone('sawtooth', 170, 48, 0.32, 0.5);
+    this.tone('triangle', 170, 60, 0.32, 0.6);
     this.noise(0.22, 0.6, 500, 130, 1);
     this.tone('sine', 62, 30, 0.4, 0.6);
   }
@@ -597,15 +605,16 @@ export class GameAudio {
   footstep(h: number, x: number, z: number) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    if (now - this.lastStepT < 0.07) return;
+    // Kalabalık sürüde adımlar üst üste binip takırdamasın: saniyede en çok beş adım duyulur.
+    if (now - this.lastStepT < 0.2) return;
     const sp = spatial(this.listener, x, z, 12 + h * 2);
     const vol = sp.gain * Math.min(1, h / 16);
-    if (vol < 0.03) return;
+    if (vol < 0.05) return;
     this.lastStepT = now;
     const dest = this.out(sp.pan);
-    // Tok bir vuruş: perde hoparlörün çalabildiği aralıkta kalır, yumuşak açılır.
-    this.tone('sine', 104 - Math.min(30, h), 52, 0.24 + h * 0.008, vol * 0.5, 0, dest, 0.012);
-    this.noise(0.22, vol * 0.4, 300, 90, 0.8, 0, dest, 'lowpass');
+    // Tok, yumuşak bir vuruş: perde hoparlörün çalabildiği aralıkta kalır; hışırtılı gürültü yok.
+    this.tone('sine', 104 - Math.min(30, h), 52, 0.26 + h * 0.008, vol * 0.5, 0, dest, 0.015);
+    this.tone('triangle', 150 - Math.min(40, h), 70, 0.12, vol * 0.12, 0, dest, 0.01);
   }
 
   // ---------------------------------------------------------------- müzik ve ortam
@@ -762,8 +771,10 @@ export class GameAudio {
     if (v > 0.45 && TOM[i] > 0) this.tone('sine', 205, 120, 0.16, TOM[i] * 0.5 * v, delay, m);
     if (v > 0.3 && i % 2 === 0) {
       const f = BASS[(Math.floor(step / 2) + Math.floor(step / 32) * 3) % BASS.length];
-      this.tone('sawtooth', f, f, STEP * 1.7, 0.16 * v, delay, m, 0.01);
-      if (v > 0.8) this.tone('square', f * 2, f * 2, STEP * 1.2, 0.05, delay, m, 0.01);
+      // Bas yumuşak dalgayla çalar: ham testere dalgası küçük hoparlörde elektrik vızıltısı gibi cızırdıyordu.
+      this.tone('triangle', f, f, STEP * 1.7, 0.26 * v, delay, m, 0.015);
+      this.tone('sine', f * 2, f * 2, STEP * 1.7, 0.08 * v, delay, m, 0.015);
+      if (v > 0.8) this.tone('triangle', f * 2, f * 2, STEP * 1.2, 0.07, delay, m, 0.01);
     }
     if (v > 0.7 && i % 4 === 2) this.noise(0.05, 0.12, 7000, 5000, 3, delay, m, 'highpass');
     // Her ölçünün başında yaylılar bir akor çalar.

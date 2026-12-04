@@ -88,6 +88,8 @@ export const CFG = {
   // Devlerin temposu (tür hızlarının çarpanları): walk her yürüyüşe, chase kovalarken ek olarak, turn dönüşe uygulanır.
   // Yaklaşan devin adımları yeri sarsar: `reach` × boy metre içinde, en çok `max` sarsıntı (boyla büyür); `dust` m'den uzun devlerin ayağından toz kalkar.
   tremor: { reach: 7, max: 0.45, dust: 9 },
+  // Ölen dev: yere serildikten `start` sn sonra `time` sn boyunca buhara dönüşüp erir; iskeleti `bonesStay` sn kalır, `bonesFade` sn'de kaybolur.
+  dissolve: { start: 1.2, time: 6.5, bonesStay: 26, bonesFade: 4 },
   // Kan soyları. Çelik: B ile `dur` sn uyanış (`cd` sn bekleme): koşu, itiş, kanca çekişi ve en yüksek hız artar, gaz `gas` katı yanar.
   // Taç: dev formunda kükreyince `chance` olasılıkla `count` dost dönüşümcü `radius` m yanında belirir, `dur` sn savaşır;
   // `seek` m içindeki düşmanları bulur, yumruğu formun yumruğunun `dmg` katı vurur.

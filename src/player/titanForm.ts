@@ -106,7 +106,7 @@ export class TitanForm {
   private readonly bodies = new Map<FormId, Body>();
   private readonly armStone = new THREE.Color(0xb9d3e6);
   /** Terk edilen dev gövdesi: oyuncu çıktıktan sonra yıkılır ve buharlaşır. */
-  private husk: { body: Body; t: number; fall: Collapse; height: number } | null = null;
+  private husk: { body: Body; t: number; fall: Collapse; height: number; boned: boolean } | null = null;
   private readonly boulder: THREE.Mesh;
   private readonly boulderVel = new THREE.Vector3();
   private boulderAb: Extract<Ability, { kind: 'throw' }> | null = null;
@@ -293,7 +293,7 @@ export class TitanForm {
     body.model.root.scale.setScalar(this.def.height);
     for (const b of this.bodies.values()) b.model.root.visible = b === body;
     for (const m of body.model.mats) m.transparent = true;
-    this.husk = { body, t: 0, fall: newCollapse(1), height: this.def.height };
+    this.husk = { body, t: 0, fall: newCollapse(1), height: this.def.height, boned: false };
   }
 
   private clearHusk() {
@@ -334,10 +334,21 @@ export class TitanForm {
     const along = r.since > 0 ? Math.random() * h.height * 0.9 : 0;
     const y = r.since > 0 ? pos.y + h.height * 0.08 : m.nape.getWorldPosition(v).y;
     g.particles.emit(pos.x + Math.sin(yaw) * along + (Math.random() - 0.5) * 3, y, pos.z + Math.cos(yaw) * along + (Math.random() - 0.5) * 3, 0, 3 + h.height * 0.12, 0, 2, 0xd0d0d0, 8);
-    if (r.since > 1.2) {
-      const o = Math.max(0, 1 - (r.since - 1.2) / 2.2);
-      for (const mat of m.mats) mat.opacity = o;
-      if (o <= 0) this.clearHusk();
+    // Boş gövde de devler gibi yavaşça buhara dönüşüp erir; geriye iskeleti kalır.
+    const DS = CFG.dissolve;
+    if (r.since > DS.start) {
+      if (!h.boned) {
+        h.boned = true;
+        g.remains.spawn(pos.x, pos.z, yaw, h.height, 1);
+      }
+      const u = Math.min(1, (r.since - DS.start) / DS.time);
+      for (const mat of m.mats) mat.opacity = 1 - u * u;
+      if (u < 1 && Math.random() < dt * 16) {
+        const a2 = Math.random() * h.height * 0.92;
+        v.set(pos.x + Math.sin(yaw) * a2 + (Math.random() - 0.5) * h.height * 0.2, pos.y + h.height * 0.07, pos.z + Math.cos(yaw) * a2 + (Math.random() - 0.5) * h.height * 0.2);
+        g.smoke.burst(v, 2, 1.5 + h.height * 0.05, 2.6, u < 0.3 ? 0xf2d8cc : 0xe8e8e8, h.height * 0.14, 2.2 + h.height * 0.14, 1.6 + h.height * 0.14, 1.7);
+      }
+      if (u >= 1) this.clearHusk();
     }
   }
 

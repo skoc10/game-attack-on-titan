@@ -22,6 +22,7 @@ import { Flares } from './player/flares';
 import { Crystals } from './world/crystals';
 import { Villagers } from './world/villagers';
 import { Footprints } from './world/footprints';
+import { Remains } from './world/remains';
 import { SkillTree } from './ui/skillTree';
 import { skillPointsFor } from './data/skills';
 import { Demolition } from './world/demolish';
@@ -95,6 +96,7 @@ export class Game {
   /** Kristal Dev'in kristalleri ve dev yıkıcıların ayak izleri. */
   readonly crystals: Crystals;
   readonly footprints: Footprints;
+  readonly remains: Remains;
   /** Beceri ağacı paneli (K) ve işaret fişekleri (J). */
   readonly skillTree: SkillTree;
   readonly flares: Flares;
@@ -216,6 +218,7 @@ export class Game {
     this.crystals = new Crystals(this);
     this.villagers = new Villagers(this);
     this.footprints = new Footprints(this);
+    this.remains = new Remains(this);
     this.flares = new Flares(this);
     this.demolition = new Demolition(this);
     this.grass = new Grass(this.scene, this.world);
@@ -1063,6 +1066,7 @@ export class Game {
     this.crystals.update(sdt);
     this.villagers.update(sdt);
     this.footprints.update(sdt);
+    this.remains.update(sdt);
     this.demolition.update(sdt);
     this.crates.update(sdt, this.player.pos.x, this.player.pos.z);
     this.stations.update(sdt, this);
