@@ -4,12 +4,40 @@ import { CFG } from '../data/config';
 import { angDiff } from '../core/rng';
 import { buildHumanoid, disposeHumanoid, type HairStyle, type Humanoid } from '../enemies/humanoid';
 import type { Giant } from '../enemies/giant';
-import type { Village } from './layout';
+import { DISTRICTS, type Village } from './layout';
+import { rollTitan, TITANS, type TitanId } from '../data/titans';
+
+/** Köylülerin yaşadığı yer: köy, şehir ya da kapı kasabası. `r` içi sayılan yarıçap. */
+interface Site {
+  x: number;
+  z: number;
+  r: number;
+  zone: number;
+  /** Şehir ya da kasaba (kalabalık, iş yapan halk; devler giremez). */
+  town: boolean;
+}
+
+type Job = 'walk' | 'hammer' | 'carry' | 'sweep' | 'farm';
 
 /** Bir köylü: köyünde dolaşır; ara sıra köyün dışına, tarlalara çıkar. Dışarıdayken devler onu yiyebilir. */
 interface Villager {
   h: Humanoid;
-  village: Village;
+  village: Site;
+  /** İşi: dolaşmak, çekiç vurmak, kasa taşımak, süpürmek, tarla çapalamak. */
+  job: Job;
+  /** İşin yeri (taşımada iki uç). */
+  wx: number;
+  wz: number;
+  bx: number;
+  bz: number;
+  /** İşte kullandığı eşya (çekiç, kasa, süpürge, çapa). */
+  prop: THREE.Object3D | null;
+  /** Gizli dönüşümcüyse hangi devin iğnesini taşıdığı; gözcü gözlüğüyle gözleri parlar. */
+  shifter: TitanId | null;
+  eyes: THREE.Group | null;
+  /** Vurulan dönüşümcünün deve dönüşmesine kalan süre (kaçarken). */
+  revealT: number;
+  hurtT: number;
   /** Yürüdüğü yer. */
   tx: number;
   tz: number;
@@ -37,7 +65,10 @@ const v = new THREE.Vector3();
 export class Villagers {
   private readonly list: Villager[] = [];
   /** Köylülerin kurulduğu köyler. */
-  private readonly active = new Set<Village>();
+  private readonly active = new Set<Site>();
+  /** Bütün yerleşimler: köyler, şehir ve kapı kasabaları. */
+  private sites: Site[] | null = null;
+  private hurtToastT = 0;
   private checkT = 0;
   /** Yenen köylü sayısı. */
   eaten = 0;
@@ -48,18 +79,38 @@ export class Villagers {
     const g = this.game;
     const p = g.player.pos;
     const V = CFG.villagers;
+    if (this.hurtToastT > 0) this.hurtToastT -= dt;
     this.checkT -= dt;
     if (this.checkT <= 0) {
       this.checkT = 1;
-      // Yakındaki köylere köylü kurulur, uzaklaşınca kaldırılır.
-      for (const vl of g.world.villages) {
-        const d = Math.hypot(vl.x - p.x, vl.z - p.z);
-        if (d < V.near && !this.active.has(vl) && this.active.size < V.maxVillages) this.populate(vl);
-        else if (d > V.far && this.active.has(vl)) this.clearVillage(vl);
+      if (!this.sites) {
+        const W = CFG.world;
+        this.sites = [
+          { x: 0, z: 0, r: W.walls[0].r - 40, zone: 0, town: true },
+          ...DISTRICTS.map((d) => ({ x: d.x, z: d.z, r: d.r * 0.85, zone: d.ring + 1, town: true })),
+          ...g.world.villages.map((v: Village) => ({ x: v.x, z: v.z, r: V.inside, zone: v.zone, town: false })),
+        ];
+      }
+      // Yakındaki yerleşimlere halk kurulur, uzaklaşınca kaldırılır.
+      for (const st of this.sites) {
+        const d = Math.hypot(st.x - p.x, st.z - p.z) - (st.town ? st.r : 0);
+        if (d < V.near && !this.active.has(st) && this.active.size < V.maxVillages) this.populate(st);
+        else if (d > V.far && this.active.has(st)) this.clearVillage(st);
       }
     }
+    const seeing = g.save.inv.wearGlasses;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i];
+      if (c.eyes) c.eyes.visible = seeing;
+      if (c.revealT > 0) {
+        c.revealT -= dt;
+        if (c.revealT <= 0) {
+          this.transform(c);
+          this.list.splice(i, 1);
+          continue;
+        }
+      }
+      if (c.hurtT > 0) c.hurtT -= dt;
       if (c.eater) {
         if (this.eat(c, dt)) {
           this.remove(c);
@@ -71,11 +122,13 @@ export class Villagers {
     }
   }
 
-  /** Köye birkaç köylü yerleştirir. */
-  private populate(vl: Village) {
+  /** Yerleşime halk yerleştirir: şehirde ve kasabalarda kalabalık, iş yapan halk; köylerde birkaç köylü. */
+  private populate(vl: Site) {
     const g = this.game;
+    const V = CFG.villagers;
     this.active.add(vl);
-    const n = CFG.villagers.perVillage[0] + Math.floor(Math.random() * (CFG.villagers.perVillage[1] - CFG.villagers.perVillage[0] + 1));
+    const n = vl.zone === 0 ? V.city : vl.town ? V.town : V.perVillage[0] + Math.floor(Math.random() * (V.perVillage[1] - V.perVillage[0] + 1));
+    const shifterChance = vl.town ? V.shifterTown : V.shifterVillage[Math.min(2, Math.max(0, vl.zone - 1))];
     for (let i = 0; i < n; i++) {
       const r = Math.random;
       const female = r() < 0.5;
@@ -94,19 +147,106 @@ export class Villagers {
         },
         { style: 'human', outline: 0.0048, head: 1.03, female },
       );
-      const a = r() * Math.PI * 2;
-      const d = r() * 30;
-      const x = vl.x + Math.sin(a) * d;
-      const z = vl.z + Math.cos(a) * d;
+      let x = vl.x;
+      let z = vl.z;
+      for (let t = 0; t < 10; t++) {
+        const a = r() * Math.PI * 2;
+        const d = Math.sqrt(r()) * vl.r * 0.9;
+        x = vl.x + Math.sin(a) * d;
+        z = vl.z + Math.cos(a) * d;
+        if (!g.world.solidAt(x, g.world.heightAt(x, z) + 1, z, 0.8)) break;
+      }
       h.root.position.set(x, g.world.heightAt(x, z), z);
       g.scene.add(h.root);
-      const c: Villager = { h, village: vl, tx: x, tz: z, yaw: r() * 6.28, phase: r() * 6, waitT: r() * 3, out: false, flee: false, eater: null, eatT: 0 };
-      this.pickTarget(c);
+      const roll = r();
+      const job: Job = vl.town ? (roll < 0.3 ? 'hammer' : roll < 0.55 ? 'carry' : roll < 0.75 ? 'sweep' : 'walk') : roll < 0.4 ? 'farm' : roll < 0.55 ? 'hammer' : 'walk';
+      const prop = this.makeProp(job, h);
+      // Gizli dönüşümcü: gözcü gözlüğü takılıyken gözleri devinin renginde parlar.
+      const shifter = r() < shifterChance ? rollTitan(r()) : null;
+      let eyes: THREE.Group | null = null;
+      if (shifter) {
+        eyes = new THREE.Group();
+        const mat = new THREE.MeshBasicMaterial({ color: TITANS[shifter].color });
+        for (const sx of [-1, 1]) {
+          const e = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), mat);
+          e.scale.set(0.012, 0.009, 0.006);
+          e.position.set(sx * 0.029, 0.085, 0.074);
+          eyes.add(e);
+        }
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: TITANS[shifter].color, transparent: true, opacity: 0.25, depthWrite: false }));
+        halo.scale.setScalar(0.11);
+        halo.position.set(0, 0.08, 0);
+        eyes.add(halo);
+        eyes.visible = false;
+        h.head.add(eyes);
+      }
+      const a2 = r() * Math.PI * 2;
+      const c: Villager = {
+        h, village: vl, job, wx: x, wz: z, bx: x + Math.sin(a2) * 18, bz: z + Math.cos(a2) * 18, prop, shifter, eyes, revealT: 0, hurtT: 0,
+        tx: x, tz: z, yaw: r() * 6.28, phase: r() * 6, waitT: r() * 3, out: false, flee: false, eater: null, eatT: 0,
+      };
+      if (job === 'walk' || job === 'carry') this.pickTarget(c);
       this.list.push(c);
     }
   }
 
-  private clearVillage(vl: Village) {
+  /** İşin eşyası: çekiç, kasa, süpürge ya da çapa (sağ elde ya da kucakta). */
+  private makeProp(job: Job, h: Humanoid) {
+    if (job === 'walk') return null;
+    const wood = new THREE.MeshLambertMaterial({ color: 0x7a5a3a });
+    const iron = new THREE.MeshLambertMaterial({ color: 0x6a6e74 });
+    const g = new THREE.Group();
+    if (job === 'carry') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.12), wood);
+      box.position.set(0, 0.62, 0.11);
+      g.add(box);
+      h.tilt.add(g);
+      return g;
+    }
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, job === 'hammer' ? 0.16 : 0.5, 5), wood);
+    handle.position.y = job === 'hammer' ? -0.06 : -0.12;
+    g.add(handle);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(job === 'sweep' ? 0.1 : 0.05, job === 'sweep' ? 0.06 : 0.03, 0.03), job === 'sweep' ? wood : iron);
+    head.position.y = job === 'hammer' ? -0.14 : -0.36;
+    g.add(head);
+    h.handR.add(g);
+    return g;
+  }
+
+  /** Oyuncunun kılıcı bir köylüye değdi: gizli dönüşümcüyse kaçar ve deve dönüşür; değilse yaralanıp kaçar. */
+  slash(from: THREE.Vector3, reach: number) {
+    const g = this.game;
+    for (const c of this.list) {
+      if (c.eater || c.revealT > 0 || c.hurtT > 0) continue;
+      const pos = c.h.root.position;
+      if (Math.hypot(pos.x - from.x, pos.z - from.z) > reach + 0.6 || Math.abs(pos.y + 1 - from.y) > 2.5) continue;
+      g.particles.burst(v.set(pos.x, pos.y + 1.1, pos.z), 12, 4, 0.5, 0xb0201a, 0.3);
+      c.flee = true;
+      c.hurtT = 3;
+      if (c.shifter) {
+        c.revealT = CFG.villagers.revealTime;
+        g.hud.toast('Köylü kaçıyor… gözlerinde bir parıltı var!');
+      } else if (this.hurtToastT <= 0) {
+        this.hurtToastT = 4;
+        g.hud.toast('Masum bir köylüyü yaraladın — gizli dönüşümcüleri Gözcü Gözlüğü gösterir');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** Vurulan gizli dönüşümcü yıldırımla deve dönüşür; ensesini kesersen iğnesi senin. */
+  private transform(c: Villager) {
+    const g = this.game;
+    const pos = c.h.root.position;
+    const id = c.shifter!;
+    this.remove(c);
+    const gi = g.spawner.spawnShifter(id, pos.x, pos.z, g);
+    gi.tag = '';
+    g.hud.banner(`${TITANS[id].name.toLocaleUpperCase('tr')}`, 'Köylü bir dönüşümcüydü! Ensesini kesersen iğnesi senin');
+  }
+
+  private clearVillage(vl: Site) {
     this.active.delete(vl);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i];
@@ -126,7 +266,7 @@ export class Villagers {
     const V = CFG.villagers;
     const goOut = Math.random() < V.outChance;
     const a = Math.random() * Math.PI * 2;
-    const d = goOut ? V.outDist[0] + Math.random() * (V.outDist[1] - V.outDist[0]) : Math.random() * 32;
+    const d = goOut && !c.village.town ? V.outDist[0] + Math.random() * (V.outDist[1] - V.outDist[0]) : Math.random() * Math.min(c.village.r, 160);
     c.tx = c.village.x + Math.sin(a) * d;
     c.tz = c.village.z + Math.cos(a) * d;
   }
@@ -136,7 +276,7 @@ export class Villagers {
     const V = CFG.villagers;
     const pos = c.h.root.position;
     const fromHome = Math.hypot(pos.x - c.village.x, pos.z - c.village.z);
-    c.out = fromHome > V.inside;
+    c.out = !c.village.town && fromHome > c.village.r;
     // En yakın dev: görünce kaçar; köyün dışındaysa dev onu fark edip peşine düşer.
     let near: Giant | null = null;
     let nd: number = V.sight;
@@ -160,7 +300,19 @@ export class Villagers {
       }
     }
     let sp = 0;
-    if (c.flee && near) {
+    const working = !c.flee && c.job !== 'walk' && c.job !== 'carry';
+    if (working) {
+      // İş yerine yürür, varınca işini yapar.
+      c.tx = c.wx;
+      c.tz = c.wz;
+    }
+    if (c.revealT > 0) {
+      // Vurulan dönüşümcü oyuncudan uzağa koşar.
+      const pp = g.player.pos;
+      c.tx = pos.x + (pos.x - pp.x);
+      c.tz = pos.z + (pos.z - pp.z);
+      sp = V.run * 1.2;
+    } else if (c.flee && near) {
       // Kaçış: devden uzağa, köyün ortasına doğru koşar.
       c.tx = c.village.x + (c.village.x - near.pos.x) * 0.05;
       c.tz = c.village.z + (c.village.z - near.pos.z) * 0.05;
@@ -181,9 +333,15 @@ export class Villagers {
       g.world.resolve(pos, 0.35, { trees: true, buildings: true });
       pos.y = g.world.heightAt(pos.x, pos.z);
       c.phase += dt * sp * 3.2;
-    } else if (!c.flee && d <= 0.6) {
-      c.waitT = 2 + Math.random() * 6;
-      this.pickTarget(c);
+    } else if (!c.flee && d <= 0.6 && !working) {
+      c.waitT = c.job === 'carry' ? 1 : 2 + Math.random() * 6;
+      if (c.job === 'carry') {
+        // Kasayı öbür uca taşır.
+        const fx = c.tx;
+        const fz = c.tz;
+        c.tx = Math.abs(fx - c.wx) + Math.abs(fz - c.wz) < 1 ? c.bx : c.wx;
+        c.tz = Math.abs(fx - c.wx) + Math.abs(fz - c.wz) < 1 ? c.bz : c.wz;
+      } else this.pickTarget(c);
     }
     // Yürüyüş: bacaklar ve kollar sallanır; kaçarken daha hızlı.
     const s = sp > 0 ? Math.sin(c.phase) * (sp > V.walk ? 0.9 : 0.5) : 0;
@@ -193,6 +351,28 @@ export class Villagers {
     b.legR.rotation.x = -s;
     b.armL.rotation.x = c.flee ? -2.4 + s * 0.4 : -s * 0.7;
     b.armR.rotation.x = c.flee ? -2.4 - s * 0.4 : s * 0.7;
+    b.tilt.rotation.x = 0;
+    if (c.job === 'carry' && !c.flee) {
+      // Kucakta kasa: iki kol önde.
+      b.armL.rotation.x = b.armR.rotation.x = -1.2;
+    } else if (working && d <= 0.8) {
+      // İş: çekiç iner kalkar, süpürge yana savrulur, çapa toprağa vurur.
+      const t = performance.now() * 0.001 + c.phase;
+      if (c.job === 'hammer') {
+        b.armR.rotation.x = -1.6 + Math.sin(t * 6) * 0.9;
+        b.tilt.rotation.x = 0.25;
+      } else if (c.job === 'sweep') {
+        b.armR.rotation.x = -0.6;
+        b.armL.rotation.x = -0.6;
+        b.root.rotation.y = c.yaw + Math.sin(t * 2.5) * 0.5;
+        b.tilt.rotation.x = 0.2;
+      } else if (c.job === 'farm') {
+        const sw = Math.sin(t * 3);
+        b.armR.rotation.x = -2.2 + Math.max(0, sw) * 1.8;
+        b.armL.rotation.x = -2 + Math.max(0, sw) * 1.6;
+        b.tilt.rotation.x = 0.15 + Math.max(0, sw) * 0.4;
+      }
+    }
   }
 
   /** Dev köylüyü eline alıp ağzına götürür ve yer; bitince true döner. */
@@ -235,5 +415,10 @@ export class Villagers {
   /** Haritada gösterilecek köylülerin yeri. */
   get points() {
     return this.list.map((c) => c.h.root.position);
+  }
+
+  /** Gözcü gözlüğüyle görünen gizli dönüşümcülerin yeri. */
+  get shifters() {
+    return this.game.save.inv.wearGlasses ? this.list.filter((c) => c.shifter).map((c) => c.h.root.position) : [];
   }
 }

@@ -9,10 +9,28 @@ export interface InvState {
   hood: boolean;
   wear: boolean;
   sargi: number;
+  /** Gözcü Gözlüğü: gizli dönüşümcü köylülerin gözlerini gösterir. Var mı, takılı mı. */
+  glasses: boolean;
+  wearGlasses: boolean;
+  /** Kızıl Atkı: devin elinden daha çabuk kurtulursun. Var mı, takılı mı. */
+  scarf: boolean;
+  wearScarf: boolean;
 }
 
 export function newInv(): InvState {
-  return { hood: false, wear: false, sargi: 0 };
+  return { hood: false, wear: false, sargi: 0, glasses: false, wearGlasses: false, scarf: false, wearScarf: false };
+}
+
+/** Takılabilir eşyayı takar ya da çıkarır; eşya yoksa false döner. */
+export function toggleGear(inv: InvState, item: 'glasses' | 'scarf') {
+  if (item === 'glasses') {
+    if (!inv.glasses) return false;
+    inv.wearGlasses = !inv.wearGlasses;
+  } else {
+    if (!inv.scarf) return false;
+    inv.wearScarf = !inv.wearScarf;
+  }
+  return true;
 }
 
 /** Sargı ekler; çanta doluysa sığmayanı geri verir. Eklenen sayıyı döner. */
@@ -62,6 +80,10 @@ export function sanitizeInv(raw: unknown): InvState {
   const r = raw as Record<string, unknown>;
   d.hood = r.hood === true;
   d.wear = d.hood && r.wear === true;
+  d.glasses = r.glasses === true;
+  d.wearGlasses = d.glasses && r.wearGlasses === true;
+  d.scarf = r.scarf === true;
+  d.wearScarf = d.scarf && r.wearScarf === true;
   d.sargi = typeof r.sargi === 'number' && Number.isFinite(r.sargi) ? Math.max(0, Math.min(CFG.inv.sargiMax, Math.floor(r.sargi))) : 0;
   return d;
 }

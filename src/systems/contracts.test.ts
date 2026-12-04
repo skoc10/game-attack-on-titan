@@ -82,7 +82,7 @@ describe('sözleşmeler', () => {
     expect(NPCS.nuran.shop).toBe(true);
     expect(NPCS.kagan.contracts.length).toBeGreaterThan(3);
     expect(NPCS.behram.contracts.length).toBeGreaterThan(3);
-    expect(SHOP.length).toBeLessThanOrEqual(6); // 1–6 tuşlarına sığar
+    expect(SHOP.length).toBeLessThanOrEqual(9); // 1–9 tuşlarına sığar
     for (const it of SHOP) expect(it.price).toBeGreaterThan(0);
   });
 

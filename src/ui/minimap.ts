@@ -163,6 +163,16 @@ export class Minimap {
       c.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
 
+    // Gözcü gözlüğüyle görünen gizli dönüşümcüler
+    c.strokeStyle = '#ff5a3a';
+    c.lineWidth = 2;
+    for (const sp of g.villagers.shifters) {
+      const [x, y] = map(sp.x, sp.z);
+      c.beginPath();
+      c.arc(x, y, 4, 0, Math.PI * 2);
+      c.stroke();
+    }
+
     // Dost dönüşümcüler (Taç Soyu)
     for (const a of g.blood.allies) {
       const [x, y] = map(a.pos.x, a.pos.z);
