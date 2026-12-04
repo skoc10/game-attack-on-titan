@@ -23,6 +23,10 @@ const look = new THREE.Vector3();
 const chest = new THREE.Vector3();
 const tmp = new THREE.Vector3();
 const eye = new THREE.Vector3();
+const twinFrom = new THREE.Vector3();
+const twinDir = new THREE.Vector3();
+const TWIN_SPREAD = [1, 0.7, 1.4, 1.9];
+const TWIN_LIFT = [0, -0.15, 0.25, 0.55];
 const COLLIDE = { trees: true, buildings: true };
 const BIG_COLLIDE = { trees: false, buildings: true };
 
@@ -46,6 +50,10 @@ export class Player {
   abilityCd = 0;
   heavyT = 0;
   readonly grapple: Grapple;
+  /** Çift kancanın ikinci halatı (G). */
+  readonly grapple2: Grapple;
+  /** Kancalar G ile atıldı: G bırakılınca ikisi de bırakılır. */
+  private twin = false;
   readonly titan: TitanForm;
   private body!: Humanoid;
   /** Seçili karakter ve sınıfla birleşmiş çarpanları. */
@@ -175,6 +183,8 @@ export class Player {
   constructor(private readonly game: Game) {
     this.buildBody(this.char.look);
     this.grapple = new Grapple(game.scene);
+    this.grapple2 = new Grapple(game.scene);
+    this.grapple.link = this.grapple2;
     this.titan = new TitanForm(game);
   }
 
@@ -383,6 +393,50 @@ export class Player {
     return out;
   }
 
+  /** Çift kanca: bakış yönünün sağına ve soluna birer kanca atar. Tutunacak yer bulunan yanlara saplanır. */
+  private fireTwin() {
+    const g = this.game;
+    if (this.gas <= 0) {
+      if (this.gasToastT <= 0) {
+        this.gasToastT = 3;
+        g.hud.toast('Gaz bitti — ikmal noktası bul');
+      }
+      return;
+    }
+    const G = CFG.grapple;
+    const from = twinFrom.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
+    const aim = g.aimDir;
+    const base = Math.atan2(aim.x, aim.z);
+    const up = Math.max(aim.y, 0) + G.twinLift;
+    // Her yana önce asıl açıyla, bulamazsa biraz daha geniş/dar ve alçak/yüksek açılarla bakılır.
+    const hits = [-1, 1]
+      .map((side) => {
+        for (const spread of TWIN_SPREAD) {
+          for (const lift of TWIN_LIFT) {
+            const a = base + side * G.twinAngle * spread;
+            twinDir.set(Math.sin(a), up + lift, Math.cos(a)).normalize();
+            const h = this.grapple.aimRay(g, from, twinDir);
+            if (h) return h;
+          }
+        }
+        return null;
+      })
+      .filter((h) => h !== null);
+    if (hits.length === 0) {
+      g.hud.toast('İki yanda tutunacak yer yok');
+      return;
+    }
+    if (this.mode === 'mounted') this.dismount(true);
+    this.grapple.release();
+    this.grapple.attach(hits[0].point, hits[0].giant);
+    if (hits[1]) this.grapple2.attach(hits[1].point, hits[1].giant);
+    this.twin = true;
+    this.moveTarget = null;
+    this.onGround = false;
+    g.audio.hook();
+    if (hits[1]) g.audio.hook(0.06);
+  }
+
   // ---------------------------------------------------------------- girdiler
   handleInput() {
     const g = this.game;
@@ -458,12 +512,16 @@ export class Player {
     if (inp.pressed('KeyJ')) g.flares.fire();
     if (inp.pressed('KeyZ')) this.girdap();
     if (inp.pressed('KeyX')) this.dash();
+    // G: iki yana birden kanca atar; basılı tuttukça iki halat da çeker.
+    if (inp.pressed('KeyG')) this.fireTwin();
     // Sol tık: imlecin altında tutunacak yer varsa kanca atar; yakında dev varsa (ya da kanca atılamadıysa) kılıç savurur.
     if (inp.mousePressed(0)) {
       let hooked = false;
       const hit = this.gas > 0 ? this.grapple.aim(g) : null;
       if (hit) {
         if (this.mode === 'mounted') this.dismount(true);
+        if (this.twin) this.grapple.release();
+        this.twin = false;
         hooked = this.grapple.fire(g);
         if (hooked) this.moveTarget = null;
       } else if (this.gas <= 0 && this.gasToastT <= 0) {
@@ -472,7 +530,12 @@ export class Player {
       }
       if (!hooked || this.giantNear()) this.startSwing();
     }
-    if (!inp.mouseDown(0) && this.grapple.active) this.grapple.release();
+    if (this.twin) {
+      if (!inp.down('KeyG') || !this.grapple.active) {
+        this.twin = false;
+        this.grapple.release();
+      }
+    } else if (!inp.mouseDown(0) && this.grapple.active) this.grapple.release();
     if (inp.pressed('Space')) {
       if (this.mode === 'mounted') this.dismount(true);
       else if (this.grapple.active) {
@@ -1154,7 +1217,9 @@ export class Player {
       }
       this.vel.multiplyScalar(1 - Math.min(1, 0.12 * dt));
     }
-    this.grapple.apply(dt, this);
+    const both = this.grapple.active && this.grapple2.active;
+    this.grapple.apply(dt, this, both ? CFG.grapple.twinPull : 1);
+    this.grapple2.apply(dt, this, both ? CFG.grapple.twinPull : 1);
     const sp2 = this.vel.length();
     const vmax = CFG.grapple.maxSpeed * g.blood.maxMul * this.nimble;
     if (sp2 > vmax) this.vel.multiplyScalar(vmax / sp2);
@@ -1268,6 +1333,7 @@ export class Player {
     this.syncHood();
     this.titan.tickHusk(dt);
     this.grapple.updateLine(this);
+    this.grapple2.updateLine(this);
     const hs = Math.hypot(this.vel.x, this.vel.z);
     const moving = hs > 0.5;
 

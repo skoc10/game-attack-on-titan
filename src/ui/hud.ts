@@ -309,6 +309,7 @@ export class Hud {
       'ability',
       `<kbd>R</kbd> ${p.cls.ability}${p.abilityCd > 0 ? ` <b>${Math.ceil(p.abilityCd)}</b>` : p.heavyT > 0 ? ' <b>HAZIR</b>' : ''}` +
         ` &nbsp; <kbd>C</kbd> Koza${co.active ? ' <b>AÇIK</b>' : co.cd > 0 ? ` <b>${Math.ceil(co.cd)}</b>` : ''}` +
+        ` &nbsp; <kbd>G</kbd> Çift kanca` +
         ` &nbsp; <kbd>J</kbd> Fişek <b class="n">${g.flares.count}</b>` +
         (p.has('girdap') ? ` &nbsp; <kbd>Z</kbd> Girdap${p.girdapCd > 0 ? ` <b>${Math.ceil(p.girdapCd)}</b>` : ''}` : '') +
         (p.has('kacis') ? ` &nbsp; <kbd>X</kbd> Kaçış${p.dashCd > 0 ? ` <b>${Math.ceil(p.dashCd)}</b>` : ''}` : '') +

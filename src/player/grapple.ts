@@ -18,6 +18,8 @@ export class Grapple {
   active = false;
   readonly anchor = new THREE.Vector3();
   giant: Giant | null = null;
+  /** Çift kancada eş kanca: bu kanca bırakılınca o da bırakılır. */
+  link: Grapple | null = null;
   private readonly local = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
   private readonly line: THREE.Line;
@@ -48,6 +50,17 @@ export class Grapple {
     return null;
   }
 
+  /** `from` noktasından `d` yönüne (birim vektör) atılan ışının menzil içindeki tutunma noktası. */
+  aimRay(game: Game, from: THREE.Vector3, d: THREE.Vector3): AimHit | null {
+    this.ray.set(from, d);
+    this.ray.near = 0.5;
+    this.ray.far = G.range;
+    const targets: THREE.Object3D[] = [...game.world.grappleTargets];
+    for (const g of game.giants) if (g.alive) targets.push(g.body.root);
+    const h = this.ray.intersectObjects(targets, true)[0];
+    return h ? { point: h.point.clone(), giant: (h.object.userData.giant as Giant | undefined) ?? null } : null;
+  }
+
   fire(game: Game) {
     const p = game.player;
     if (p.gas <= 0) return false;
@@ -74,10 +87,11 @@ export class Grapple {
     this.active = false;
     this.giant = null;
     this.line.visible = false;
+    if (this.link?.active) this.link.release();
   }
 
   /** Halat kuvvetlerini oyuncunun hızına uygular. */
-  apply(dt: number, p: Player) {
+  apply(dt: number, p: Player, pull = 1) {
     if (!this.active) return;
     if (this.giant) {
       if (this.giant.gone || (!this.giant.alive && this.giant.stateT > 0.6)) {
@@ -92,7 +106,7 @@ export class Grapple {
     if (dist < 1e-4) return;
     dir.multiplyScalar(1 / dist);
     if (dist > G.holdDist) {
-      p.vel.addScaledVector(dir, G.reelAccel * p.reelNow * dt);
+      p.vel.addScaledVector(dir, G.reelAccel * p.reelNow * pull * dt);
       p.gas -= G.gasPerSec * p.gasUse * dt;
     } else {
       // Tutunma noktasında asılı kal.

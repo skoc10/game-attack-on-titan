@@ -25,6 +25,8 @@ const TOM = [0, 0, 0.5, 0, 0.4, 0, 0, 0.5, 0, 0, 0.5, 0, 0.6, 0, 0, 0.7];
 // Bas yürüyüşü (re minör): her vuruşta bir nota, Hz.
 const BASS = [73.4, 73.4, 87.3, 65.4, 73.4, 73.4, 98, 87.3];
 const STEP = 60 / 132 / 4;
+/** Aynı anda çalabilecek en çok kısa ses (osilatör/gürültü). */
+const MAX_VOICES = 90;
 // Savaş müziğinin yaylı katmanı: her ölçüde bir akor (re minör: Dm, B♭, F, C), Hz.
 const PAD: number[][] = [
   [146.8, 174.6, 220],
@@ -67,6 +69,11 @@ export class GameAudio {
   private lastStepT = 0;
   private combo = 0;
   private comboT = 0;
+  /** Çalmakta olan kısa seslerin bitiş zamanları: aynı anda çok ses birikip işlemciyi boğmasın (çıtırtı). */
+  private voices: number[] = [];
+  /** Yaprak hışırtısının yavaş dalgalanması (her karede rastgele zıplamasın). */
+  private flutter = [1, 1];
+  private lastFrame = 0;
 
   /** İlk kullanıcı etkileşiminde çağrılmalı. */
   unlock() {
@@ -91,7 +98,14 @@ export class GameAudio {
       comp.release.value = 0.2;
       this.master = ctx.createGain();
       this.master.gain.value = 0.5;
-      this.master.connect(comp).connect(ctx.destination);
+      // Son durak: sert bir sınırlayıcı; üst üste binen yüksek sesler hoparlörde cızırdamasın.
+      const limit = ctx.createDynamicsCompressor();
+      limit.threshold.value = -3;
+      limit.knee.value = 0;
+      limit.ratio.value = 20;
+      limit.attack.value = 0.001;
+      limit.release.value = 0.12;
+      this.master.connect(comp).connect(limit).connect(ctx.destination);
       this.bus = ctx.createGain();
       this.bus.connect(this.master);
       // Yankı: iki kanalda ayrı, erken yansımalı ve tizleri sönümlenen bir açık hava kuyruğu.
@@ -165,9 +179,19 @@ export class GameAudio {
     return p;
   }
 
+  /** Yeni bir ses için yer var mı? Doluysa en önemsiz sesler çalınmaz. */
+  private admit(end: number) {
+    const now = this.ctx!.currentTime;
+    if (this.voices.length > 40) this.voices = this.voices.filter((e) => e > now);
+    if (this.voices.length >= MAX_VOICES) return false;
+    this.voices.push(end);
+    return true;
+  }
+
   private tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0, dest: AudioNode | null = this.bus, attack = 0.004) {
-    if (!this.ctx || !dest) return;
+    if (!this.ctx || !dest || !(vol > 0)) return;
     const t = this.ctx.currentTime + delay;
+    if (!this.admit(t + dur)) return;
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.type = type;
@@ -182,28 +206,35 @@ export class GameAudio {
   }
 
   private noise(dur: number, vol: number, f0: number, f1: number, q = 1, delay = 0, dest: AudioNode | null = this.bus, type: BiquadFilterType = 'bandpass') {
-    if (!this.ctx || !dest || !this.noiseBuf) return;
+    if (!this.ctx || !dest || !this.noiseBuf || !(vol > 0)) return;
     const t = this.ctx.currentTime + delay;
+    if (!this.admit(t + dur)) return;
+    // Döngülü kaynak: uzun sesler arabelleğin sonuna gelince ortasında kesilip çıt etmesin.
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
+    src.loop = true;
     const f = this.ctx.createBiquadFilter();
     f.type = type;
     f.Q.value = q;
-    f.frequency.setValueAtTime(f0, t);
+    f.frequency.setValueAtTime(Math.max(20, f0), t);
     f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
+    // Çok kısa bir açılış: anlık sıçrama hoparlörde tık sesi yapar.
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(0.004, dur * 0.2));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f).connect(g).connect(dest);
-    src.start(t, Math.random() * 1.5, dur + 0.05);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + dur + 0.05);
   }
 
   /** İnsansı ses: testere dişi dalga iki rezonans süzgecinden geçer; perde eğrisi sese karakter verir. */
   private vocal(base: number, v: Vocal, pan: number, delay = 0) {
     const ctx = this.ctx;
     const dest = this.out(pan);
-    if (!ctx || !dest || v.vol < 0.004) return;
+    if (!ctx || !dest || !(v.vol >= 0.004)) return;
     const t = ctx.currentTime + delay;
+    if (!this.admit(t + v.dur)) return;
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, t);
     env.gain.exponentialRampToValueAtTime(v.vol, t + Math.min(0.08, v.dur * 0.25));
@@ -270,11 +301,11 @@ export class GameAudio {
     this.noise(0.2, 0.45, 3200, 500, 1.6);
     this.noise(0.12, 0.25, 7000, 2500, 3, 0.03);
   }
-  hook() {
-    this.noise(0.09, 0.7, 2400, 900, 2); // basınçlı hava
-    this.tone('square', 1100, 260, 0.07, 0.16);
-    this.tone('triangle', 3200, 2400, 0.25, 0.1, 0.05); // tel sesi
-    this.noise(0.3, 0.12, 5200, 3000, 6, 0.05);
+  hook(delay = 0) {
+    this.noise(0.09, 0.7, 2400, 900, 2, delay); // basınçlı hava
+    this.tone('square', 1100, 260, 0.07, 0.16, delay);
+    this.tone('triangle', 3200, 2400, 0.25, 0.1, delay + 0.05); // tel sesi
+    this.noise(0.3, 0.12, 5200, 3000, 6, delay + 0.05);
   }
   gas() {
     this.noise(0.28, 0.24, 5200, 2200, 0.8);
@@ -438,10 +469,12 @@ export class GameAudio {
   }
   /** Kabaran gürültü: yavaşça yükselip söner (buhar fışkırması, uzayan tıslama). */
   private swell(dur: number, vol: number, f0: number, f1: number, q = 1, delay = 0, peak = 0.6, type: BiquadFilterType = 'bandpass') {
-    if (!this.ctx || !this.bus || !this.noiseBuf) return;
+    if (!this.ctx || !this.bus || !this.noiseBuf || !(vol > 0)) return;
     const t = this.ctx.currentTime + delay;
+    if (!this.admit(t + dur)) return;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
+    src.loop = true;
     const f = this.ctx.createBiquadFilter();
     f.type = type;
     f.Q.value = q;
@@ -452,7 +485,8 @@ export class GameAudio {
     g.gain.exponentialRampToValueAtTime(vol, t + dur * peak);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f).connect(g).connect(this.bus);
-    src.start(t, Math.random() * 0.4, dur + 0.05);
+    src.start(t, Math.random() * 0.4);
+    src.stop(t + dur + 0.05);
   }
 
   /**
@@ -616,12 +650,16 @@ export class GameAudio {
     this.windMid.gain.gain.setTargetAtTime(on * (0.012 + gust * gust * 0.05 + f * 0.035 + rush * rush * 0.28), now, 0.3);
     this.windMid.filter.frequency.setTargetAtTime(320 + gust * 260 + rush * 1500, now, 0.4);
     // Yaprak hışırtısı: yalnızca ağaçların arasında; kısa kıpırtılarla titrer.
+    const fdt = Math.min(0.1, Math.max(0, now - this.lastFrame));
+    this.lastFrame = now;
     for (const [i, l] of this.leaves.entries()) {
-      const flutter = 0.6 + Math.random() * 0.8;
-      l.gain.gain.setTargetAtTime(on * f * (0.012 + gust * 0.05) * flutter, now, 0.08 + i * 0.03);
+      // Kıpırtı yavaşça rastgele dolaşır; her karede zıplasaydı hışırtı vızıldardı.
+      const fl = this.flutter[i] + (0.6 + Math.random() * 0.8 - this.flutter[i]) * Math.min(1, fdt * 3);
+      this.flutter[i] = fl;
+      l.gain.gain.setTargetAtTime(on * f * (0.012 + gust * 0.05) * fl, now, 0.25 + i * 0.05);
       l.filter.frequency.setTargetAtTime(2400 + gust * 1600 + i * 500, now, 0.5);
     }
-    if (playing) this.wildlife(f, gust);
+    if (playing) this.wildlife(f, gust, fdt);
     this.intensity = playing ? intensity : 0;
     this.musicBus.gain.setTargetAtTime(this.intensity > 0.05 ? 0.35 + this.intensity * 0.45 : 0, now, this.intensity > 0.05 ? 0.4 : 1.2);
     if (this.intensity <= 0.05) {
@@ -640,10 +678,9 @@ export class GameAudio {
   }
 
   /** Ormanın canlı sesleri: sakin anlarda kuş cıvıltıları, sert rüzgârda gıcırdayan gövdeler. */
-  private wildlife(forest: number, gust: number) {
+  private wildlife(forest: number, gust: number, dt: number) {
     const ctx = this.ctx;
     if (!ctx) return;
-    const dt = 1 / 60;
     this.birdT -= dt * (0.25 + forest * 1.2);
     if (this.birdT <= 0 && this.intensity < 0.2) {
       this.birdT = 3 + Math.random() * 7;
