@@ -20,6 +20,7 @@ import { Camps } from './world/camps';
 import { Bloodline } from './player/bloodline';
 import { Flares } from './player/flares';
 import { Crystals } from './world/crystals';
+import { Villagers } from './world/villagers';
 import { Footprints } from './world/footprints';
 import { SkillTree } from './ui/skillTree';
 import { skillPointsFor } from './data/skills';
@@ -89,6 +90,8 @@ export class Game {
   readonly stations: Stations;
   /** Yapılardaki doğuş noktaları. */
   readonly camps: Camps;
+  /** Köylerde dolaşan köylüler. */
+  readonly villagers: Villagers;
   /** Kristal Dev'in kristalleri ve dev yıkıcıların ayak izleri. */
   readonly crystals: Crystals;
   readonly footprints: Footprints;
@@ -211,6 +214,7 @@ export class Game {
     this.blood = new Bloodline(this);
     this.skillTree = new SkillTree(this);
     this.crystals = new Crystals(this);
+    this.villagers = new Villagers(this);
     this.footprints = new Footprints(this);
     this.flares = new Flares(this);
     this.demolition = new Demolition(this);
@@ -1052,6 +1056,7 @@ export class Game {
     this.blood.update(sdt);
     this.flares.update(sdt);
     this.crystals.update(sdt);
+    this.villagers.update(sdt);
     this.footprints.update(sdt);
     this.demolition.update(sdt);
     this.crates.update(sdt, this.player.pos.x, this.player.pos.z);

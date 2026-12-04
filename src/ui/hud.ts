@@ -65,8 +65,8 @@ export class Hud {
         <div class="row"><span class="label">GAZ</span><div class="bar gas"><i data-id="gas"></i></div></div>
         <div class="row"><span class="label">KILIÇ</span><div class="bar blade"><i data-id="blade"></i></div></div>
         <div class="row"><span class="label">MIZRAK</span><div class="spears" data-id="spears"></div></div>
-        <div class="ability" data-id="ability"></div>
       </div>
+      <div class="ability" data-id="ability"></div>
       <div class="bc">
         <div class="titanHead"><span class="label" data-id="titanLabel">DEV BARI</span><span class="needles" data-id="needles"></span></div>
         <div class="bar titan"><i data-id="titan"></i><span class="mark"></span></div>
@@ -110,7 +110,7 @@ export class Hud {
     t.textContent = this.words(msg);
     const box = this.el.toasts;
     box.appendChild(t);
-    while (box.children.length > 4) box.firstElementChild!.remove();
+    while (box.children.length > 3) box.firstElementChild!.remove();
     setTimeout(() => t.classList.add('out'), 2200);
     setTimeout(() => t.remove(), 2800);
   }

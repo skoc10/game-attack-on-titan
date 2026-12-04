@@ -186,6 +186,12 @@ export class Breaker {
     const rubble: THREE.Mesh[] = [];
     const breach = this.openBreach(spot.ring, spot.ang, halfW, rubble);
     this.made.push({ breach, rubble, t: CFG.wallBreak.repair });
+    // Gediğin dışındaki devler gedikten içeri girer; dışarıda birkaç dev daha belirip onlara katılır.
+    // Taç Suru'nun içi şehirdir; devler oraya giremez, o yüzden yalnızca dış surlarda dolarlar.
+    if (spot.ring > 0) {
+      this.pourGiants(spot.ang, spot.ring, CFG.wallBreak.pour);
+      this.routeNearby(spot.ang, spot.ring);
+    }
     if (who) this.game.hud.banner('SUR YIKILDI', `${who} ${W.walls[spot.ring].name}’nu tekmeyle yıktı — devler gedikten geçebilir`);
     else this.game.hud.banner('SURU DELDİN', `${W.walls[spot.ring].name}’nda gedik açıldı — ${CFG.wallBreak.repair} sn sonra onarılır, devler de geçebilir`);
     return true;
@@ -207,11 +213,35 @@ export class Breaker {
     this.phase = 'through';
   }
 
+  /** Gediğin dışındaki (`reach` m yakınındaki) sıradan devleri gedikten içeri yönlendirir. */
+  private routeNearby(ang: number, ring: number, reach = 500) {
+    const R = W.walls[ring].r;
+    const bx = Math.sin(ang) * R;
+    const bz = Math.cos(ang) * R;
+    for (const gi of this.game.giants) {
+      if (!gi.alive || gi.heavy || gi.raid || gi.tag || this.pour.includes(gi)) continue;
+      if (Math.hypot(gi.pos.x - bx, gi.pos.z - bz) > reach || Math.hypot(gi.pos.x, gi.pos.z) < R) continue;
+      this.through(gi, ang, ring);
+    }
+  }
+
+  /** Devi önce gediğin ortasından geçirir, sonra surun içinde bir yere yürütür. */
+  private through(gi: Giant, ang: number, ring: number) {
+    const R = W.walls[ring].r;
+    const inside = R - 120 - Math.random() * 160;
+    const off = (Math.random() - 0.5) * 120;
+    const gap = (Math.random() - 0.5) * 8;
+    gi.raid = { x: Math.sin(ang) * (R - 20) + Math.cos(ang) * gap, z: Math.cos(ang) * (R - 20) - Math.sin(ang) * gap, r: 6, siege: false, march: true };
+    this.beyond.set(gi, { x: Math.sin(ang) * inside + Math.cos(ang) * off, z: Math.cos(ang) * inside - Math.sin(ang) * off });
+    gi.persistent = true;
+    this.pour.push(gi);
+  }
+
   /** Gediğin dışında devler belirir ve gedikten içeri, surun içine yürür. */
-  private pourGiants(ang: number) {
+  private pourGiants(ang: number, ring = 2, count = POUR.length) {
     const g = this.game;
-    const R = W.walls[2].r;
-    for (const kind of POUR) {
+    const R = W.walls[ring].r;
+    for (const kind of POUR.slice(0, count)) {
       const out = R + 50 + Math.random() * 90;
       const side = (Math.random() - 0.5) * 50;
       const x = Math.sin(ang) * out + Math.cos(ang) * side;
