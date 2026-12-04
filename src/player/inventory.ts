@@ -92,7 +92,7 @@ export class Inventory {
     const g = this.game;
     const name = item === 'glasses' ? 'Gözcü Gözlüğü' : 'Kızıl Atkı';
     if (!toggleGear(this.inv, item)) {
-      g.hud.toast(`${name} sende yok — açık mavi ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır`);
+      g.hud.toast(`${name} sende yok — fıstık yeşili ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır`);
       return;
     }
     const on = item === 'glasses' ? this.inv.wearGlasses : this.inv.wearScarf;
@@ -200,7 +200,7 @@ export class Inventory {
       {
         key: '3',
         name: 'Gözcü Gözlüğü',
-        sub: inv.glasses ? 'Takılıyken köylülerin arasındaki gizli dönüşümcülerin gözleri parlar, mini haritada görünürler.' : 'Henüz yok — açık mavi ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır.',
+        sub: inv.glasses ? 'Takılıyken köylülerin arasındaki gizli dönüşümcülerin gözleri parlar, mini haritada görünürler.' : 'Henüz yok — fıstık yeşili ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır.',
         tag: !inv.glasses ? 'YOK' : inv.wearGlasses ? 'TAKILI' : 'ÇANTADA',
         off: !inv.glasses,
         color: '#7fd0ff',
@@ -210,7 +210,7 @@ export class Inventory {
       {
         key: '4',
         name: 'Kızıl Atkı',
-        sub: inv.scarf ? 'Takılıyken devin elinden %30 daha çabuk kurtulursun.' : 'Henüz yok — açık mavi ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır.',
+        sub: inv.scarf ? 'Takılıyken devin elinden %30 daha çabuk kurtulursun.' : 'Henüz yok — fıstık yeşili ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır.',
         tag: !inv.scarf ? 'YOK' : inv.wearScarf ? 'TAKILI' : 'ÇANTADA',
         off: !inv.scarf,
         color: '#d8302a',

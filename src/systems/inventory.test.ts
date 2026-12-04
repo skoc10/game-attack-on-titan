@@ -49,12 +49,12 @@ describe('çanta', () => {
     expect(gainGear(other, 0.8)).toBe('glasses');
   });
 
-  it('teçhizat sandığı nadirdir ama hem kırda hem köyde çıkar', () => {
+  it('teçhizat sandığı hem kırda hem köyde, kapşondan sık çıkar', () => {
     for (const village of [false, true]) {
       let n = 0;
       for (let i = 0; i < 1000; i++) if (rollContent((i + 0.5) / 1000, village) === 'gear') n++;
-      expect(n).toBeGreaterThan(0);
-      expect(n).toBeLessThan(50);
+      expect(n).toBeGreaterThan(50);
+      expect(n).toBeLessThan(120);
     }
   });
 
