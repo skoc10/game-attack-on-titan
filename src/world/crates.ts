@@ -30,7 +30,7 @@ const CRATE_COLORS: Record<Exclude<CrateContent, 'needle'>, number> = {
   coin: 0x2ee6a6,
   hood: 0x1f7a35,
   flare: 0xff3a1a,
-  gear: 0x7fd0ff,
+  gear: 0xb4ff39,
 };
 const CRATE_NAMES: Record<Exclude<CrateContent, 'needle'>, string> = {
   gas: 'Gaz sandığı',
@@ -55,8 +55,8 @@ export function crateLabel(c: { content: CrateContent; form: TitanId }) {
 /** 0..1 arası bir zarla sandığın içeriğini seçer. Köy sandıklarından daha çok mızrak çıkar. */
 export function rollContent(roll: number, village = false): CrateContent {
   const table: [CrateContent, number][] = village
-    ? [['spear', 0.36], ['needle', 0.25], ['medic', 0.12], ['gas', 0.08], ['blade', 0.05], ['hood', 0.03], ['flare', 0.05], ['gear', 0.03], ['coin', 0.03]]
-    : [['needle', 0.31], ['blade', 0.15], ['spear', 0.14], ['gas', 0.13], ['medic', 0.09], ['hood', 0.03], ['flare', 0.05], ['gear', 0.03], ['coin', 0.07]];
+    ? [['spear', 0.33], ['needle', 0.25], ['medic', 0.1], ['gas', 0.08], ['blade', 0.05], ['hood', 0.03], ['flare', 0.05], ['gear', 0.08], ['coin', 0.03]]
+    : [['needle', 0.28], ['blade', 0.15], ['spear', 0.14], ['gas', 0.13], ['medic', 0.09], ['hood', 0.03], ['flare', 0.05], ['gear', 0.08], ['coin', 0.05]];
   let acc = 0;
   for (const [c, w] of table) {
     acc += w;

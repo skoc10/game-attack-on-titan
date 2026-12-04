@@ -241,7 +241,7 @@ Her öldürdüğün dev **beceri puanı** verir: sıradan dev 1, seçkin dev ya 
 
 **Dönüşümcü köylüler.** Bazı köylüler (şehirde nadir, uzak köylerde daha sık) gizli birer dönüşümcüdür. Kılıçla vurursan kaçar, birkaç saniye sonra kendi devine dönüşür. O devi enseden keserek öldürürsen iğnesi senin olur.
 
-**Gözcü Gözlüğü** (açık mavi ışıklı **teçhizat sandıklarından** çıkar ya da tüccardan 350 altına alınır): dönüşümcü köylülerin gözleri parlar ve mini haritada kırmızı halkayla görünürler.
+**Gözcü Gözlüğü** (fıstık yeşili ışıklı **teçhizat sandıklarından** çıkar ya da tüccardan 350 altına alınır): dönüşümcü köylülerin gözleri parlar ve mini haritada kırmızı halkayla görünürler.
 
 **Kızıl Atkı** (teçhizat sandıklarından çıkar ya da tüccardan 220 altına alınır): boynuna sarılan kırmızı atkı; bir devin elinden kurtulmak %30 daha kolay olur.
 
@@ -259,7 +259,7 @@ Kancayla savrulurken kamera, ipin olduğu yana ve yanlamasına kayışına doğr
 - **Eşyalar:** Sargı (KULLAN).
 - **Taşıdıkların:** patlar mızrak, gaz, kılıç, dev iğneleri ve av puanı.
 
-Açık mavi ışıklı **teçhizat sandıkları** nadirdir: sende olmayan gözlüğü ya da atkıyı verir ve hemen takılır. İkisi de sendeyse yedek av puanına çevrilir.
+Fıstık yeşili ışıklı **teçhizat sandıkları** (yaklaşık her 12 sandıktan biri): sende olmayan gözlüğü ya da atkıyı verir ve hemen takılır. İkisi de sendeyse yedek av puanına çevrilir.
 
 ## Dönüşüm hareketi
 
@@ -411,13 +411,15 @@ Kendi dev formu olan karakterler **iğne harcamadan** dönüşür, ama bunun iç
 
 | Işık | İçerik |
 | --- | --- |
-| Turuncu, açık mavi, yeşil, mor, pembe-mor, koyu mavi | Dev iğneleri: Kor, Rüzgâr, Taş, Doruk, Işık, Kırağı |
+| Turuncu, açık mavi, yeşil, mor, pembe-mor, koyu mavi, nane yeşili | Dev iğneleri: Kor, Rüzgâr, Taş, Doruk, Işık, Kırağı, Hücum |
 | Sarı | Patlar mızrak (+2) |
 | Beyaz | Gaz |
 | Gri | Kılıç |
 | Gül pembesi | Sargı (çantaya girer) |
 | Koyu yeşil | Orman Kapşonu |
 | Zümrüt yeşili | Ganimet (60 av puanı) |
+| Kızıl | İşaret fişeği (+2) |
+| Fıstık yeşili | Teçhizat: Gözcü Gözlüğü ya da Kızıl Atkı |
 
 **Yeni iğne formları:** Işın Devi (16 m; ağzından çıkan ışın 120 metrelik hattaki her şeyi deler, zırh kırar) ve Buz Devi (14 m, buz zırhlı; geniş alanı 7 saniye dondurur, koçbaşı hücumu zırh kırar).
 
