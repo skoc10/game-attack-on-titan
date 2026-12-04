@@ -145,6 +145,9 @@ export class Giant {
   private stepNo = 0;
   private impacted = false;
   private fallDir: 1 | -1 = 1;
+  /** İskelet bırakıldı mı; eriyen gövdenin buhar sayacı. */
+  private boned = false;
+  private meltT = 0;
   private fall: Collapse = newCollapse(1);
   private napeCuts: number;
   private legCuts: number;
@@ -788,6 +791,7 @@ export class Giant {
     }
     this.lying = this.state === 'downed' || this.state === 'held' || !!this.type.crawl;
     this.impacted = false;
+    this.boned = false;
     this.say(this.lying ? 'rattle' : 'death', this.heavy ? 2.5 : 1.4);
     this.fallDir = 1;
     if (from && !this.lying) {
@@ -1718,12 +1722,27 @@ export class Giant {
         game.particles.emit(v.x, v.y, v.z, (Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4, 1.6, 0xd0d0d0, 9);
       }
     }
-    // Yerde bir süre kalır, sonra buharlaşarak silinir.
-    if (since > 2.2) {
-      const o = Math.max(0, 1 - (since - 2.2) / 2.4);
+    // Yerde yavaşça buhara dönüşüp erir; altından iskeleti çıkar ve bir süre yerde kalır.
+    const DS = CFG.dissolve;
+    if (since > DS.start) {
+      if (!this.boned) {
+        this.boned = true;
+        game.remains.spawn(this.pos.x, this.pos.z, this.yaw, this.h, fd);
+      }
+      const u = Math.min(1, (since - DS.start) / DS.time);
+      // Et önce yavaş, sonra hızla incelir.
+      const o = 1 - u * u;
       for (const m of b.mats) m.opacity = o;
+      // Eriyen gövdeden gür buhar yükselir.
+      this.meltT -= dt;
+      if (this.meltT <= 0 && u < 1) {
+        this.meltT = 0.06;
+        const along = Math.random() * this.h * 0.92 * fd;
+        v.set(this.pos.x + Math.sin(this.yaw) * along + (Math.random() - 0.5) * this.h * 0.2, this.pos.y + this.h * 0.07, this.pos.z + Math.cos(this.yaw) * along + (Math.random() - 0.5) * this.h * 0.2);
+        game.smoke.burst(v, 2, 1.5 + this.h * 0.05, 2.6, u < 0.3 ? 0xf2d8cc : 0xe8e8e8, this.h * 0.14, 2.2 + this.h * 0.14, 1.6 + this.h * 0.14, 1.7);
+      }
     }
-    if (since > 4.6) this.gone = true;
+    if (since > DS.start + DS.time) this.gone = true;
   }
 
   /** Devrilen gövdenin yere çarpışı. */

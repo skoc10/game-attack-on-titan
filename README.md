@@ -261,6 +261,10 @@ Kancayla savrulurken kamera, ipin olduğu yana ve yanlamasına kayışına doğr
 
 Fıstık yeşili ışıklı **teçhizat sandıkları** (yaklaşık her 12 sandıktan biri): sende olmayan gözlüğü ya da atkıyı verir ve hemen takılır. İkisi de sendeyse yedek av puanına çevrilir.
 
+## Eriyen devler ve kemikler
+
+Ölen dev yere serildikten sonra hemen kaybolmaz: yaklaşık 6,5 saniye boyunca gür buhar çıkararak yavaşça erir. Eti inceldikçe altından iskeleti belirir (kafatası, kaburgalar, omurga, kol ve bacak kemikleri). İskelet yaklaşık yarım dakika yerde tüter, sonra o da buharlaşıp kaybolur. Dev formundan çıktığında geride bıraktığın boş gövde de aynı biçimde erir ve kemiklerini bırakır. Aynı anda en çok 12 iskelet kalır.
+
 ## Dönüşüm hareketi
 
 Dönüşüm tuşuna bastığında kamera yüzüne yaklaşır. Hücum Devi (ve diğer devlerin çoğu) için karakter elini ısırır; kan fışkırır. Kız Dev için yüzüğündeki bıçakla parmağını keser. Ardından yıldırım düşer ve dönüşürsün. Bir devin elindeyken hareket atlanır ve anında dönüşürsün.
