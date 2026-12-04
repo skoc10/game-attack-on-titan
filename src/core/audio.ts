@@ -91,7 +91,16 @@ export class GameAudio {
       comp.release.value = 0.2;
       this.master = ctx.createGain();
       this.master.gain.value = 0.5;
-      this.master.connect(comp).connect(ctx.destination);
+      // En derin bas süzülür: küçük hoparlörler 45 Hz altını çalamaz, yalnızca cızırdar (dev adımları, gümbürtüler).
+      const sub = ctx.createBiquadFilter();
+      sub.type = 'highpass';
+      sub.frequency.value = 48;
+      sub.Q.value = 0.7;
+      const sub2 = ctx.createBiquadFilter();
+      sub2.type = 'highpass';
+      sub2.frequency.value = 48;
+      sub2.Q.value = 0.7;
+      this.master.connect(sub).connect(sub2).connect(comp).connect(ctx.destination);
       this.bus = ctx.createGain();
       this.bus.connect(this.master);
       // Yankı: iki kanalda ayrı, erken yansımalı ve tizleri sönümlenen bir açık hava kuyruğu.
@@ -224,15 +233,16 @@ export class GameAudio {
       mix.connect(bp).connect(g).connect(env);
     }
     const stop = t + v.dur + 0.05;
-    for (const [type, mult, gain] of [
-      ['sawtooth', 1, 1],
-      ['square', 0.5, 0.45],
-    ] as [OscillatorType, number, number][]) {
+    // Alt ses yumuşak bir üçgen dalgadır: iri devlerde perde çok düşünce kare dalga tek tek "tık" diye duyulup cızırdıyordu.
+    for (const [type, mult, gain, floor] of [
+      ['sawtooth', 1, 1, 60],
+      ['triangle', 0.5, 0.7, 30],
+    ] as [OscillatorType, number, number, number][]) {
       const o = ctx.createOscillator();
       o.type = type;
       const f = o.frequency;
-      f.setValueAtTime(Math.max(20, base * v.f[0][1] * mult), t);
-      for (const [u, k] of v.f.slice(1)) f.exponentialRampToValueAtTime(Math.max(20, base * k * mult), t + v.dur * u);
+      f.setValueAtTime(Math.max(floor, base * v.f[0][1] * mult), t);
+      for (const [u, k] of v.f.slice(1)) f.exponentialRampToValueAtTime(Math.max(floor, base * k * mult), t + v.dur * u);
       if (v.vibHz) {
         const lfo = ctx.createOscillator();
         lfo.frequency.value = v.vibHz;
@@ -249,13 +259,13 @@ export class GameAudio {
       o.stop(stop);
     }
     if (v.tremHz) {
-      // Hırıltı: ses şiddeti hızla açılıp kapanır.
+      // Hırıltı: ses şiddeti hızla dalgalanır. Yumuşak dalgayla; sert açılıp kapanma cızırtı yapıyordu.
       const lfo = ctx.createOscillator();
-      lfo.type = 'square';
+      lfo.type = 'sine';
       lfo.frequency.value = v.tremHz;
       const depth = ctx.createGain();
-      depth.gain.value = 0.5;
-      mix.gain.value = 0.5;
+      depth.gain.value = 0.4;
+      mix.gain.value = 0.6;
       lfo.connect(depth).connect(mix.gain);
       lfo.start(t);
       lfo.stop(stop);
@@ -593,8 +603,9 @@ export class GameAudio {
     if (vol < 0.03) return;
     this.lastStepT = now;
     const dest = this.out(sp.pan);
-    this.tone('sine', 74 - Math.min(30, h), 30, 0.28 + h * 0.012, vol * 0.8, 0, dest);
-    this.noise(0.22, vol * 0.4, 260, 70, 0.8, 0, dest, 'lowpass');
+    // Tok bir vuruş: perde hoparlörün çalabildiği aralıkta kalır, yumuşak açılır.
+    this.tone('sine', 104 - Math.min(30, h), 52, 0.24 + h * 0.008, vol * 0.5, 0, dest, 0.012);
+    this.noise(0.22, vol * 0.4, 300, 90, 0.8, 0, dest, 'lowpass');
   }
 
   // ---------------------------------------------------------------- müzik ve ortam
