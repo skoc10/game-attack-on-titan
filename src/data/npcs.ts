@@ -6,7 +6,7 @@ export type NpcId = 'nuran' | 'kagan' | 'behram';
 export const NPC_IDS: NpcId[] = ['nuran', 'kagan', 'behram'];
 
 export interface ShopItem {
-  id: 'spear' | 'medic' | 'blade' | 'gas' | 'needle' | 'lucky';
+  id: 'spear' | 'medic' | 'blade' | 'gas' | 'needle' | 'lucky' | 'glasses' | 'scarf';
   name: string;
   desc: string;
   price: number;
@@ -20,6 +20,8 @@ export const SHOP: ShopItem[] = [
   { id: 'gas', name: 'Gaz tüpü', desc: 'Gazı tamamen doldurur', price: 10 },
   { id: 'needle', name: 'Kor İğnesi', desc: 'Öfke Devi’ne dönüştürür', price: 120 },
   { id: 'lucky', name: 'Mühürlü iğne', desc: 'Rastgele bir dev iğnesi', price: 160 },
+  { id: 'glasses', name: 'Gözcü Gözlüğü', desc: 'Takınca köylülerin arasındaki gizli dönüşümcülerin gözleri parlar', price: 350 },
+  { id: 'scarf', name: 'Kızıl Atkı', desc: 'Takınca devin elinden %30 daha çabuk kurtulursun', price: 220 },
 ];
 
 export interface NpcDef {

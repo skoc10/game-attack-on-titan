@@ -2,7 +2,7 @@ import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { hex, TITAN_IDS, TITANS } from '../data/titans';
 import { storeSave } from '../core/save';
-import { addSargi, gainHood, takeSargi, toggleHood } from '../systems/inventory';
+import { addSargi, gainHood, takeSargi, toggleHood, toggleGear } from '../systems/inventory';
 
 export interface InvRow {
   key: string;
@@ -49,6 +49,8 @@ export class Inventory {
     }
     if (inp.pressed('Digit1')) this.toggleHood();
     if (inp.pressed('Digit2')) this.useSargi();
+    if (inp.pressed('Digit3')) this.toggle('glasses');
+    if (inp.pressed('Digit4')) this.toggle('scarf');
   }
 
   toggleHood() {
@@ -59,6 +61,20 @@ export class Inventory {
     }
     g.audio.hook();
     g.hud.toast(this.inv.wear ? 'Kapşonu giydin — devler seni ancak yakından fark eder' : 'Kapşonu çıkardın');
+    storeSave(g.save);
+  }
+
+  /** Gözlüğü ya da atkıyı takar/çıkarır. */
+  toggle(item: 'glasses' | 'scarf') {
+    const g = this.game;
+    const name = item === 'glasses' ? 'Gözcü Gözlüğü' : 'Kızıl Atkı';
+    if (!toggleGear(this.inv, item)) {
+      g.hud.toast(`${name} sende yok — Levazımcı Nuran’dan alınır`);
+      return;
+    }
+    const on = item === 'glasses' ? this.inv.wearGlasses : this.inv.wearScarf;
+    g.audio.hook();
+    g.hud.toast(`${name} ${on ? 'takıldı' : 'çıkarıldı'}`);
     storeSave(g.save);
   }
 
@@ -136,6 +152,22 @@ export class Inventory {
         tag: `×${inv.sargi}/${CFG.inv.sargiMax}`,
         off: inv.sargi <= 0 || p.hp >= p.maxHp,
         color: '#ff7fa0',
+      },
+      {
+        key: '3',
+        name: 'Gözcü Gözlüğü',
+        sub: inv.glasses ? 'Takılıyken köylülerin arasındaki gizli dönüşümcülerin gözleri parlar.' : 'Henüz yok — Levazımcı Nuran’dan alınır.',
+        tag: !inv.glasses ? 'YOK' : inv.wearGlasses ? 'TAKILI' : 'ÇANTADA',
+        off: !inv.glasses,
+        color: '#7fd0ff',
+      },
+      {
+        key: '4',
+        name: 'Kızıl Atkı',
+        sub: inv.scarf ? 'Takılıyken devin elinden %30 daha çabuk kurtulursun.' : 'Henüz yok — Levazımcı Nuran’dan alınır.',
+        tag: !inv.scarf ? 'YOK' : inv.wearScarf ? 'TAKILI' : 'ÇANTADA',
+        off: !inv.scarf,
+        color: '#d8302a',
       },
     ];
     const needles = TITAN_IDS.filter((id) => g.meter.needles[id] > 0);

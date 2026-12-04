@@ -153,6 +153,9 @@ export class Player {
   /** Saldırdıktan sonra kapşonun işe yaramadığı kalan süre. */
   revealT = 0;
   private hoodShown = false;
+  /** Takılan eşyalar: gözlük ve atkı. */
+  private glassesMesh = new THREE.Group();
+  private scarfMesh = new THREE.Group();
   private hood = new THREE.Group();
   private cloakColors: { mat: THREE.MeshToonMaterial; base: THREE.Color; hood: THREE.Color }[] = [];
   /** Dev formunda yerinde duruyor mu (bar azalmaz). */
@@ -283,6 +286,32 @@ export class Player {
     rig.part(this.hood, GEO.sphere, hoodMat, 0.1, 0.04, 0.085, 0, -0.012, -0.012); // omuza dökülen yaka
     this.hood.visible = false;
     this.hoodShown = false;
+    // Gözcü Gözlüğü: iki yuvarlak cam, köprü ve kulağa uzanan saplar.
+    this.glassesMesh = new THREE.Group();
+    b.head.add(this.glassesMesh);
+    const frame = rig.toon(0x2a2a2e);
+    const glass = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.5 });
+    for (const s of [-1, 1]) {
+      const ring = rig.part(this.glassesMesh, GEO.sphere, frame, 0.017, 0.017, 0.003, s * 0.029, 0.086, 0.074, false);
+      ring.scale.z = 0.003;
+      const lens = new THREE.Mesh(GEO.sphere, glass);
+      lens.scale.set(0.014, 0.014, 0.002);
+      lens.position.set(s * 0.029, 0.086, 0.077);
+      this.glassesMesh.add(lens);
+      rig.part(this.glassesMesh, GEO.box, frame, 0.003, 0.003, 0.06, s * 0.066, 0.088, 0.046, false);
+    }
+    rig.part(this.glassesMesh, GEO.box, frame, 0.016, 0.003, 0.003, 0, 0.09, 0.077, false);
+    this.glassesMesh.visible = false;
+    // Kızıl Atkı: boynu saran kalın bir sargı ve göğüsten sarkan iki uç.
+    this.scarfMesh = new THREE.Group();
+    b.tilt.add(this.scarfMesh);
+    const red = rig.toon(0xb8241e);
+    rig.part(this.scarfMesh, GEO.taper, red, 0.062, 0.034, 0.058, 0, 0.8, 0.004);
+    for (const s of [-1, 1]) {
+      const tail = rig.part(this.scarfMesh, GEO.box, red, 0.026, 0.12, 0.012, s * 0.018, 0.72, 0.066, false);
+      tail.rotation.z = s * 0.08;
+    }
+    this.scarfMesh.visible = false;
     this.cloak.position.set(0, 0.778, -0.062);
     this.cloakMid = new THREE.Group();
     this.cloakTip = new THREE.Group();
@@ -358,7 +387,7 @@ export class Player {
   handleInput() {
     const g = this.game;
     const inp = g.input;
-    if (this.dead) return;
+    if (this.dead || this.gestureT >= 0) return;
     // Koza: içindeyken yalnızca erken kırılabilir; devin elindeyken de kurulabilir.
     if (g.cocoon.active || (this.mode !== 'titan' && inp.pressed('KeyC'))) {
       if (inp.pressed('KeyC')) g.cocoon.toggle(g);
@@ -496,7 +525,7 @@ export class Player {
     const by = this.grabbedBy!;
     const G = CFG.grab;
     // Büyük devlerin elinden kurtulmak daha zordur.
-    const gain = clamp(10 / by.h, 0.6, 1);
+    const gain = clamp(10 / by.h, 0.6, 1) * (g.save.inv.wearScarf ? CFG.gear.scarfEscape : 1);
     if (inp.pressed('KeyT') && g.meter.canTransform()) {
       this.grabbedBy = null;
       by.stun(3);
@@ -730,6 +759,51 @@ export class Player {
     }
     if (this.mode === 'mounted') this.dismount(false);
     this.grapple.release();
+    this.moveTarget = null;
+    // Dönüşüm hareketi: elini ısırır (Kız Dev'de yüzükle parmağını keser); kesik anında yıldırım düşer.
+    // Devin elindeyken hareketsiz, hemen dönüşür.
+    if (!this.grabbedBy && this.gestureT < 0) {
+      this.gestureT = 0;
+      this.gestureKind = m.selected === 'avci' ? 'ring' : 'bite';
+      this.gestureHit = false;
+      this.vel.set(0, Math.min(0, this.vel.y), 0);
+      return;
+    }
+    this.finishTransform();
+  }
+
+  /** Dönüşüm hareketi: -1 değilse süren hareketin zamanı; türü (el ısırma ya da yüzükle parmak kesme). */
+  gestureT = -1;
+  gestureKind: 'bite' | 'ring' = 'bite';
+  private gestureHit = false;
+
+  /** Dönüşüm hareketini ilerletir: kesik anında kan ve kıvılcım, sonunda dönüşüm. */
+  private stepGesture(dt: number) {
+    const g = this.game;
+    const G = CFG.gesture;
+    this.gestureT += dt;
+    this.vel.x = 0;
+    this.vel.z = 0;
+    if (!this.gestureHit && this.gestureT >= G.hit) {
+      this.gestureHit = true;
+      const hand = (this.gestureKind === 'ring' ? this.body.handL : this.body.handR).getWorldPosition(tmp);
+      g.particles.burst(hand, 18, 5, 0.6, 0xc8202a, 0.15);
+      g.particles.burst(hand, 10, 8, 0.35, 0xfff0b0, 0.1, 0, 0.3);
+      if (this.gestureKind === 'ring') g.audio.clang();
+      g.audio.bite(0.35);
+      g.hud.flash('#a01818', 0.35, 0.25);
+      g.shakeCam(0.3);
+    }
+    if (this.gestureT >= G.total) {
+      this.gestureT = -1;
+      this.finishTransform();
+    }
+  }
+
+  private finishTransform() {
+    const g = this.game;
+    const m = g.meter;
+    if (!m.canTransform() || this.dead) return;
     const form = m.selected;
     m.transform();
     this.moveTarget = null;
@@ -836,6 +910,8 @@ export class Player {
     const g = this.game;
     chest.set(this.pos.x, this.pos.y + 1.1, this.pos.z);
     const sharp = this.blades > 0;
+    // Kılıç köylülere de değer: gizli dönüşümcü kaçıp deve dönüşür.
+    if (this.mode === 'foot') g.villagers.slash(chest, CFG.sword.reach * this.reachMul + extraReach);
     for (const gi of g.giants) {
       if (!gi.alive || this.swingHit.has(gi)) continue;
       const span = gi.h + 12;
@@ -980,6 +1056,7 @@ export class Player {
       return;
     }
     if (this.burstCd > 0) this.burstCd -= dt;
+    if (this.gestureT >= 0) this.stepGesture(dt);
     if (g.cannons.manned !== null) {
       g.cannons.seat(this);
       return;
@@ -1175,7 +1252,10 @@ export class Player {
   // ---------------------------------------------------------------- görsel
   /** Kapşon giyilip çıkarılınca modeli günceller. */
   private syncHood() {
-    const on = this.game.save.inv.wear;
+    const inv = this.game.save.inv;
+    this.glassesMesh.visible = inv.wearGlasses;
+    this.scarfMesh.visible = inv.wearScarf;
+    const on = inv.wear;
     if (on === this.hoodShown) return;
     this.hoodShown = on;
     this.hood.visible = on;
@@ -1341,6 +1421,31 @@ export class Player {
     } else if (this.heavyT > 0) {
       aR = -2.9;
       twist = -0.4;
+    }
+    if (this.gestureT >= 0) {
+      // Dönüşüm hareketi: el ağza götürülüp ısırılır ya da iki el göğsün önünde buluşup yüzük parmağı keser.
+      const hit = this.gestureT >= CFG.gesture.hit;
+      lL = lR = 0;
+      twist = 0;
+      headYaw = 0;
+      if (this.gestureKind === 'bite') {
+        // El ağza: kol öne ve yukarı, dirsek kırık, el çenenin önünde.
+        aR = -1.75;
+        elbowR = -2.5;
+        outR = -0.55;
+        aL = 0.15;
+        headPitch = hit ? -0.25 : 0.12;
+        tilt = hit ? -0.05 : 0.04;
+      } else {
+        aL = -1.35;
+        aR = -1.45;
+        elbowL = -1.5;
+        elbowR = hit ? -0.9 : -1.7;
+        outL = -0.35;
+        outR = -0.45;
+        headPitch = 0.2;
+        tilt = 0.05;
+      }
     }
     const k = 1 - Math.exp(-dt * 20);
     const ks = 1 - Math.exp(-dt * 9);

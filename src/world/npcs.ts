@@ -125,7 +125,7 @@ export class Npcs {
       return;
     }
     const def = NPCS[id];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       if (!inp.pressed(`Digit${i + 1}`)) continue;
       if (def.shop) this.buy(i);
       else if (i === 0) this.accept(def);
@@ -146,9 +146,11 @@ export class Npcs {
       (item.id === 'spear' && p.spears >= p.maxSpears) ||
       (item.id === 'medic' && g.save.inv.sargi >= CFG.inv.sargiMax) ||
       (item.id === 'blade' && p.blades >= p.maxBlades) ||
-      (item.id === 'gas' && p.gas >= p.maxGas);
+      (item.id === 'gas' && p.gas >= p.maxGas) ||
+      (item.id === 'glasses' && g.save.inv.glasses) ||
+      (item.id === 'scarf' && g.save.inv.scarf);
     if (full) {
-      g.hud.toast(item.id === 'medic' ? 'Çantan sargıyla dolu' : 'Buna şu an ihtiyacın yok');
+      g.hud.toast(item.id === 'medic' ? 'Çantan sargıyla dolu' : item.id === 'glasses' || item.id === 'scarf' ? 'Bu zaten sende' : 'Buna şu an ihtiyacın yok');
       return;
     }
     g.save.coins -= item.price;
@@ -156,7 +158,15 @@ export class Npcs {
     else if (item.id === 'medic') g.inventory.giveSargi(1);
     else if (item.id === 'blade') p.blades = p.maxBlades;
     else if (item.id === 'gas') p.gas = p.maxGas;
-    else {
+    else if (item.id === 'glasses') {
+      g.save.inv.glasses = true;
+      g.save.inv.wearGlasses = true;
+      g.hud.banner('GÖZCÜ GÖZLÜĞÜ', 'Köylülerin arasındaki gizli dönüşümcülerin gözleri parlar · I ile çantadan çıkar');
+    } else if (item.id === 'scarf') {
+      g.save.inv.scarf = true;
+      g.save.inv.wearScarf = true;
+      g.hud.banner('KIZIL ATKI', 'Devin elinden daha çabuk kurtulursun · I ile çantadan çıkar');
+    } else {
       const form = item.id === 'needle' ? 'ofke' : rollTitan(Math.random());
       g.meter.addNeedle(form);
       g.hud.toast(`${TITANS[form].needle} → ${TITANS[form].name}`);

@@ -237,7 +237,17 @@ Her öldürdüğün dev **beceri puanı** verir: sıradan dev 1, seçkin dev ya 
 
 ## Köylüler
 
-Yakınındaki köylerde (aynı anda en çok üç köy) köy başına 3–5 köylü dolaşır: evlerin arasında yürür, durup bekler, ara sıra köyün dışına, tarlalara çıkar. Bir dev görünce köyüne doğru kaçar. Köyün dışındaki köylüyü gören dev peşine düşer; yetişirse eline alıp ağzına götürür ve yer. Dev yerken öldürürsen köylü kurtulur. Köylüler mini haritada açık renkli noktalarla görünür.
+Şehirde (iç sur) 16, her semtte 6, yakınındaki köylerde (aynı anda en çok dört köy) köy başına 3–5 köylü yaşar. Köylüler iş yapar: kimi çekiçle çakar, kimi sandık taşır, kimi süpürür, kimi tarlada çapa sallar, kimi evlerin arasında dolaşır. Şehirde ve köylerde ek evler de var. Bir dev görünce köylüler kaçar. Köyün dışındaki köylüyü gören dev peşine düşer; yetişirse eline alıp ağzına götürür ve yer. Dev yerken öldürürsen köylü kurtulur. Köylüler mini haritada açık renkli noktalarla görünür.
+
+**Dönüşümcü köylüler.** Bazı köylüler (şehirde nadir, uzak köylerde daha sık) gizli birer dönüşümcüdür. Kılıçla vurursan kaçar, birkaç saniye sonra kendi devine dönüşür. O devi enseden keserek öldürürsen iğnesi senin olur.
+
+**Gözcü Gözlüğü** (tüccarda 350 altın, 3 ile tak/çıkar): dönüşümcü köylülerin gözleri parlar ve mini haritada kırmızı halkayla görünürler.
+
+**Kızıl Atkı** (tüccarda 220 altın, 4 ile tak/çıkar): boynuna sarılan kırmızı atkı; bir devin elinden kurtulmak %30 daha kolay olur.
+
+## Dönüşüm hareketi
+
+Dönüşüm tuşuna bastığında kamera yüzüne yaklaşır. Hücum Devi (ve diğer devlerin çoğu) için karakter elini ısırır; kan fışkırır. Kız Dev için yüzüğündeki bıçakla parmağını keser. Ardından yıldırım düşer ve dönüşürsün. Bir devin elindeyken hareket atlanır ve anında dönüşürsün.
 
 ## Arayüz
 

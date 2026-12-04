@@ -90,10 +90,16 @@ export const CFG = {
   // Köylüler: oyuncunun `near` m yakınındaki köylere (en çok `maxVillages` köy) köy başına `perVillage` köylü kurulur, `far` m'de kaldırılır.
   // `inside` m'den uzaktaysa köyün dışındadır; her yürüyüşte `outChance` olasılıkla `outDist` m uzağa çıkar.
   // Devi `sight` m'den görünce kaçar; köyün dışındaysa dev peşine düşer, yakalarsa `eatTime` sn'de yer.
-  villagers: { near: 420, far: 620, maxVillages: 3, perVillage: [3, 5] as [number, number], inside: 48, outChance: 0.25, outDist: [70, 150] as [number, number], sight: 90, walk: 1.5, run: 4.5, eatTime: 2.2 },
+  // Şehirde `city`, kapı kasabasında `town` kişi yaşar ve iş yapar. Gizli dönüşümcü olasılığı: kasabada `shifterTown`,
+  // köylerde bölgeye göre `shifterVillage`; vurulan dönüşümcü `revealTime` sn kaçtıktan sonra deve dönüşür.
+  villagers: { city: 16, town: 6, shifterTown: 0.06, shifterVillage: [0.1, 0.15, 0.2] as [number, number, number], revealTime: 2, near: 420, far: 620, maxVillages: 4, perVillage: [3, 5] as [number, number], inside: 48, outChance: 0.25, outDist: [70, 150] as [number, number], sight: 90, walk: 1.5, run: 4.5, eatTime: 2.2 },
   // Dev yıkıcılar (Dağ Devi, Muazzam Dev): ilk doğuş ve öldükten sonra yeniden doğma (sn); tekme hazırlığı ve beklemesi;
   // tekmenin `kill` oranı içindekiler ölür; sura yakın (`wallNear` m) olan oyuncuya da sur yıkılırken hasar gelir.
   colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22 },
+  // Takılan eşyalar: Kızıl Atkı kurtulma hızı katı.
+  gear: { scarfEscape: 1.3 },
+  // Dönüşüm hareketi: el ağza ya da yüzük parmağa `hit` sn'de değer, dönüşüm `total` sn'de başlar.
+  gesture: { hit: 0.6, total: 0.95 },
   // Kükreyiş süreleri (sn): Canavar Dev'in buyruğu, düşman dönüşümcünün kükremesi, oyuncunun dev formu.
   roar: { giant: 1.8, shifter: 1.3, titan: 1.6, inhale: 0.3 },
   flare: { start: 1, max: 5, perCrate: 2, range: 160, speed: 55, gravity: 30, burn: 14, radius: 320, notice: 28 },

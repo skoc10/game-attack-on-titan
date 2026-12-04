@@ -1135,6 +1135,17 @@ export class Game {
     }
     this.camEff = free < this.camEff ? free : Math.min(free, lerp(this.camEff, free, 1 - Math.exp(-dt * 6)));
     cam.position.set(target.x + ox * this.camEff, target.y + oy * this.camEff, target.z + oz * this.camEff);
+    if (p.gestureT >= 0 && p.mode !== 'titan') {
+      // Dönüşüm hareketi: kamera yüze yaklaşır, el ile yüz kadrajda.
+      const fx = Math.sin(p.faceYaw);
+      const fz = Math.cos(p.faceYaw);
+      const k = Math.min(1, p.gestureT / 0.25);
+      cam.position.lerp(look.set(p.pos.x + fx * 1.9 + fz * 0.6, p.pos.y + 1.5, p.pos.z + fz * 1.9 - fx * 0.6), k);
+      cam.lookAt(p.pos.x, p.pos.y + 1.5, p.pos.z);
+      cam.updateMatrixWorld();
+      this.lookDir(look);
+      return;
+    }
     const minY = this.world.heightAt(cam.position.x, cam.position.z) + 0.6;
     if (cam.position.y < minY) cam.position.y = minY;
     if (this.shake > 0.001) {

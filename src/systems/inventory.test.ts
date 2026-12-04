@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CFG } from '../data/config';
 import { rollContent } from '../world/crates';
-import { addSargi, gainHood, newInv, sanitizeInv, sightMult, takeSargi, toggleHood } from './inventory';
+import { addSargi, gainHood, newInv, sanitizeInv, sightMult, takeSargi, toggleHood, toggleGear } from './inventory';
 import { newSave, sanitizeSave } from './progression';
 
 describe('çanta', () => {
@@ -51,8 +51,23 @@ describe('çanta', () => {
     gainHood(s.inv);
     addSargi(s.inv, 2);
     const back = sanitizeSave(JSON.parse(JSON.stringify(s)));
-    expect(back.inv).toEqual({ hood: true, wear: true, sargi: 2 });
+    expect(back.inv).toEqual({ ...newInv(), hood: true, wear: true, sargi: 2 });
     expect(sanitizeSave({ level: 3 }).inv).toEqual(newInv());
-    expect(sanitizeInv({ hood: false, wear: true, sargi: 99 })).toEqual({ hood: false, wear: false, sargi: CFG.inv.sargiMax });
+    expect(sanitizeInv({ hood: false, wear: true, sargi: 99 })).toEqual({ ...newInv(), hood: false, wear: false, sargi: CFG.inv.sargiMax });
+    // Gözlük ve atkı: ancak varsa takılı olabilir.
+    expect(sanitizeInv({ glasses: false, wearGlasses: true, scarf: true, wearScarf: true })).toMatchObject({ glasses: false, wearGlasses: false, scarf: true, wearScarf: true });
+  });
+});
+
+describe('takılan eşyalar', () => {
+  it('gözlük ve atkı ancak varsa takılır ya da çıkarılır', () => {
+    const inv = newInv();
+    expect(toggleGear(inv, 'glasses')).toBe(false);
+    inv.glasses = true;
+    expect(toggleGear(inv, 'glasses')).toBe(true);
+    expect(inv.wearGlasses).toBe(true);
+    expect(toggleGear(inv, 'glasses')).toBe(true);
+    expect(inv.wearGlasses).toBe(false);
+    expect(toggleGear(inv, 'scarf')).toBe(false);
   });
 });

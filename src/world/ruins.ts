@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CFG } from '../data/config';
-import type { Rng } from '../core/rng';
+import { mulberry32, type Rng } from '../core/rng';
 import { facadeTexture, roofTexture } from '../core/textures';
 import { heightAt } from './terrain';
 import { DISTRICTS, districtLots, placeVillages, type Village } from './layout';
@@ -87,6 +87,32 @@ export function generateBuildings(rng: Rng) {
       const z = v.z + (rng() - 0.5) * 90;
       const ruin = rng() < ruinChance;
       add(x, z, 7 + rng() * 6, 7 + rng() * 6, ruin ? 2.5 + rng() * 4 : 3.2 + Math.floor(rng() * 2) * 3.2, false, ruin);
+    }
+  }
+  // Ek binalar: şehir, kapı kasabaları ve köyler daha kalabalık. Ayrı bir zarla eklenir (dünyanın geri kalanı değişmez);
+  // var olan binalara, caddelere ve doğuş alanına değmeyen yerlere konur.
+  const xr = mulberry32(5150);
+  const free = (cx: number, cz: number, w: number, d: number) =>
+    !list.some((b) => cx + w / 2 + 3 > b.minX && cx - w / 2 - 3 < b.maxX && cz + d / 2 + 3 > b.minZ && cz - d / 2 - 3 < b.maxZ);
+  for (let i = 0; i < 160; i++) {
+    const a = xr() * Math.PI * 2;
+    const rr = 40 + xr() * 215;
+    const x = Math.sin(a) * rr;
+    const z = Math.cos(a) * rr;
+    if ((Math.abs(x) < 22 && z > -30) || Math.min(Math.abs(x), Math.abs(z)) < 17) continue;
+    const w = 7 + xr() * 6;
+    const d = 7 + xr() * 6;
+    if (!free(x, z, w, d)) continue;
+    add(x, z, w, d, 6.4 + Math.floor(xr() * 3) * 3.2, true, false);
+  }
+  for (const v of villages) {
+    for (let i = 0; i < 6; i++) {
+      const x = v.x + (xr() - 0.5) * 110;
+      const z = v.z + (xr() - 0.5) * 110;
+      const w = 6 + xr() * 5;
+      const d = 6 + xr() * 5;
+      if (!free(x, z, w, d)) continue;
+      add(x, z, w, d, v.zone === 3 && xr() < 0.5 ? 2.5 + xr() * 3 : 3.2 + Math.floor(xr() * 2) * 3.2, false, v.zone === 3 && xr() < 0.5);
     }
   }
   return { buildings: list, villages };
