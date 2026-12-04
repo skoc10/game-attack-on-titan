@@ -61,7 +61,7 @@ Karakter fareyle yönlendirilir. Tarayıcı izin verirse fare kilitlenir ve fare
 | `Q` | — | Formun birinci gücü |
 | `F` | Atı çağır | Isırık: önündeki devi dişle |
 | `R` | Sınıf yeteneği | Buhar: çevrendeki devleri haşla |
-| `G` | — | Gard (basılı tut): önden gelen darbeleri karşıla; gardda sol tık basılı tutulursa yumruklar seri çıkar |
+| `G` | Çift kanca: sağına ve soluna birden kanca at (basılı tut: iki halatla çekil) | Gard (basılı tut): önden gelen darbeleri karşıla; gardda sol tık basılı tutulursa yumruklar seri çıkar |
 | `V` | — | Tekme: devi iter, sersemletir, gardını kırar |
 | `I` | Çanta | Çanta |
 | `H` | Sargı sar | — |
@@ -244,6 +244,16 @@ Her öldürdüğün dev **beceri puanı** verir: sıradan dev 1, seçkin dev ya 
 **Gözcü Gözlüğü** (tüccarda 350 altın, 3 ile tak/çıkar): dönüşümcü köylülerin gözleri parlar ve mini haritada kırmızı halkayla görünürler.
 
 **Kızıl Atkı** (tüccarda 220 altın, 4 ile tak/çıkar): boynuna sarılan kırmızı atkı; bir devin elinden kurtulmak %30 daha kolay olur.
+
+## Çift kanca ve kamera yatışı
+
+Yürürken `G` ile bakış yönünün sağına ve soluna birden iki kanca atarsın. Tutunacak yer bulunan her yana bir halat saplanır. `G` basılı kaldıkça iki halat birlikte çeker; iki halat arasından sapan gibi ileri fırlarsın. `G`'yi bırakınca ya da `Space` ile ikisi de bırakılır. Bu yetenek her karakterde açıktır.
+
+Kancayla savrulurken kamera, ipin olduğu yana ve yanlamasına kayışına doğru yatar; dönüşlerde ekran sağa sola eğilir.
+
+## Ses düzeltmeleri
+
+Uzun gürültü sesleri (gümbürtü, buhar, çöküş) artık ortasında kesilip çıt etmez. Aynı anda çalan ses sayısı sınırlıdır; büyük çöküşlerde ve kalabalık savaşta ses cızırdamaz. Yaprak hışırtısı her karede titremez. Çıkışta sert bir sınırlayıcı üst üste binen yüksek sesleri bozulmadan bastırır.
 
 ## Dönüşüm hareketi
 

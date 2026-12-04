@@ -522,6 +522,9 @@ export class Game {
     this.aimOnGround = found;
   }
 
+  /** Kameranın yatışı (radyan, sola yatış pozitif). */
+  private camRoll = 0;
+
   shakeCam(amount: number) {
     this.shake = Math.max(this.shake, amount);
   }
@@ -1157,6 +1160,26 @@ export class Game {
     }
     target.addScaledVector(look, 30);
     cam.lookAt(target);
+    // Kancayla savrulurken kamera ipin olduğu yana ve yanlamasına kayışa doğru yatar.
+    const R = CFG.camRoll;
+    let rollWant = 0;
+    if (p.mode === 'foot' && !p.onGround && !gunner) {
+      // Kameranın sol yönü (sağ yön: -cos, sin).
+      const rx = Math.cos(this.camYaw);
+      const rz = -Math.sin(this.camYaw);
+      let side = 0;
+      for (const h of [p.grapple, p.grapple2]) {
+        if (!h.active) continue;
+        const dx = h.anchor.x - p.pos.x;
+        const dz = h.anchor.z - p.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.5) side += (dx * rx + dz * rz) / d;
+      }
+      const lateral = (p.vel.x * rx + p.vel.z * rz) / R.lateral;
+      rollWant = clamp(side * R.hook * Math.min(1, speed / 18) + lateral, -1, 1) * R.max;
+    }
+    this.camRoll = lerp(this.camRoll, rollWant, 1 - Math.exp(-dt * R.rate));
+    if (Math.abs(this.camRoll) > 1e-4) cam.rotateZ(this.camRoll);
     const fov = 70 + clamp(speed / 50, 0, 1) * 16;
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 5));

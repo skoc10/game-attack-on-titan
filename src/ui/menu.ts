@@ -19,6 +19,7 @@ const CONTROLS: [string, string][] = [
   ['E', 'Kutu aç · ata bin/in · konuş'],
   ['F', 'Atı çağır (dev formunda: ısır)'],
   ['R', 'Sınıf yeteneği (dev formunda: buhar — çevredeki devleri haşlar)'],
+  ['G (basılı)', 'Çift kanca: sağa ve sola birden kanca at, iki halatla çekil'],
   ['G (dev formunda)', 'Gard: önden gelen darbeleri karşıla · gardda sol tık basılı: seri yumruk'],
   ['V (dev formunda)', 'Tekme: iter, sersemletir, gardı kırar, evleri yıkar'],
   ['Q', 'Patlar mızrak fırlat (dev formunda: güç)'],

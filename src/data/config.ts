@@ -44,7 +44,13 @@ export const CFG = {
     boostGasPerSec: 10,
     maxSpeed: 50,
     holdDist: 2.2,
+    // Çift kanca (G): bakış yönünün sağına ve soluna `twinAngle` radyan açıyla atılır; ikisi birlikteyken her biri `twinPull` kadar çeker.
+    twinAngle: 0.62,
+    twinLift: 0.22,
+    twinPull: 0.72,
   },
+  // Kancayla savrulurken kamera ipin olduğu yana ve yanlamasına hıza göre yatar (radyan).
+  camRoll: { max: 0.32, hook: 0.75, lateral: 45, rate: 4.5 },
   // Gaz kendiliğinden dolmaz; yalnızca ikmal noktalarında ve gaz kutularında dolar.
   gas: { max: 100, stationRate: 55, stationReach: 5, lowRatio: 0.2 },
   blade: { max: 20 },
