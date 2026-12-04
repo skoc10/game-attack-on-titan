@@ -251,10 +251,6 @@ Yürürken `G` ile bakış yönünün sağına ve soluna birden iki kanca atars�
 
 Kancayla savrulurken kamera, ipin olduğu yana ve yanlamasına kayışına doğru yatar; dönüşlerde ekran sağa sola eğilir.
 
-## Ses düzeltmeleri
-
-Uzun gürültü sesleri (gümbürtü, buhar, çöküş) artık ortasında kesilip çıt etmez. Aynı anda çalan ses sayısı sınırlıdır; büyük çöküşlerde ve kalabalık savaşta ses cızırdamaz. Yaprak hışırtısı her karede titremez. Çıkışta sert bir sınırlayıcı üst üste binen yüksek sesleri bozulmadan bastırır.
-
 ## Çanta (envanter)
 
 `I` ile açılır. Açıkken fare serbest kalır; satırlara ya da yanlarındaki düğmelere tıklayarak (ya da rakam tuşlarıyla) eşyaları kullanırsın. Çanta yürürken de açık kalır.
