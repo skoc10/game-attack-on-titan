@@ -179,7 +179,7 @@ Kalkan Suru'nun dışında (orman dışında) dolaşırken bir süre sonra 300�
 
 ### Oyuncunun Zırhlı Dev formu surları yıkar
 
-Zırhlı Dev formundayken `Q` (**Sur Delen**) hücumuyla herhangi bir halka sura toslarsan orada 26 m'lik bir gedik açılır; gövden gedikten geçip koşusunu sürdürür. Kapı kasabalarının hizasında ve zaten gedik olan yerde açılmaz. Gedik 90 saniye sonra onarılır; o arada devler de geçebilir. Büyük haritada kırmızıyla görünür.
+Zırhlı Dev formundayken `Q` (**Sur Delen**) hücumuyla herhangi bir halka sura toslarsan orada 26 m'lik bir gedik açılır; gövden gedikten geçip koşusunu sürdürür. Kapı kasabalarının hizasında ve zaten gedik olan yerde açılmaz. Gedik 90 saniye sonra onarılır. Gediğin dışındaki devler (500 m içindekiler) gedikten içeri yürür, dışarıda beş dev daha belirip onlara katılır (Taç Suru'nda değil: içi şehirdir). Muazzam Dev ve Dağ Devi formlarının ve düşman dev yıkıcıların tekmeyle açtığı gediklerde de böyledir. Büyük haritada kırmızıyla görünür.
 
 ## Sur içi ve sur ötesi yapılar
 
@@ -234,6 +234,14 @@ Her öldürdüğün dev **beceri puanı** verir: sıradan dev 1, seçkin dev ya 
 | Hareket | **Kaçış** (`X`) | 5 | Çevik Adım | Gittiğin yöne (tuş yoksa baktığın yöne) fırlarsın, 0,45 sn hiçbir darbe değmez; havadaysan 3 gaz harcar; 1,4 sn bekleme |
 | Kılıç | **Kol Kesme** | 4 | — | Devin önkoluna değen savruş kollarını koparır: dev sendeler, elindeki avı bırakır; 12 saniye seni tutamaz, vuramaz, kaya atamaz (kopan yerden buhar tüter, sonra kollar yeniden çıkar). Bölüm sonu devleri ve dönüşümcülerde işlemez |
 | Kılıç | **Girdap** (`Z`) | 6 | Kol Kesme | Yerinde dönerek 3,4 m çevrendeki her devin ensesini, bacağını ve kolunu kesersin; 3,5 sn bekleme |
+
+## Köylüler
+
+Yakınındaki köylerde (aynı anda en çok üç köy) köy başına 3–5 köylü dolaşır: evlerin arasında yürür, durup bekler, ara sıra köyün dışına, tarlalara çıkar. Bir dev görünce köyüne doğru kaçar. Köyün dışındaki köylüyü gören dev peşine düşer; yetişirse eline alıp ağzına götürür ve yer. Dev yerken öldürürsen köylü kurtulur. Köylüler mini haritada açık renkli noktalarla görünür.
+
+## Arayüz
+
+Can, gaz, kılıç ve mızrak barları sol altta, biraz yukarıda durur; bildirimler barların hemen altında, küçük yazıyla çıkar (en çok üç tane). Tuş yazıları ekranın alt ortasında, dev barının altında küçük bir şerittir. Hikâye konuşmaları barların üstünde, ekranın ortasında görünür. Dar ekranda dev barı ve tuş şeridi biraz sağa kayar, bildirimlere yer kalır.
 
 ## Beş yeni dev
 

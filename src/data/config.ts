@@ -87,6 +87,10 @@ export const CFG = {
   // `seek` m içindeki düşmanları bulur, yumruğu formun yumruğunun `dmg` katı vurur.
   // İşaret fişeği: sandıktan `perCrate` çıkar (en çok `max`, başta `start`); `range` m'ye kadar atılır, `burn` sn yanar.
   // Yandığı yerin `radius` m çevresindeki devler oraya yürür; av `notice` m'den yakına gelince ona döner.
+  // Köylüler: oyuncunun `near` m yakınındaki köylere (en çok `maxVillages` köy) köy başına `perVillage` köylü kurulur, `far` m'de kaldırılır.
+  // `inside` m'den uzaktaysa köyün dışındadır; her yürüyüşte `outChance` olasılıkla `outDist` m uzağa çıkar.
+  // Devi `sight` m'den görünce kaçar; köyün dışındaysa dev peşine düşer, yakalarsa `eatTime` sn'de yer.
+  villagers: { near: 420, far: 620, maxVillages: 3, perVillage: [3, 5] as [number, number], inside: 48, outChance: 0.25, outDist: [70, 150] as [number, number], sight: 90, walk: 1.5, run: 4.5, eatTime: 2.2 },
   // Dev yıkıcılar (Dağ Devi, Muazzam Dev): ilk doğuş ve öldükten sonra yeniden doğma (sn); tekme hazırlığı ve beklemesi;
   // tekmenin `kill` oranı içindekiler ölür; sura yakın (`wallNear` m) olan oyuncuya da sur yıkılırken hasar gelir.
   colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22 },
@@ -116,7 +120,7 @@ export const CFG = {
   // Körken avını ancak `sense` m (+ boyunun üçte biri) yakınında sezer, el yordamıyla savurduğu darbelerin `miss` kadarı boşa gider.
   eyes: { blind: 9, stun: 1.6, heavy: 0.5, sense: 12, miss: 0.6 },
   // Oyuncunun Zırhlı Dev formu: hücumla (Q) halka sura toslayınca 2×`halfWidth` m'lik gedik açar; gedik `repair` sn sonra onarılır.
-  wallBreak: { halfWidth: 13, repair: 90 },
+  wallBreak: { halfWidth: 13, repair: 90, pour: 5 },
   breaker: { first: 20, firstCharge: 25, notice: 700, runup: 260, speed: 44, halfWidth: 17, gateClear: 0.16, repair: 45, respawn: 480, again: 1e9 },
   // Canavar Dev: dış bölgede (Kalkan Suru'nun dışında) doğar; kükreyişi `radius` m içindeki devleri `dur` sn buyruğu altına alır.
   shepherd: { first: 60, respawn: 420, radius: 320, dur: 22 },

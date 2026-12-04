@@ -156,6 +156,13 @@ export class Minimap {
       c.fill();
     }
 
+    // Köylüler
+    c.fillStyle = '#e8dcc0';
+    for (const vp of g.villagers.points) {
+      const [x, y] = map(vp.x, vp.z);
+      c.fillRect(x - 1.5, y - 1.5, 3, 3);
+    }
+
     // Dost dönüşümcüler (Taç Soyu)
     for (const a of g.blood.allies) {
       const [x, y] = map(a.pos.x, a.pos.z);

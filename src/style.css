@@ -180,21 +180,25 @@ kbd {
 #hud .hint:empty {
   display: none;
 }
+/* Bildirimler: sol altta, barların altında açılan küçük alanda; en yenisi en altta. */
 #hud .toasts {
   position: absolute;
-  left: 50%;
-  top: 22%;
-  transform: translateX(-50%);
+  left: 18px;
+  bottom: 14px;
+  /* Ortadaki dev barına değmesin: ekranın yarısından barın yarı genişliği ve bir boşluk düşülür. */
+  width: min(340px, calc(50vw - min(280px, 24vw) - 34px));
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 5px;
+  align-items: flex-start;
+  gap: 3px;
 }
 #hud .toast {
   background: var(--panel);
-  padding: 4px 14px;
-  font-size: 14px;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 1.35;
   border-radius: 3px;
+  max-width: 100%;
   transition: opacity 0.5s, transform 0.5s;
 }
 #hud .toast.out {
@@ -276,7 +280,7 @@ kbd {
 #hud .bl {
   position: absolute;
   left: 18px;
-  bottom: 18px;
+  bottom: 138px;
   width: min(250px, 36vw);
 }
 #hud .bl .row {
@@ -294,9 +298,27 @@ kbd {
 #hud .bar.blade i {
   background: #d5dbe2;
 }
+/* Tuş yazıları: ekranın alt ortasında küçük, tek satıra sığmaya çalışan bir şerit. */
 #hud .ability {
-  margin-top: 10px;
-  font-size: 13px;
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  max-width: min(560px, 48vw);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--dim);
+  background: rgba(10, 11, 10, 0.45);
+  padding: 2px 10px;
+  border-radius: 3px;
+}
+#hud .ability:empty {
+  display: none;
+}
+#hud .ability kbd {
+  font-size: 10px;
+  padding: 0 4px;
 }
 #hud .ability b,
 #hud .titanInfo b {
@@ -306,7 +328,7 @@ kbd {
 #hud .bc {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 44px;
   transform: translateX(-50%);
   width: min(560px, 48vw);
 }
@@ -381,7 +403,7 @@ kbd {
 }
 #hud .titanInfo {
   margin-top: 5px;
-  font-size: 13px;
+  font-size: 12px;
   text-align: center;
   color: var(--dim);
 }
@@ -651,9 +673,9 @@ kbd {
 #hud .dialog {
   position: absolute;
   left: 50%;
-  bottom: 92px;
+  bottom: 250px;
   transform: translateX(-50%);
-  width: min(720px, 76vw);
+  width: min(640px, 58vw);
   background: rgba(8, 9, 9, 0.78);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -1396,7 +1418,35 @@ body.touch #hud kbd {
   }
 }
 
+/* Dar ekranda dev barı ve tuş şeridi biraz sağa kayıp daralır; sol alttaki bildirimlere yer kalır. */
+@media (max-width: 1100px) {
+  #hud .bc,
+  #hud .ability {
+    left: 60%;
+    width: auto;
+  }
+  #hud .bc {
+    width: 40vw;
+  }
+  #hud .ability {
+    max-width: 40vw;
+  }
+  #hud .toasts {
+    width: calc(40vw - 34px);
+  }
+}
+
 /* Dokunmatikte HUD tuş kümesine ve çubuğa yer açar. */
+body.touch #hud .toasts {
+  top: 30%;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+}
+body.touch #hud .ability {
+  display: none;
+}
 body.touch #hud .bl {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 190px);
   left: calc(env(safe-area-inset-left, 0px) + 18px);
