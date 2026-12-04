@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CFG } from '../data/config';
 import { rollContent } from '../world/crates';
-import { addSargi, gainHood, newInv, sanitizeInv, sightMult, takeSargi, toggleHood, toggleGear } from './inventory';
+import { addSargi, gainGear, gainHood, newInv, sanitizeInv, sightMult, takeSargi, toggleHood, toggleGear } from './inventory';
 import { newSave, sanitizeSave } from './progression';
 
 describe('çanta', () => {
@@ -35,6 +35,27 @@ describe('çanta', () => {
     expect(sightMult({ wearing: false, titan: false, revealed: false })).toBe(1);
     expect(sightMult({ wearing: true, titan: true, revealed: false })).toBe(1);
     expect(sightMult({ wearing: true, titan: false, revealed: true })).toBe(1);
+  });
+
+  it('teçhizat sandığı önce olmayan gözlüğü ya da atkıyı verir ve takar; ikisi de varsa yedektir', () => {
+    const inv = newInv();
+    expect(gainGear(inv, 0.2)).toBe('glasses');
+    expect(inv.glasses && inv.wearGlasses).toBe(true);
+    expect(gainGear(inv, 0.2)).toBe('scarf');
+    expect(inv.scarf && inv.wearScarf).toBe(true);
+    expect(gainGear(inv, 0.2)).toBeNull();
+    const other = newInv();
+    expect(gainGear(other, 0.8)).toBe('scarf');
+    expect(gainGear(other, 0.8)).toBe('glasses');
+  });
+
+  it('teçhizat sandığı nadirdir ama hem kırda hem köyde çıkar', () => {
+    for (const village of [false, true]) {
+      let n = 0;
+      for (let i = 0; i < 1000; i++) if (rollContent((i + 0.5) / 1000, village) === 'gear') n++;
+      expect(n).toBeGreaterThan(0);
+      expect(n).toBeLessThan(50);
+    }
   });
 
   it('kapşon sandığı nadirdir ama hem kırda hem köyde çıkar', () => {

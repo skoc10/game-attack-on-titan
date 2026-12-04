@@ -270,13 +270,13 @@ export class Game {
     window.addEventListener('resize', () => this.resize());
     this.resize();
     canvas.addEventListener('mousedown', () => {
-      if (this.running && !this.input.locked) this.input.requestLock();
+      if (this.running && !this.input.locked && !this.inventory.open) this.input.requestLock();
     });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
       this.aimOff.set(0, 0);
       // Esc fare kilidini açar: oyunu duraklat.
-      if (!locked && this.wasLocked && this.running && !this.bigmap.open) this.pause();
+      if (!locked && this.wasLocked && this.running && !this.bigmap.open && !this.inventory.open) this.pause();
       this.wasLocked = locked;
     });
     // Tablette uygulama değiştirilince ya da ekran kilitlenince oyun duraklar.
@@ -747,6 +747,8 @@ export class Game {
       this.inventory.giveSargi(1);
     } else if (c.content === 'hood') {
       this.inventory.giveHood();
+    } else if (c.content === 'gear') {
+      this.inventory.giveGear();
     } else if (c.content === 'flare') {
       const got = this.flares.give(CFG.flare.perCrate);
       this.hud.toast(got > 0 ? `İşaret fişeği +${got} — J ile at, yandığı yere devler yürür` : 'Fişek kesen dolu');
@@ -1016,11 +1018,11 @@ export class Game {
     // Biriyle konuşurken tuşlar pencereye gider: oyuncu girdisi ve duraklatma o karede işlenmez.
     const talking = this.npcs.open !== null;
     if (talking) {
-      this.inventory.open = false;
+      this.inventory.setOpen(false);
       this.npcs.keys();
     } else if (this.skillTree.open || inp.pressed('KeyK')) {
       // Beceri ağacı açıkken rakamlar ve Esc ağaca gider; oyuncu yürümeye devam eder.
-      this.inventory.open = false;
+      this.inventory.setOpen(false);
       this.skillTree.keys();
     } else if (this.inventory.open || inp.pressed('KeyI') || inp.pressed('KeyH')) {
       // Çanta açıkken Esc ve rakamlar çantaya gider; oyuncu yürümeye devam eder.

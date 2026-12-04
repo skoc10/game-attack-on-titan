@@ -10,7 +10,7 @@ import { crateColor, crateLabel, rollContent, type CrateContent } from '../world
 import { segmentDistance } from '../player/spears';
 
 describe('sandıklar', () => {
-  const kinds: CrateContent[] = ['needle', 'gas', 'blade', 'spear', 'medic', 'coin', 'hood'];
+  const kinds: CrateContent[] = ['needle', 'gas', 'blade', 'spear', 'medic', 'coin', 'hood', 'flare', 'gear'];
 
   it('her içerik türü zardan çıkabilir; köylerde en çok mızrak çıkar', () => {
     const count = (village: boolean) => {

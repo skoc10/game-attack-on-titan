@@ -33,6 +33,22 @@ export function toggleGear(inv: InvState, item: 'glasses' | 'scarf') {
   return true;
 }
 
+/**
+ * Teçhizat sandığı: sende olmayan gözlüğü ya da atkıyı verir (ikisi de yoksa `roll` < 0.5 gözlük) ve hemen takılır.
+ * İkisi de zaten varsa null döner (yedek, av puanına çevrilir).
+ */
+export function gainGear(inv: InvState, roll: number): 'glasses' | 'scarf' | null {
+  const item = !inv.glasses && (inv.scarf || roll < 0.5) ? 'glasses' : !inv.scarf ? 'scarf' : null;
+  if (item === 'glasses') {
+    inv.glasses = true;
+    inv.wearGlasses = true;
+  } else if (item === 'scarf') {
+    inv.scarf = true;
+    inv.wearScarf = true;
+  }
+  return item;
+}
+
 /** Sargı ekler; çanta doluysa sığmayanı geri verir. Eklenen sayıyı döner. */
 export function addSargi(inv: InvState, n = 1, max: number = CFG.inv.sargiMax) {
   const room = Math.max(0, max - inv.sargi);
