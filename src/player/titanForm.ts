@@ -7,6 +7,8 @@ import { angDiff, lerp } from '../core/rng';
 import { CFG } from '../data/config';
 import { FORMS, type Ability, type FormId, type TitanDef } from '../data/titans';
 import { autoBend, buildHumanoid, type Humanoid } from '../enemies/humanoid';
+import { buildHaulerGear, recoilGun, type HaulerGear } from './haulerGear';
+import type { Tree } from '../world/forest';
 import { animateCollapse, newCollapse, resetPose, type Collapse } from '../enemies/collapse';
 
 const v = new THREE.Vector3();
@@ -19,6 +21,8 @@ const mouthOff = new THREE.Vector3(0, 0.042, 0.085);
 interface Body {
   model: Humanoid;
   armBase: THREE.Color;
+  /** Taşıyıcı Dev'in sırt yükü (yalnızca o formda). */
+  gear?: HaulerGear;
 }
 
 /**
@@ -101,6 +105,11 @@ export class TitanForm {
   kickCd = 0;
   private kickDur = 0.7;
   private kickDone = false;
+  /** Taşıyıcı Dev: kalan mermi, fıçıdaki kütük sayısı, fıçı takılı mı, tüfeğin geri tepmesi. */
+  ammo = 0;
+  wood = 0;
+  barrelOn = false;
+  private recoilT = 0;
   private phase = 0;
   private warnT = 0;
   private readonly bodies = new Map<FormId, Body>();
@@ -128,6 +137,10 @@ export class TitanForm {
       model.root.visible = false;
       this.game.scene.add(model.root);
       b = { model, armBase: model.armMat.color.clone() };
+      if (d.hauler) {
+        b.gear = buildHaulerGear(d.hauler.wood);
+        model.tilt.add(b.gear.root);
+      }
       this.bodies.set(id, b);
     }
     return b;
@@ -175,6 +188,17 @@ export class TitanForm {
     this.emergeT = 0;
     this.breathT = 0;
     this.setStone(false);
+    this.ammo = this.def.hauler?.ammo ?? 0;
+    this.wood = 0;
+    this.barrelOn = false;
+    this.recoilT = 0;
+    const gear = this.ensureBody(id).gear;
+    if (gear) {
+      gear.root.visible = true;
+      gear.barrel.visible = false;
+      for (const l of gear.logs) l.visible = false;
+      recoilGun(gear, 0);
+    }
   }
 
   /** Dönüşüm sürüyor mu (gövde yükselir ve kükrer; bu sırada hareket ve güç yok). */
@@ -278,6 +302,15 @@ export class TitanForm {
 
   /** Formdan çıkış: gövde olduğu yerde kalır ve ölen bir dev gibi yıkılır. */
   exit() {
+    // Taşıyıcı: fıçıdaki odun teslim edilir, sırt yükü gövdeyle birlikte kalmaz.
+    const gear = this.ensureBody(this.def.id).gear;
+    if (gear) gear.root.visible = false;
+    if (this.def.hauler && this.wood > 0) {
+      const coins = this.wood * this.def.hauler.coin;
+      this.game.grantCoins(coins);
+      this.game.hud.toast(`Odun teslim edildi: ${this.wood} kütük  +${coins} av puanı`);
+      this.wood = 0;
+    }
     this.setBerserk(false);
     this.dropCrystal();
     if (this.carried) {
@@ -403,7 +436,7 @@ export class TitanForm {
 
   /** G basılı mı: yerdeyken ve başka bir saldırı (yumruk dışında) sürmüyorken gard alınır. */
   setGuard(on: boolean, p: Player) {
-    this.guarding = on && !this.emerging && p.onGround && this.biteT < 0 && this.rushT <= 0 && this.kickT < 0;
+    this.guarding = on && !this.def.hauler && !this.emerging && p.onGround && this.biteT < 0 && this.rushT <= 0 && this.kickT < 0;
   }
 
   /**
@@ -456,6 +489,7 @@ export class TitanForm {
   /** Tekme (V): yumruktan uzağa uzanır; devi geri iter, sersemletir ve gardını kırar. */
   kick(p: Player) {
     const K = CFG.kick;
+    if (this.def.hauler) return; // Taşıyıcı yalnızca kol savurur ve ısırır
     if (this.busy || this.kickCd > 0 || !p.onGround || this.emerging) return;
     if (!this.pay(K.cost)) return;
     this.kickT = 0;
@@ -541,6 +575,7 @@ export class TitanForm {
    */
   steam(p: Player) {
     const S = CFG.titan.steam;
+    if (this.def.hauler) return; // Taşıyıcı buhar çıkaramaz
     if (this.steamT > 0 || this.steamCd > 0 || !this.pay(S.cost)) return;
     this.steamT = S.dur;
     this.steamCd = S.cd;
@@ -592,10 +627,29 @@ export class TitanForm {
   cast(slot: 'q' | 'e', p: Player) {
     const ab = this.def[slot];
     const cd = slot === 'q' ? this.qCd : this.eCd;
-    if (cd > 0 || this.rushT > 0 || this.biteT >= 0 || !this.pay(ab.cost)) return;
+    const g = this.game;
+    if (cd > 0 || this.rushT > 0 || this.biteT >= 0) return;
+    // Taşıyıcı: mermi yoksa ya da sökülecek ağaç yoksa bar harcanmaz.
+    let tree: Tree | null = null;
+    if (ab.kind === 'shot' && this.ammo <= 0) {
+      g.hud.toast('Mermi bitti');
+      return;
+    }
+    if (ab.kind === 'load' && this.barrelOn) {
+      if (this.punchT >= 0) return;
+      if (this.wood >= (this.def.hauler?.wood ?? 0)) {
+        g.hud.toast('Fıçı dolu — formdan çıkınca odunlar av puanına döner');
+        return;
+      }
+      tree = g.world.nearestTree(p.pos.x, p.pos.z, ab.reach);
+      if (!tree) {
+        g.hud.toast('Yakında sökülecek ağaç yok');
+        return;
+      }
+    }
+    if (!this.pay(ab.cost)) return;
     if (slot === 'q') this.qCd = ab.cd;
     else this.eCd = ab.cd;
-    const g = this.game;
     const H = this.def.height;
     switch (ab.kind) {
       case 'stun': {
@@ -711,6 +765,76 @@ export class TitanForm {
         this.punchDone = true; // yalnızca fırlatma animasyonu; yumruk hasarı yok
         this.punchArm = 1;
         g.audio.swing();
+        break;
+      }
+      case 'shot': {
+        // Sırt tüfeği: bakılan hattaki ilk devi vurur; mermi namludan hedefe iz bırakır.
+        const gear = this.ensureBody(this.def.id).gear;
+        p.faceYaw = g.aimYaw();
+        const sx = Math.sin(p.faceYaw);
+        const sz = Math.cos(p.faceYaw);
+        if (gear) gear.muzzle.getWorldPosition(v);
+        else v.set(p.pos.x, p.pos.y + H * 0.8, p.pos.z);
+        let target: Giant | null = null;
+        let best = ab.range;
+        for (const gi of g.giants) {
+          if (!gi.alive) continue;
+          const rx = gi.pos.x - p.pos.x;
+          const rz = gi.pos.z - p.pos.z;
+          const along = rx * sx + rz * sz;
+          if (along < 3 || along > best) continue;
+          if (Math.abs(rx * sz - rz * sx) > ab.width / 2 + gi.radius) continue;
+          best = along;
+          target = gi;
+        }
+        if (target) look.set(target.pos.x, target.pos.y + target.h * 0.72, target.pos.z);
+        else look.set(p.pos.x + sx * ab.range, v.y, p.pos.z + sz * ab.range);
+        const len = v.distanceTo(look);
+        const n = Math.min(120, Math.ceil(len / 2.5));
+        for (let i = 1; i <= n; i++) {
+          const k = i / n;
+          g.particles.emit(v.x + (look.x - v.x) * k, v.y + (look.y - v.y) * k, v.z + (look.z - v.z) * k, 0, 0, 0, 0.3 + k * 0.35, i % 4 === 0 ? 0xffffff : 0xffe2a0, 0, 1.5);
+        }
+        g.particles.burst(v, 24, 20, 0.45, 0xffd27a, 1.4);
+        if (target) {
+          target.titanHit(ab.dmg * this.mult, g, ab.armorBreak || this.stone, p.pos);
+          g.particles.burst(look, 34, 26, 0.8, 0xffffff, 2);
+          g.audio.hit();
+        }
+        this.ammo--;
+        this.recoilT = 0.3;
+        g.audio.cannonFire();
+        g.shakeCam(0.8);
+        g.hud.flash('#fff2c0', 0.12, 0.2);
+        g.hud.toast(target ? `${ab.name.toLocaleUpperCase('tr')} — isabet · kalan mermi ${this.ammo}` : `Iska · kalan mermi ${this.ammo}`);
+        break;
+      }
+      case 'load': {
+        const gear = this.ensureBody(this.def.id).gear;
+        if (!this.barrelOn) {
+          // İlk basış: fıçı sırta takılır.
+          this.barrelOn = true;
+          if (gear) gear.barrel.visible = true;
+          g.audio.clang();
+          g.hud.toast('FIÇI TAKILDI — bir ağacın yanında E: ağacı sök, odunu yükle');
+          break;
+        }
+        if (!tree || !g.world.uproot(tree)) break;
+        this.wood++;
+        if (gear && gear.logs[this.wood - 1]) gear.logs[this.wood - 1].visible = true;
+        // Kol ağaca uzanır; kök topraktan kopar, yapraklar saçılır.
+        p.faceYaw = Math.atan2(tree.x - p.pos.x, tree.z - p.pos.z);
+        this.punchT = 0;
+        this.punchDone = true; // yalnızca uzanma animasyonu; hasar yok
+        this.punchArm = 1;
+        this.punchDur = this.def.punch.time;
+        v.set(tree.x, tree.y + 1, tree.z);
+        g.particles.burst(v, 30, 14, 0.9, 0x6b5a3a, 2);
+        v.y = tree.y + tree.h * 0.6;
+        g.particles.burst(v, 40, 16, 1.1, tree.kind === 0 ? 0x2f5a34 : 0x4a7a3a, 3);
+        g.audio.crumble(tree.x, tree.z, 0.7);
+        g.shakeCam(0.5);
+        g.hud.toast(`AĞAÇ SÖKÜLDÜ — fıçıda ${this.wood}/${this.def.hauler?.wood ?? this.wood} kütük`);
         break;
       }
     }
@@ -947,6 +1071,7 @@ export class TitanForm {
   slam(p: Player) {
     const g = this.game;
     const s = this.def.slam;
+    if (this.def.hauler) return; // Taşıyıcı tepinmez
     if (this.slamCd > 0 || !g.meter.spend(s.cost)) return;
     this.slamCd = 1.2;
     if (this.def.crystal) {
@@ -971,6 +1096,11 @@ export class TitanForm {
       return;
     }
     this.updateSteam(dt, p);
+    if (this.recoilT > 0) {
+      this.recoilT = Math.max(0, this.recoilT - dt);
+      const gear = this.ensureBody(d.id).gear;
+      if (gear) recoilGun(gear, this.recoilT / 0.3);
+    }
     if (this.qCd > 0) this.qCd -= dt;
     if (this.eCd > 0) this.eCd -= dt;
     if (this.slamCd > 0) this.slamCd -= dt;
@@ -1257,7 +1387,7 @@ export class TitanForm {
         lR = 0.12;
       }
     } else if (p.mode === 'titan') {
-      this.updateSmoke(dt, p, resting);
+      if (!this.def.hauler) this.updateSmoke(dt, p, resting); // Taşıyıcı buhar çıkarmaz
     }
     if (this.biteT >= 0) {
       // Isırık: baş geri çekilir, çene açılır; sonra gövde öne atılır ve çene kapanır.

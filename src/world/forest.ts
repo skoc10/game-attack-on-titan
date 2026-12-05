@@ -14,6 +14,9 @@ export interface Tree {
   h: number;
   /** 0: çam, 1: geniş yapraklı, 2: dev ağaç (gövdesi yüz metreyi aşar). */
   kind: 0 | 1 | 2;
+  /** Çizildiği toplu ağ ve oradaki sırası (ağaç sökülünce gizlemek için). */
+  mesh?: THREE.InstancedMesh;
+  slot?: number;
 }
 
 function validSpot(x: number, z: number) {
@@ -345,6 +348,8 @@ export function buildForest(trees: Tree[], rng: Rng) {
       else s.set(t.r, t.h, t.r);
       m.compose(p.set(t.x, t.y, t.z), q, s);
       im.setMatrixAt(i, m);
+      t.mesh = im;
+      t.slot = i;
       im.setColorAt(i, c.setHSL(0.1 + rng() * 0.08, 0.12, 0.78 + rng() * 0.22));
     });
     im.instanceMatrix.needsUpdate = true;

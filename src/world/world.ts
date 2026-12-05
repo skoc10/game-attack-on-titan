@@ -8,6 +8,7 @@ import { buildRuins, generateBuildings, roofY, type Building, type HousePiece, t
 import { buildLandmarks, type Landmark, type LandmarkPiece } from './landmarks';
 
 const CELL = 32;
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /** Gövdenin `y` yüksekliğindeki yarıçapı: dev ağaçlar yukarı doğru incelir. */
 export function trunkR(t: Tree, y: number) {
@@ -139,6 +140,45 @@ export class World {
   }
 
   /** Dikdörtgen alanda (`margin` payıyla) bir ağaç gövdesi, ağaç tacı ya da bina var mı. */
+  /** (x, z)'ye en yakın, `reach` m içindeki sökülebilir ağaç (dev ağaçlar sökülmez). */
+  nearestTree(x: number, z: number, reach: number): Tree | null {
+    let best: Tree | null = null;
+    let bd = reach * reach;
+    const c0x = Math.floor((x - reach) / CELL);
+    const c1x = Math.floor((x + reach) / CELL);
+    const c0z = Math.floor((z - reach) / CELL);
+    const c1z = Math.floor((z + reach) / CELL);
+    for (let cx = c0x; cx <= c1x; cx++) {
+      for (let cz = c0z; cz <= c1z; cz++) {
+        const cell = this.treeGrid.get(key(cx, cz));
+        if (!cell) continue;
+        for (const t of cell) {
+          if (t.kind === 2 || !t.mesh) continue;
+          const d = (t.x - x) ** 2 + (t.z - z) ** 2;
+          if (d < bd) {
+            bd = d;
+            best = t;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Ağacı kökünden söker: görünmez olur, çarpışması kalkar. */
+  uproot(t: Tree) {
+    if (!t.mesh || t.slot === undefined) return false;
+    t.mesh.setMatrixAt(t.slot, ZERO);
+    t.mesh.instanceMatrix.needsUpdate = true;
+    t.mesh = undefined;
+    const cell = this.treeGrid.get(key(Math.floor(t.x / CELL), Math.floor(t.z / CELL)));
+    const i = cell ? cell.indexOf(t) : -1;
+    if (i >= 0) cell!.splice(i, 1);
+    const j = this.trees.indexOf(t);
+    if (j >= 0) this.trees.splice(j, 1);
+    return true;
+  }
+
   private areaBlocked(minX: number, maxX: number, minZ: number, maxZ: number, margin: number) {
     const reach = margin + 10;
     for (let cx = Math.floor((minX - reach) / CELL); cx <= Math.floor((maxX + reach) / CELL); cx++) {
