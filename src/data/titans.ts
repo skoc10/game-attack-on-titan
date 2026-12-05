@@ -83,7 +83,7 @@ export interface TitanDef {
   colossal?: { aura: number; dps: number };
   /**
    * Taşıyıcı: sırtında `ammo` mermili bir tüfek ve `wood` kütük alan bir fıçı taşır; formdan çıkınca her kütük `coin` av puanı eder.
-   * Yalnızca kol savurur ve ısırır: tekme, gard, tepinme ve buhar yoktur.
+   * Yalnızca kol savurur, ısırır ve sıçrar: tekme, gard, tepinme ve buhar yoktur.
    */
   hauler?: { ammo: number; wood: number; coin: number };
   /** Kutudan çıkma ağırlığı. */
@@ -636,7 +636,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     opts: { style: 'titan', outline: 0.0018, bulk: 0.95, head: 0.9, arm: 1.05, muscle: true, feet: 2.1 },
     colossal: { aura: 55, dps: 200 },
   },
-  // Taşıyıcı Dev: iri, dört ayak üstünde yürüyen yük devi. Sırtında uzun namlulu bir tüfek ve odun fıçısı taşır; buhar çıkaramaz.
+  // Taşıyıcı Dev: iri, dört ayak üstünde yürüyen yük devi; az vurur ama ağaçların üstünden sıçrar. Sırtında uzun namlulu bir tüfek ve odun fıçısı taşır; buhar çıkaramaz.
   tasiyici: {
     id: 'tasiyici',
     name: 'Taşıyıcı Dev',
@@ -647,13 +647,13 @@ export const INNATE: Record<InnateId, TitanDef> = {
     radius: 3.2,
     speed: 16,
     sprint: 24,
-    jump: 0,
+    jump: 66,
     gravity: 44,
     drain: 0.8,
     armor: 0.75,
     camDist: 38,
-    punch: { name: 'Kol Savurma', dmg: 190, range: 11, reach: 8, time: 0.6, cost: 1.5, armorBreak: false },
-    q: { kind: 'shot', name: 'Sırt Tüfeği', cost: 5, cd: 2.4, dmg: 750, range: 420, width: 5, armorBreak: true },
+    punch: { name: 'Kol Savurma', dmg: 60, range: 11, reach: 8, time: 0.6, cost: 1.5, armorBreak: false },
+    q: { kind: 'shot', name: 'Sırt Tüfeği', cost: 5, cd: 2.4, dmg: 170, range: 420, width: 5, armorBreak: true },
     e: { kind: 'load', name: 'Fıçı', cost: 2, cd: 1, reach: 20 },
     slam: { name: 'Tepinme', cost: 1, radius: 0, dmg: 0 }, // kullanılmaz: Taşıyıcı tepinmez
     weight: 0,

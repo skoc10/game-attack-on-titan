@@ -45,7 +45,11 @@ describe('av puanı ve karakterler', () => {
   it('kadro tutarlı: ilk karakter bedava, fiyatlar artar, her özgün formun tek sahibi var', () => {
     expect(CHARACTERS.aras.price).toBe(0);
     const prices = CHAR_IDS.map((id) => CHARACTERS[id].price);
-    expect([...prices].sort((a, b) => a - b)).toEqual(prices);
+    // Poyraz ucuzdur ama listede Aybüke'den sonra durur; geri kalanların fiyatı sırayla artar.
+    const ordered = CHAR_IDS.filter((id) => id !== 'poyraz').map((id) => CHARACTERS[id].price);
+    expect([...ordered].sort((a, b) => a - b)).toEqual(ordered);
+    expect(CHAR_IDS[CHAR_IDS.indexOf('aybuke') + 1]).toBe('poyraz');
+    expect(CHARACTERS.poyraz.price).toBeLessThanOrEqual(900);
     expect(new Set(prices).size).toBe(prices.length);
     const forms = CHAR_IDS.flatMap((id) => (CHARACTERS[id].titan ? [CHARACTERS[id].titan] : []));
     // Her özgün formun tek sahibi var; iğneyle de alınan Haykıran Dev'in sahibi Yiğit.
@@ -190,18 +194,19 @@ describe('Yiğit ve Hücum Devi', () => {
 });
 
 describe('Taşıyıcı Dev', () => {
-  it('Poyraz’ın formu: iri, emekler, zıplamaz; sırtında mermisi sayılı bir tüfek ve odun fıçısı var', () => {
+  it('Poyraz’ın formu: iri, emekler, az vurur, ağaçların üstünden sıçrar; sırtında mermisi sayılı bir tüfek ve odun fıçısı var', () => {
     expect(CHARACTERS.poyraz.titan).toBe('tasiyici');
     const f = FORMS.tasiyici;
     expect(f.crawl).toBe(true);
-    expect(f.jump).toBe(0);
+    // Sıçrayışın tepesi sıradan ağaçlardan yüksek; yumruğu Öfke Devi'ninkinden zayıf.
+    expect((f.jump * f.jump) / (2 * f.gravity)).toBeGreaterThan(40);
+    expect(f.punch.dmg).toBeLessThan(FORMS.ofke.punch.dmg / 2);
     expect(f.height).toBeGreaterThan(FORMS.ofke.height);
     expect(f.hauler!.ammo).toBeGreaterThan(0);
     expect(f.hauler!.wood).toBeGreaterThan(0);
     expect(f.q.kind).toBe('shot');
     expect(f.e.kind).toBe('load');
-    // Tüfek tek atışta yumruktan çok daha sert vurur.
-    if (f.q.kind === 'shot') expect(f.q.dmg).toBeGreaterThan(f.punch.dmg * 3);
+    if (f.q.kind === 'shot') expect(f.q.dmg).toBeGreaterThan(f.punch.dmg);
   });
 });
 
