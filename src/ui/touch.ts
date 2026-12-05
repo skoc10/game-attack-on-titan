@@ -237,7 +237,7 @@ export class TouchControls {
               punch: { name: d.punch.name, cost: d.punch.cost, cd: 0 },
               q: { name: d.hauler ? `${d.q.name} ×${t.ammo}` : d.q.name, cost: d.q.cost, cd: t.qCd },
               e: { name: d.hauler ? (t.barrelOn ? `Ağaç sök ${t.wood}/${d.hauler.wood}` : 'Fıçıyı tak') : d.e.name, cost: d.e.cost, cd: t.eCd },
-              slam: d.hauler ? undefined : { name: d.slam.name, cost: d.slam.cost, cd: 0 },
+              slam: d.hauler ? { name: 'Sıçra', cost: 0, cd: 0 } : { name: d.slam.name, cost: d.slam.cost, cd: 0 },
               bite: { name: 'Isırık', cost: CFG.titan.bite.cost, cd: t.biteCd },
               steam: d.hauler ? undefined : { name: CFG.titan.steam.name, cost: CFG.titan.steam.cost, cd: t.steamT > 0 ? t.steamT : t.steamCd },
               kick: d.hauler ? undefined : { name: 'Tekme', cost: CFG.kick.cost, cd: t.kickCd },

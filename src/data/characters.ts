@@ -3,7 +3,7 @@ import type { FormId } from './titans';
 import type { BloodId } from '../player/bloodline';
 
 export type CharId = 'aras' | 'defne' | 'bora' | 'ilkim' | 'kuzey' | 'zeren' | 'tugrul' | 'ece' | 'mete' | 'aybuke' | 'nehir' | 'kaan' | 'sena' | 'alp' | 'yigit' | 'oguz' | 'cem' | 'arda' | 'elif' | 'toprak' | 'bulut' | 'poyraz';
-export const CHAR_IDS: CharId[] = ['aras', 'defne', 'bora', 'ilkim', 'kuzey', 'zeren', 'tugrul', 'ece', 'mete', 'aybuke', 'nehir', 'kaan', 'sena', 'alp', 'yigit', 'oguz', 'cem', 'arda', 'poyraz', 'elif', 'toprak', 'bulut'];
+export const CHAR_IDS: CharId[] = ['aras', 'defne', 'bora', 'ilkim', 'kuzey', 'zeren', 'tugrul', 'ece', 'mete', 'aybuke', 'poyraz', 'nehir', 'kaan', 'sena', 'alp', 'yigit', 'oguz', 'cem', 'arda', 'elif', 'toprak', 'bulut'];
 
 /**
  * Av puanıyla alınan karakter. Sayılar sınıfın değerleriyle çarpılır (1 = değişmez).
@@ -322,9 +322,8 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     name: 'Poyraz',
     title: 'Yük Ustası',
     bio: 'Kervanlarla büyüdü; en ağır yükü en uzağa o taşır, en uzaktaki hedefi de o vurur.',
-    perk: 'Gaz +%20 · formda bar %20 yavaş biter · kendi formu: Taşıyıcı Dev',
-    price: 15000,
-    level: 16,
+    perk: 'Gaz +%20 · formda bar %20 yavaş biter · kendi formu: Taşıyıcı Dev (az vurur, çok yükseğe sıçrar)',
+    price: 600,
     gas: 1.2,
     drain: 0.8,
     titan: 'tasiyici',

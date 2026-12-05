@@ -294,6 +294,7 @@ export class Hud {
             pw('Q', d.q.name, d.q.cost, ` <b>×${t.ammo}</b>${cd(t.qCd)}`) +
             pw('E', t.barrelOn ? 'Ağaç sök' : 'Fıçıyı tak', d.e.cost, t.barrelOn ? ` <b>${t.wood}/${d.hauler.wood} kütük</b>` : '') +
             pw('F', 'Isırık', CFG.titan.bite.cost, cd(t.biteCd)) +
+            '<span><kbd>Space</kbd> Sıçra</span>' +
             '<span><kbd>T</kbd> Çık</span>',
         );
       } else
