@@ -1,0 +1,401 @@
+import * as THREE from 'three';
+import type { Game } from '../game';
+import { CFG } from '../data/config';
+import { BOSSES } from '../enemies/giantTypes';
+import { Giant } from '../enemies/giant';
+import { buildHumanoid, type Humanoid } from '../enemies/humanoid';
+import { mulberry32 } from '../core/rng';
+import type { NpcView } from './npcs';
+import { EDGE } from './layout';
+
+const M = CFG.march;
+const REALM_Y = 1500;
+const REALM_R = 300;
+const ICE_FOG = 0x5f86a6;
+const TALK_REACH = 4.5;
+
+export type MarchEnd = 'won' | 'survived' | 'lost';
+
+/** Kalan süreyi dk:sn olarak yazar. */
+export function clock(sec: number) {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Yürüyüşün sonucu: Hükümdar öldüyse zafer, süre dolduysa sağ kalma, oyuncu öldüyse yenilgi. */
+export function marchOutcome(leaderAlive: boolean, timeLeft: number, playerDead: boolean): MarchEnd | null {
+  if (playerDead) return 'lost';
+  if (!leaderAlive) return 'won';
+  if (timeLeft <= 0) return 'survived';
+  return null;
+}
+
+/**
+ * Buz Âlemi ve Büyük Yürüyüş.
+ * Dev formundan çıkınca bazen zamanın donduğu, her yanı buzla kaplı bir âlem açılır. Orada bekleyen Ayaz'la konuşup
+ * Büyük Yürüyüş başlatılabilir: Kemik Hükümdar ve ardında sıra hâlinde yürüyen devler oyuncunun üstüne gelir.
+ * Hükümdar öldürülürse yürüyüş çöker; süre dolana dek sağ kalınırsa yürüyüş geçip gider.
+ */
+export class March {
+  /** Buz Âlemi açık mı (dünya donmuş, oyuncu buz ovasında). */
+  inRealm = false;
+  /** Ayaz'la konuşma penceresi açık mı. */
+  talking = false;
+  /** Yürüyüş sürüyor mu. */
+  active = false;
+  private cooldown: number = M.firstDelay;
+  private timeLeft = 0;
+  private alertT = 0;
+  private resultT = 0;
+  private result: MarchEnd | null = null;
+  private leader: Giant | null = null;
+  private readonly walkers: Giant[] = [];
+  private group: THREE.Group | null = null;
+  private guide: Humanoid | null = null;
+  private readonly guidePos = new THREE.Vector3();
+  private readonly back = new THREE.Vector3();
+  private readonly center = new THREE.Vector3();
+  private auroras: THREE.Mesh[] = [];
+  private t = 0;
+  private snowT = 0;
+  private saved: { fog: number; near: number; far: number; hemi: number; sun: number; sky: boolean; mountains: boolean } | null = null;
+
+  constructor(private readonly game: Game) {}
+
+  // ---------------------------------------------------------------- Buz Âlemi
+  /** Dev formundan çıkıldı: bekleme süresi dolduysa ve şans tutarsa âlem açılır. */
+  onRevert() {
+    const g = this.game;
+    if (this.inRealm || this.active || this.cooldown > 0 || g.raid.active || g.player.dead) return;
+    if (Math.random() > M.chance) return;
+    this.enterRealm();
+  }
+
+  private build() {
+    const group = new THREE.Group();
+    const rng = mulberry32(7741);
+    const ice = new THREE.MeshLambertMaterial({ color: 0x9fc6de });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(REALM_R * 3, 64).rotateX(-Math.PI / 2), ice);
+    floor.receiveShadow = true;
+    group.add(floor);
+    // Buzun altından parlayan çatlaklar: merkezden dışa uzanan ince, soluk çizgiler.
+    const crackMat = new THREE.MeshBasicMaterial({ color: 0x8fd6f2, transparent: true, opacity: 0.55 });
+    const strip = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    for (let i = 0; i < 46; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = 8 + rng() * REALM_R;
+      const len = 30 + rng() * 120;
+      const c = new THREE.Mesh(strip, crackMat);
+      c.scale.set(0.35 + rng() * 0.5, 1, len);
+      c.position.set(Math.sin(a) * d, 0.04, Math.cos(a) * d);
+      c.rotation.y = rng() * Math.PI;
+      group.add(c);
+    }
+    // Buz dikitleri: yakında seyrek, uzakta sık ve yüksek.
+    const spireMat = new THREE.MeshLambertMaterial({ color: 0x7fb6d4, flatShading: true });
+    const spire = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0);
+    for (let i = 0; i < 110; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = 26 + rng() * rng() * (REALM_R * 1.6);
+      const h = 5 + rng() * 14 + (d / REALM_R) * 30 * rng();
+      const s = new THREE.Mesh(spire, spireMat);
+      s.scale.set(1 + h * 0.13, h, 1 + h * 0.13);
+      s.position.set(Math.sin(a) * d, 0, Math.cos(a) * d);
+      s.rotation.set((rng() - 0.5) * 0.3, rng() * 6, (rng() - 0.5) * 0.3);
+      s.castShadow = true;
+      group.add(s);
+    }
+    // Kutup ışıkları: gökte dalgalanan soluk perdeler.
+    for (const [color, y, r, rot] of [
+      [0x5ff0c8, 210, 620, 0.3],
+      [0x8a7cff, 260, 760, 2.1],
+      [0x5fc8ff, 180, 540, 4.0],
+    ] as const) {
+      const geo = new THREE.PlaneGeometry(900, 150, 40, 1);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 0.012 + rot) * 90);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      m.position.set(Math.sin(rot) * r, y, Math.cos(rot) * r);
+      m.rotation.y = rot + Math.PI / 2;
+      group.add(m);
+      this.auroras.push(m);
+    }
+    // Ayaz: âlemin bekçisi; kırağı rengi pelerinli, ak saçlı bir insan.
+    const guide = buildHumanoid(
+      1.8,
+      { skin: 0xe6eef2, top: 0xb8d4e2, sleeve: 0xb8d4e2, legs: 0x6f8a9a, boots: 0x4a5a66, hair: 0xf4fafc, hairStyle: 'ponytail', eye: 0x5fd8ff },
+      { style: 'human', outline: 0.0048, head: 1.03 },
+    );
+    group.add(guide.root);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, fog: false }));
+    gem.position.y = 2.55 / 1.8;
+    guide.root.add(gem);
+    this.guide = guide;
+    this.game.scene.add(group);
+    this.group = group;
+  }
+
+  /** Âlemi açar: dünya donar, oyuncu buz ovasına geçer. */
+  enterRealm() {
+    const g = this.game;
+    const p = g.player;
+    if (this.inRealm || p.mode === 'titan') return;
+    if (!this.group) this.build();
+    const fog = g.scene.fog as THREE.Fog;
+    this.saved = { fog: fog.color.getHex(), near: fog.near, far: fog.far, hemi: g.hemiLight.intensity, sun: g.sunLight.intensity, sky: g.world.sky.visible, mountains: g.world.mountains.visible };
+    fog.color.setHex(ICE_FOG);
+    fog.near = 40;
+    fog.far = 620;
+    g.hemiLight.intensity = 0.5;
+    g.sunLight.intensity = 0.9;
+    (g.scene.background as THREE.Color).setHex(ICE_FOG);
+    g.world.sky.visible = false;
+    g.world.mountains.visible = false;
+    this.back.copy(p.pos);
+    this.center.set(p.pos.x, REALM_Y, p.pos.z);
+    this.group!.position.copy(this.center);
+    this.group!.visible = true;
+    g.world.realmY = REALM_Y;
+    p.pos.set(this.center.x, REALM_Y, this.center.z);
+    p.vel.set(0, 0, 0);
+    p.onGround = true;
+    p.grapple.release();
+    p.grapple2.release();
+    p.moveTarget = null;
+    // Ayaz oyuncunun baktığı yönde, birkaç adım ötede bekler.
+    const yaw = p.faceYaw;
+    this.guidePos.set(this.center.x + Math.sin(yaw) * 9, REALM_Y, this.center.z + Math.cos(yaw) * 9);
+    this.guide!.root.position.set(Math.sin(yaw) * 9, 0, Math.cos(yaw) * 9);
+    this.guide!.root.rotation.y = yaw + Math.PI;
+    this.inRealm = true;
+    this.talking = false;
+    this.t = 0;
+    g.hud.flash('#e8f6ff', 0.9, 1.2);
+    g.audio.crystal();
+    g.hud.banner('BUZ ÂLEMİ', 'Zaman dondu. Karşında biri bekliyor — yanına git ve E ile konuş');
+  }
+
+  /** Âlemden çıkar: dünya kaldığı yerden sürer. */
+  private leaveRealm() {
+    const g = this.game;
+    const p = g.player;
+    const s = this.saved;
+    if (!this.inRealm || !s) return;
+    const fog = g.scene.fog as THREE.Fog;
+    fog.color.setHex(s.fog);
+    fog.near = s.near;
+    fog.far = s.far;
+    g.hemiLight.intensity = s.hemi;
+    g.sunLight.intensity = s.sun;
+    (g.scene.background as THREE.Color).setHex(s.fog);
+    g.world.sky.visible = s.sky;
+    g.world.mountains.visible = s.mountains;
+    g.world.realmY = null;
+    this.group!.visible = false;
+    p.pos.set(this.back.x, g.world.heightAt(this.back.x, this.back.z), this.back.z);
+    p.vel.set(0, 0, 0);
+    p.onGround = true;
+    p.invuln = Math.max(p.invuln, 2);
+    this.inRealm = false;
+    this.talking = false;
+    this.saved = null;
+    this.cooldown = M.cooldown;
+    g.hud.flash('#e8f6ff', 0.9, 1);
+    g.audio.shatter();
+  }
+
+  /** Oyuncu Ayaz'ın yanındaysa konuşma penceresini açar. */
+  tryTalk() {
+    const p = this.game.player;
+    if (!this.inRealm || p.mode !== 'foot') return false;
+    if (Math.hypot(p.pos.x - this.guidePos.x, p.pos.z - this.guidePos.z) > TALK_REACH) return false;
+    this.talking = true;
+    p.moveTarget = null;
+    this.game.audio.pickup();
+    return true;
+  }
+
+  /** Pencere açıkken tuşlar: 1 yürüyüşü başlatır, 2 geri döndürür, E ya da Esc pencereyi kapatır. */
+  keys() {
+    const inp = this.game.input;
+    if (!this.talking) return;
+    if (inp.pressed('KeyE') || inp.pressed('Escape')) {
+      this.talking = false;
+    } else if (inp.pressed('Digit1')) {
+      this.leaveRealm();
+      this.begin();
+    } else if (inp.pressed('Digit2')) {
+      this.leaveRealm();
+      this.game.hud.toast('Buz Âlemi kapandı — dünya kaldığı yerden sürüyor');
+    }
+  }
+
+  view(): NpcView | null {
+    if (!this.talking) return null;
+    return {
+      name: 'Ayaz',
+      role: 'Buz Âlemi’nin Bekçisi',
+      greet: 'Burada zaman donar. Dışarıda dağlar yürümeyi bekliyor; onları uyandırırsan durdurabilecek tek kişi sensin.',
+      options: [
+        {
+          key: '1',
+          text: 'Büyük Yürüyüş’ü başlat',
+          sub: `Kemik Hükümdar ve ${M.walkers} Yürüyen Dev üstüne gelir · ${clock(M.time)} dayan ya da Hükümdar’ı öldür · ödül ◆ ${M.reward.coins}`,
+          off: false,
+        },
+        { key: '2', text: 'Geri dön', sub: 'Hiçbir şey olmadan dünyana dönersin', off: false },
+      ],
+      note: 'Surlardaki toplara geç (E), manevra teçhizatınla enselerine ulaş; gücün yetmezse kaç.',
+    };
+  }
+
+  // ---------------------------------------------------------------- Büyük Yürüyüş
+  /** Yürüyüşü başlatır: Hükümdar oyuncunun dışında bir hatta doğar, ardında devler sıralanır. */
+  begin() {
+    const g = this.game;
+    const p = g.player.pos;
+    this.clearGiants();
+    // Devler oyuncunun dış yanından gelir; harita kenarına çok yakınsa iç yandan.
+    const r = Math.hypot(p.x, p.z) || 1;
+    let dx = p.x / r;
+    let dz = p.z / r;
+    if (r + M.dist > EDGE - 120) {
+      dx = -dx;
+      dz = -dz;
+    }
+    const lx = p.x + dx * M.dist;
+    const lz = p.z + dz * M.dist;
+    const leader = new Giant(BOSSES.kemik, lx, lz, g);
+    this.enlist(leader);
+    this.leader = leader;
+    for (let i = 0; i < M.walkers; i++) {
+      const side = (i - (M.walkers - 1) / 2) * M.spacing;
+      const w = new Giant(BOSSES.yuruyen, lx + dx * 70 - dz * side, lz + dz * 70 + dx * side, g);
+      this.enlist(w);
+      this.walkers.push(w);
+    }
+    this.active = true;
+    this.result = null;
+    this.timeLeft = M.time;
+    this.alertT = 0;
+    g.strikeAt(lx, leader.pos.y, lz, leader.h, 0xdff2ff);
+    g.shakeCam(1.4);
+    g.audio.roar();
+    g.hud.banner('BÜYÜK YÜRÜYÜŞ', 'Kemik Hükümdar ve ardındaki devler yürüyor — toplara geç, ensesine ulaş ya da kaç');
+  }
+
+  private enlist(gi: Giant) {
+    const g = this.game;
+    const p = g.player.pos;
+    gi.persistent = true;
+    gi.tag = 'march';
+    gi.home = new THREE.Vector3(gi.pos.x, 0, gi.pos.z);
+    gi.yaw = Math.atan2(p.x - gi.pos.x, p.z - gi.pos.z);
+    g.giants.push(gi);
+  }
+
+  private clearGiants() {
+    const g = this.game;
+    for (const gi of [this.leader, ...this.walkers]) {
+      if (!gi) continue;
+      const i = g.giants.indexOf(gi);
+      // Ölenler eriyip kemik bırakır; hâlâ ayakta olanlar sahneden kalkar.
+      if (i >= 0 && gi.alive) {
+        gi.dispose(g.scene);
+        g.giants.splice(i, 1);
+      }
+    }
+    this.leader = null;
+    this.walkers.length = 0;
+  }
+
+  private finish(end: MarchEnd) {
+    const g = this.game;
+    const p = g.player.pos;
+    this.active = false;
+    this.result = end;
+    this.resultT = 12;
+    this.cooldown = M.cooldown;
+    if (end === 'won') {
+      // Hükümdar düşünce ardındaki devler de yıkılır.
+      for (const w of this.walkers) if (w.alive) w.titanHit(1e7, g, true, p);
+      g.grantCoins(M.reward.coins);
+      g.grantXp(M.reward.xp);
+      g.meter.value = g.meter.max;
+      g.audio.kill(true);
+      g.hud.banner('YÜRÜYÜŞ DURDU', `Kemik Hükümdar düştü, ardındakiler yıkıldı · +${M.reward.coins} puan · +${M.reward.xp} XP`);
+      this.leader = null;
+      this.walkers.length = 0;
+    } else if (end === 'survived') {
+      g.grantCoins(M.survive.coins);
+      g.grantXp(M.survive.xp);
+      g.hud.banner('YÜRÜYÜŞ GEÇTİ', `Sağ kaldın; devler ufukta kayboldu · +${M.survive.coins} puan · +${M.survive.xp} XP`);
+      this.clearGiants();
+    } else {
+      g.hud.banner('YÜRÜYÜŞ SENİ EZDİ', 'Devler yoluna devam etti — Buz Âlemi yeniden açıldığında tekrar dene');
+      this.clearGiants();
+    }
+  }
+
+  /** Baskın panelinde gösterilecek durum (yürüyüş sürerken ve bittikten kısa bir süre sonra). */
+  raidView() {
+    if (!this.active && !(this.result && this.resultT > 0)) return null;
+    const l = this.leader;
+    const alive = this.walkers.filter((w) => w.alive).length;
+    const line = this.active
+      ? l?.state === 'downed'
+        ? 'Hükümdar yerde — ensesine vur!'
+        : `Kalan ${clock(this.timeLeft)} · ${alive} yürüyen dev`
+      : this.result === 'won'
+        ? 'Yürüyüş durdu'
+        : this.result === 'survived'
+          ? 'Sağ kaldın'
+          : 'Ezildin';
+    return { name: 'Büyük Yürüyüş', place: 'HÜKÜMDAR', line, integrity: l && l.alive ? Math.max(0, l.hp / l.maxHp) : 0, over: !this.active, won: this.result === 'won' || this.result === 'survived' };
+  }
+
+  /** Haritada ve ışık sütununda gösterilecek hedef: Hükümdar. */
+  get target(): [number, number] | null {
+    return this.active && this.leader?.alive ? [this.leader.pos.x, this.leader.pos.z] : null;
+  }
+
+  update(dt: number) {
+    const g = this.game;
+    const p = g.player;
+    if (this.cooldown > 0 && !this.inRealm && !this.active) this.cooldown -= dt;
+    if (this.resultT > 0) this.resultT -= dt;
+    if (this.inRealm) {
+      this.t += dt;
+      // Oyuncu ovanın dışına çıkamaz.
+      const dx = p.pos.x - this.center.x;
+      const dz = p.pos.z - this.center.z;
+      const d = Math.hypot(dx, dz);
+      if (d > REALM_R) {
+        p.pos.x = this.center.x + (dx / d) * REALM_R;
+        p.pos.z = this.center.z + (dz / d) * REALM_R;
+      }
+      p.invuln = Math.max(p.invuln, 0.5);
+      this.auroras.forEach((m, i) => ((m.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.1 * Math.sin(this.t * 0.5 + i * 2)));
+      if (this.guide) this.guide.root.rotation.y = Math.atan2(p.pos.x - this.guidePos.x, p.pos.z - this.guidePos.z);
+      // Hafif kar: oyuncunun çevresinde ağır ağır süzülen taneler.
+      this.snowT -= dt;
+      if (this.snowT <= 0) {
+        this.snowT = 0.03;
+        const a = Math.random() * Math.PI * 2;
+        const r = 4 + Math.random() * 40;
+        g.particles.emit(p.pos.x + Math.sin(a) * r, p.pos.y + 6 + Math.random() * 16, p.pos.z + Math.cos(a) * r, 1.5, -3 - Math.random() * 2, 0.5, 4, 0xffffff, 0, 1.2, 0);
+      }
+      return;
+    }
+    if (!this.active) return;
+    this.timeLeft -= dt;
+    // Devler oyuncunun peşini bırakmaz.
+    this.alertT -= dt;
+    if (this.alertT <= 0) {
+      this.alertT = 2;
+      for (const gi of [this.leader, ...this.walkers]) if (gi?.alive) gi.alert();
+    }
+    const end = marchOutcome(this.leader?.alive ?? false, this.timeLeft, p.dead);
+    if (end) this.finish(end);
+  }
+}

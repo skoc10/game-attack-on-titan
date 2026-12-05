@@ -176,7 +176,7 @@ export class Hud {
       this.width('cocoonBar', co.t / CFG.cocoon.dur);
     }
     // Sur içindeki kişilerle konuşma penceresi.
-    const nv = g.npcs.view();
+    const nv = g.march.view() ?? g.npcs.view();
     this.el.npc.classList.toggle('show', nv !== null);
     if (nv) {
       const opts = nv.options
@@ -363,7 +363,7 @@ export class Hud {
 
     const boss = g.bossInView();
     // Baskın paneli: adı, aşaması ve savunulan yerin sağlamlığı.
-    const rv = g.raid.view();
+    const rv = g.raid.view() ?? g.march.raidView();
     this.el.raid.classList.toggle('show', rv !== null);
     this.root.classList.toggle('raiding', rv !== null);
     if (rv) {

@@ -373,7 +373,7 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
   },
 };
 
-export type BossId = 'gate' | 'bekci' | 'kadim' | 'yikici' | 'koc' | 'coban' | 'dag' | 'muazzam';
+export type BossId = 'gate' | 'bekci' | 'kadim' | 'yikici' | 'koc' | 'coban' | 'dag' | 'muazzam' | 'kemik' | 'yuruyen';
 
 /** Bölüm sonu devleri: aynı gövde ve davranış, farklı boy ve dayanıklılık. */
 export const BOSSES: Record<BossId, GiantType> = {
@@ -476,6 +476,54 @@ export const BOSSES: Record<BossId, GiantType> = {
     hairChance: 0.15,
     look: { muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
     colossal: { kick: 55, aura: 45, dps: 11 },
+  },
+  // Kemik Hükümdar: Büyük Yürüyüş'ün başındaki dev. Bir deri bir kemik, yüzü kemik maske, kaburgaları dışarıda; en uzunu ve en dayanıklısı.
+  kemik: {
+    ...GIANT_TYPES.boss,
+    name: 'Kemik Hükümdar',
+    minH: 72,
+    maxH: 72,
+    speed: 3.2,
+    turn: 0.7,
+    hpBase: 11000,
+    armored: false,
+    legCuts: 6,
+    napeCuts: 6,
+    aggro: 900,
+    dmg: 65,
+    xp: 2000,
+    bulk: [0.62, 0.62],
+    head: [1.05, 1.05],
+    arm: 1.25,
+    skins: [0xe2d8c0],
+    downTime: 10,
+    hairChance: 0,
+    look: { feet: 1.5, ribs: 0xf4ecd8, skullBone: 0xf4ecd8, boneFace: 0xf4ecd8 },
+    colossal: { kick: 80, aura: 60, dps: 15 },
+  },
+  // Yürüyen Dev: Hükümdar'ın ardında sıra hâlinde yürüyen kastan devler; Muazzam Dev'in daha çabuk düşen kardeşleri.
+  yuruyen: {
+    ...GIANT_TYPES.boss,
+    name: 'Yürüyen Dev',
+    minH: 42,
+    maxH: 42,
+    speed: 3,
+    turn: 0.8,
+    hpBase: 2400,
+    armored: false,
+    legCuts: 3,
+    napeCuts: 2,
+    aggro: 900,
+    dmg: 45,
+    xp: 150,
+    bulk: [1.05, 1.05],
+    head: [0.95, 0.95],
+    arm: 1.1,
+    skins: [0xa04236],
+    downTime: 9,
+    hairChance: 0,
+    look: { muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
+    colossal: { kick: 50, aura: 40, dps: 9 },
   },
   // Zırhlı Dev: baştan aşağı metal plakalı, sur ötesinde dolaşan zırhlı dev. Kollarıyla yüzünü kapatıp sura toslar, gedik açar.
   koc: {
