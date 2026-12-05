@@ -286,6 +286,17 @@ export class Hud {
       // Her gücün yanında harcadığı bar; yetmiyorsa soluk görünür.
       const pw = (key: string, name: string, cost: number, extra = '') =>
         `<span class="${m.value >= cost ? '' : 'off'}"><kbd>${key}</kbd> ${name} <i>−${String(cost).replace('.', ',')}</i>${extra}</span>`;
+      if (d.hauler) {
+        // Taşıyıcı Dev: yalnızca kol, ısırık, tüfek ve fıçı.
+        this.html(
+          'titanInfo',
+          pw('Sol tık', d.punch.name, d.punch.cost) +
+            pw('Q', d.q.name, d.q.cost, ` <b>×${t.ammo}</b>${cd(t.qCd)}`) +
+            pw('E', t.barrelOn ? 'Ağaç sök' : 'Fıçıyı tak', d.e.cost, t.barrelOn ? ` <b>${t.wood}/${d.hauler.wood} kütük</b>` : '') +
+            pw('F', 'Isırık', CFG.titan.bite.cost, cd(t.biteCd)) +
+            '<span><kbd>T</kbd> Çık</span>',
+        );
+      } else
       this.html(
         'titanInfo',
         pw('Sol tık', d.punch.name, d.punch.cost) +

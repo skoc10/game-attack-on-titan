@@ -189,6 +189,22 @@ describe('Yiğit ve Hücum Devi', () => {
   });
 });
 
+describe('Taşıyıcı Dev', () => {
+  it('Poyraz’ın formu: iri, emekler, zıplamaz; sırtında mermisi sayılı bir tüfek ve odun fıçısı var', () => {
+    expect(CHARACTERS.poyraz.titan).toBe('tasiyici');
+    const f = FORMS.tasiyici;
+    expect(f.crawl).toBe(true);
+    expect(f.jump).toBe(0);
+    expect(f.height).toBeGreaterThan(FORMS.ofke.height);
+    expect(f.hauler!.ammo).toBeGreaterThan(0);
+    expect(f.hauler!.wood).toBeGreaterThan(0);
+    expect(f.q.kind).toBe('shot');
+    expect(f.e.kind).toBe('load');
+    // Tüfek tek atışta yumruktan çok daha sert vurur.
+    if (f.q.kind === 'shot') expect(f.q.dmg).toBeGreaterThan(f.punch.dmg * 3);
+  });
+});
+
 describe('beş yeni dev', () => {
   it('her birinin bir sahibi var; hem av puanı hem seviye ister', () => {
     for (const [id, form] of [['cem', 'anormal'], ['arda', 'pence'], ['elif', 'kristal'], ['toprak', 'muazzam'], ['bulut', 'dag']] as const) {

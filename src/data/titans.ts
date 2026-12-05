@@ -3,8 +3,8 @@ import type { HumanoidOpts, Palette } from '../enemies/humanoid';
 export type TitanId = 'ofke' | 'firtina' | 'kaya' | 'zirve' | 'isin' | 'buz' | 'haykiran';
 export const TITAN_IDS: TitanId[] = ['ofke', 'firtina', 'kaya', 'zirve', 'isin', 'buz', 'haykiran'];
 /** Karakterlere özgü formlar: iğneyle değil, o karakterin kendi gücüyle (bar dolunca) açılır. */
-export type InnateId = 'golge' | 'ors' | 'simsek' | 'mancinik' | 'safak' | 'toslayan' | 'uzunkol' | 'avci' | 'koc' | 'coban' | 'anormal' | 'pence' | 'kristal' | 'muazzam' | 'dag';
-export const INNATE_IDS: InnateId[] = ['golge', 'ors', 'simsek', 'mancinik', 'safak', 'toslayan', 'uzunkol', 'avci', 'koc', 'coban', 'anormal', 'pence', 'kristal', 'muazzam', 'dag'];
+export type InnateId = 'golge' | 'ors' | 'simsek' | 'mancinik' | 'safak' | 'toslayan' | 'uzunkol' | 'avci' | 'koc' | 'coban' | 'anormal' | 'pence' | 'kristal' | 'muazzam' | 'dag' | 'tasiyici';
+export const INNATE_IDS: InnateId[] = ['golge', 'ors', 'simsek', 'mancinik', 'safak', 'toslayan', 'uzunkol', 'avci', 'koc', 'coban', 'anormal', 'pence', 'kristal', 'muazzam', 'dag', 'tasiyici'];
 export type FormId = TitanId | InnateId;
 
 /** Bir dev formu gücü. Her tür, aynı kodla farklı sayılarla çalışır. */
@@ -23,7 +23,11 @@ export type Ability =
   /** Baktığı yönde uzun, dar bir hat boyunca her şeyi yakar. */
   | { kind: 'beam'; name: string; cost: number; cd: number; dmg: number; length: number; width: number; armorBreak: boolean }
   /** Nişan alınan yere kaya fırlatır. */
-  | { kind: 'throw'; name: string; cost: number; cd: number; dmg: number; radius: number; speed: number };
+  | { kind: 'throw'; name: string; cost: number; cd: number; dmg: number; radius: number; speed: number }
+  /** Sırttaki tüfekten tek, isabetli bir mermi: bakılan hattaki ilk devi vurur (`width` m genişliğinde hat). */
+  | { kind: 'shot'; name: string; cost: number; cd: number; dmg: number; range: number; width: number; armorBreak: boolean }
+  /** Sırta fıçı takar; fıçı takılıyken `reach` m içindeki bir ağacı söküp odun olarak fıçıya koyar. */
+  | { kind: 'load'; name: string; cost: number; cd: number; reach: number };
 
 export interface TitanDef {
   id: FormId;
@@ -77,6 +81,11 @@ export interface TitanDef {
   hammer?: { range: number; push: number };
   /** Dev yıkıcı: tekmesi suru deler; çevresindeki devleri `aura` m içinde saniyede `dps` can yakan buharla haşlar; ayak izi bırakır. */
   colossal?: { aura: number; dps: number };
+  /**
+   * Taşıyıcı: sırtında `ammo` mermili bir tüfek ve `wood` kütük alan bir fıçı taşır; formdan çıkınca her kütük `coin` av puanı eder.
+   * Yalnızca kol savurur ve ısırır: tekme, gard, tepinme ve buhar yoktur.
+   */
+  hauler?: { ammo: number; wood: number; coin: number };
   /** Kutudan çıkma ağırlığı. */
   weight: number;
   palette: Palette;
@@ -626,6 +635,32 @@ export const INNATE: Record<InnateId, TitanDef> = {
     palette: { skin: 0x9a3a30, top: 0x9a3a30, legs: 0x8e352b, sleeve: 0x9a3a30, eye: 0xffb04a, glow: 0xffb04a },
     opts: { style: 'titan', outline: 0.0018, bulk: 0.95, head: 0.9, arm: 1.05, muscle: true, feet: 2.1 },
     colossal: { aura: 55, dps: 200 },
+  },
+  // Taşıyıcı Dev: iri, dört ayak üstünde yürüyen yük devi. Sırtında uzun namlulu bir tüfek ve odun fıçısı taşır; buhar çıkaramaz.
+  tasiyici: {
+    id: 'tasiyici',
+    name: 'Taşıyıcı Dev',
+    needle: '',
+    tagline: 'Yükü sırtında, namlusu ufukta.',
+    color: 0xd8b25a,
+    height: 20,
+    radius: 3.2,
+    speed: 16,
+    sprint: 24,
+    jump: 0,
+    gravity: 44,
+    drain: 0.8,
+    armor: 0.75,
+    camDist: 38,
+    punch: { name: 'Kol Savurma', dmg: 190, range: 11, reach: 8, time: 0.6, cost: 1.5, armorBreak: false },
+    q: { kind: 'shot', name: 'Sırt Tüfeği', cost: 5, cd: 2.4, dmg: 750, range: 420, width: 5, armorBreak: true },
+    e: { kind: 'load', name: 'Fıçı', cost: 2, cd: 1, reach: 20 },
+    slam: { name: 'Tepinme', cost: 1, radius: 0, dmg: 0 }, // kullanılmaz: Taşıyıcı tepinmez
+    weight: 0,
+    palette: { skin: 0x8f8a6e, top: 0x8f8a6e, legs: 0x827d63, sleeve: 0x8f8a6e, eye: 0xd8b25a, glow: 0xd8b25a },
+    opts: { style: 'titan', outline: 0.0026, bulk: 1.12, head: 1.02, arm: 1.2, belly: 0.5 },
+    crawl: true,
+    hauler: { ammo: 6, wood: 6, coin: 60 },
   },
 };
 
