@@ -104,6 +104,9 @@ export const CFG = {
   // Dev yıkıcılar (Dağ Devi, Muazzam Dev): ilk doğuş ve öldükten sonra yeniden doğma (sn); tekme hazırlığı ve beklemesi;
   // tekmenin `kill` oranı içindekiler ölür; sura yakın (`wallNear` m) olan oyuncuya da sur yıkılırken hasar gelir.
   colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22 },
+  // Buz Âlemi ve Büyük Yürüyüş: dev formundan çıkınca âlemin açılma şansı, ilk açılış ve sonraki açılışlar için bekleme (sn);
+  // yürüyüşün süresi (sn), Hükümdar'ın doğduğu uzaklık (m), ardındaki dev sayısı ve aralarındaki mesafe; ödüller.
+  march: { chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 520, walkers: 6, spacing: 95, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
   // Takılan eşyalar: Kızıl Atkı kurtulma hızı katı.
   gear: { scarfEscape: 1.3 },
   // Dönüşüm hareketi: el ağza ya da yüzük parmağa `hit` sn'de değer, dönüşüm `total` sn'de başlar.

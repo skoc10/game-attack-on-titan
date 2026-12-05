@@ -148,7 +148,7 @@ export class Player {
   private lastVy = 0;
   private landT = 0;
   private bobY = 0;
-  private invuln = 0;
+  invuln = 0;
   private deadT = 0;
   private phase = 0;
   private puffT = 0;
@@ -679,6 +679,7 @@ export class Player {
       this.dismount(false);
       return;
     }
+    if (g.march.tryTalk()) return;
     if (g.npcs.tryOpen()) return;
     const crate = g.crates.nearest(this.pos, CFG.crate.reach);
     if (crate) {
@@ -816,6 +817,10 @@ export class Player {
   private tryTransform() {
     const g = this.game;
     const m = g.meter;
+    if (g.march.inRealm) {
+      g.hud.toast('Buz Âlemi’nde dönüşemezsin');
+      return;
+    }
     if (!m.canTransform()) {
       g.hud.toast(m.usesInnate ? `${FORMS[m.selected].name} için dev barı tamamen dolmalı` : !m.has(m.selected) ? 'İğnen yok — ışıklı bir kutu bul' : 'Dev barı en az yarıya kadar dolmalı');
       return;
@@ -898,6 +903,7 @@ export class Player {
     g.meter.end();
     this.moveTarget = null;
     g.hud.toast('İnsan formuna döndün');
+    g.march.onRevert();
   }
 
   // ---------------------------------------------------------------- hasar

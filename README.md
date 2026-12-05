@@ -286,6 +286,8 @@ Hepsi hem haritada düşman olarak çıkar hem de yeni bir karakterin kendi form
 | **Muazzam Dev** | 45 m | Toprak (19000 · 18) | Kastan gövde, ciğerlerin üstünde dışarı çıkmış kaburgalar, kafatası kemiği, iri ayaklar | Ayak izi bırakır, tekmesi suru yıkar, çevresine kaynar buhar salar |
 | **Dağ Devi** | 60 m | Bulut (22000 · 20) | Kastan gövde, dev ayaklar | En irisi. Ayak izi bırakır, tekmesi suru yıkar, buharı çevresini haşlar |
 
+**Buz Âlemi ve Büyük Yürüyüş:** Dev formundan çıktığında bazen (%35; ilk 20 saniyeden sonra, ardından dört dakikada bir) zamanın donduğu **Buz Âlemi** açılır: her yan buz, gökte kutup ışıkları, dünya aşağıda kıpırtısız bekler. Karşında duran **Ayaz**'ın yanına gidip `E` ile konuşursun: `1` **Büyük Yürüyüş**'ü başlatır, `2` hiçbir şey olmadan geri döndürür. Yürüyüşte 72 m'lik **Kemik Hükümdar** ve ardında sıra hâlinde altı **Yürüyen Dev** 520 m öteden üstüne yürür; buharları yakar, tekmeleri suru yıkar. Surlardaki toplara geç, manevra teçhizatınla enselerine ulaş ya da kaç. Hükümdar ölürse ardındakiler de yıkılır (+1500 av puanı, +2500 XP, bar dolar); beş dakika sağ kalırsan yürüyüş geçip gider (+600 av puanı, +500 XP); ölürsen ödül yok. Baskın sırasında açılmaz; her iki modda da çıkar.
+
 **Dağ Devi ve Muazzam Dev (düşman):**
 - Kalkan Suru'nun ötesinde sırayla, uzun aralıklarla doğarlar. Yalnızca %15'i saçlıdır; çoğu kel olur.
 - Çevrelerindeki kaynar buhar seni (55 / 45 m içinde) ve yakındaki devleri yakar; yaklaşmak zordur.

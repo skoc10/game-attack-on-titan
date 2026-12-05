@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { CFG } from '../data/config';
+import { BOSSES } from '../enemies/giantTypes';
+import { clock, marchOutcome } from '../world/march';
+
+describe('Büyük Yürüyüş', () => {
+  it('sonuç: oyuncu ölürse yenilgi, Hükümdar ölürse zafer, süre dolarsa sağ kalma', () => {
+    expect(marchOutcome(true, 120, false)).toBeNull();
+    expect(marchOutcome(false, 120, false)).toBe('won');
+    expect(marchOutcome(true, 0, false)).toBe('survived');
+    expect(marchOutcome(true, 120, true)).toBe('lost');
+    expect(marchOutcome(false, 0, true)).toBe('lost');
+  });
+
+  it('süre dk:sn yazılır', () => {
+    expect(clock(300)).toBe('5:00');
+    expect(clock(65.2)).toBe('1:06');
+    expect(clock(-3)).toBe('0:00');
+  });
+
+  it('Hükümdar en uzun ve en dayanıklı dev; ardındakiler Muazzam Dev’den çabuk düşer', () => {
+    expect(BOSSES.kemik.minH).toBeGreaterThan(BOSSES.dag.minH);
+    expect(BOSSES.kemik.hpBase).toBeGreaterThan(BOSSES.dag.hpBase);
+    expect(BOSSES.yuruyen.hpBase).toBeLessThan(BOSSES.muazzam.hpBase);
+    expect(BOSSES.yuruyen.napeCuts).toBeLessThan(BOSSES.muazzam.napeCuts);
+    expect(CFG.march.chance).toBeGreaterThan(0);
+    expect(CFG.march.chance).toBeLessThan(1);
+    expect(CFG.march.reward.coins).toBeGreaterThan(CFG.march.survive.coins);
+  });
+});

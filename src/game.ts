@@ -52,6 +52,7 @@ import { Hud } from './ui/hud';
 import { Menu } from './ui/menu';
 import { Minimap } from './ui/minimap';
 import { BigMap } from './ui/bigmap';
+import { March } from './world/march';
 import { Raid } from './world/raid';
 import { Breaker } from './world/breaker';
 import type { RaidId } from './data/raids';
@@ -117,6 +118,7 @@ export class Game {
   readonly bigmap: BigMap;
   /** Baskınlar: köy savunması ve sur kuşatması. */
   readonly raid: Raid;
+  readonly march: March;
   /** Zırhlı Dev: surlara toslayıp gedik açan zırhlı dev. */
   readonly breaker: Breaker;
   /** Haritada konan işaret; dünyada üstünde bir ok durur, ekranda yönü gösterilir. */
@@ -164,6 +166,12 @@ export class Game {
   private readonly post: PostFx | null;
   /** Dönüşüm çakmasında gök ışığı bir an parlar. */
   private readonly hemi: THREE.HemisphereLight;
+  get hemiLight() {
+    return this.hemi;
+  }
+  get sunLight() {
+    return this.sun;
+  }
   private skyFlashT = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -231,6 +239,7 @@ export class Game {
     this.minimap = new Minimap(this, this.hud.minimapCanvas);
     this.bigmap = new BigMap(this);
     this.raid = new Raid(this);
+    this.march = new March(this);
     this.breaker = new Breaker(this);
     this.menu = new Menu(this);
     this.touch = new TouchControls(this, document.getElementById('hud')!, canvas);
@@ -1019,10 +1028,11 @@ export class Game {
     }
 
     // Biriyle konuşurken tuşlar pencereye gider: oyuncu girdisi ve duraklatma o karede işlenmez.
-    const talking = this.npcs.open !== null;
+    const talking = this.npcs.open !== null || this.march.talking;
     if (talking) {
       this.inventory.setOpen(false);
-      this.npcs.keys();
+      if (this.march.talking) this.march.keys();
+      else this.npcs.keys();
     } else if (this.skillTree.open || inp.pressed('KeyK')) {
       // Beceri ağacı açıkken rakamlar ve Esc ağaca gider; oyuncu yürümeye devam eder.
       this.inventory.setOpen(false);
@@ -1055,20 +1065,25 @@ export class Game {
     const steps = Math.max(1, Math.ceil(sdt / (1 / 90)));
     const h = sdt / steps;
     for (let i = 0; i < steps; i++) this.player.step(h);
-    for (const g of this.giants) g.update(sdt, this);
-    this.horse.update(sdt, this);
-    this.spawner.update(sdt, this);
-    this.raid.update(sdt);
+    // Buz Âlemi açıkken dünya donar: devler, at ve baskınlar kıpırdamaz.
+    const frozen = this.march.inRealm;
+    if (!frozen) {
+      for (const g of this.giants) g.update(sdt, this);
+      this.horse.update(sdt, this);
+      this.spawner.update(sdt, this);
+      this.raid.update(sdt);
+    }
+    this.march.update(sdt);
     this.breaker.update(sdt);
     this.camps.update(sdt);
     this.blood.update(sdt);
     this.flares.update(sdt);
     this.crystals.update(sdt);
-    this.villagers.update(sdt);
+    if (!frozen) this.villagers.update(sdt);
     this.footprints.update(sdt);
     this.remains.update(sdt);
     this.demolition.update(sdt);
-    this.crates.update(sdt, this.player.pos.x, this.player.pos.z);
+    if (!frozen) this.crates.update(sdt, this.player.pos.x, this.player.pos.z);
     this.stations.update(sdt, this);
     const gasRatio = this.player.gas / this.player.maxGas;
     if (gasRatio < CFG.gas.lowRatio && !this.lowGasWarned && this.player.mode !== 'titan') {

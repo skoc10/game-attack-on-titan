@@ -347,12 +347,16 @@ export class World {
     this.walls = walls;
   }
 
+  /** Buz Âlemi açıkken zemin her yerde bu yüksekliktedir (dünya aşağıda donmuş bekler). */
+  realmY: number | null = null;
+
   heightAt(x: number, z: number) {
-    return heightAt(x, z);
+    return this.realmY ?? heightAt(x, z);
   }
 
   /** y hizasındaki bir cismi taşıyabilecek en yüksek yüzey (arazi, sur üstü, çatı, dev ağaç dalı ve yaprak kümesi). */
   groundAt(x: number, z: number, y: number) {
+    if (this.realmY !== null) return this.realmY;
     let g = heightAt(x, z);
     const wt = wallTopAt(x, z);
     if (wt > g && y >= wt - 1.2) g = wt;
