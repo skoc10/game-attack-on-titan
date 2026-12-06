@@ -5,7 +5,7 @@ import type { Player } from './player';
 import type { Tether } from '../world/crystals';
 import { angDiff, lerp } from '../core/rng';
 import { CFG } from '../data/config';
-import { FORMS, type Ability, type FormId, type TitanDef } from '../data/titans';
+import { FORMS, TITAN_IDS, type Ability, type FormId, type TitanDef, type TitanId } from '../data/titans';
 import { autoBend, buildHumanoid, type Humanoid } from '../enemies/humanoid';
 import { buildHaulerGear, recoilGun, type HaulerGear } from './haulerGear';
 import type { Tree } from '../world/forest';
@@ -545,6 +545,11 @@ export class TitanForm {
   bite(p: Player) {
     const B = CFG.titan.bite;
     if (this.biteT >= 0 || this.punchT >= 0 || this.rushT > 0 || this.biteCd > 0 || this.carried) return;
+    const corpse = this.corpseNear(p);
+    if (corpse) {
+      this.devour(p, corpse);
+      return;
+    }
     const gi = this.biteTarget(p);
     if (!gi) {
       if (this.warnT <= 0) {
@@ -561,6 +566,49 @@ export class TitanForm {
     this.biteVictim = gi;
     p.faceYaw = Math.atan2(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z);
     this.game.audio.giant('growl', this.def.height, p.pos.x, p.pos.z, 1.6);
+  }
+
+  /** Yakında, henüz erimemiş, yenilmiş bir düşman dönüşümcü gövdesi var mı. */
+  corpseNear(p: Player) {
+    for (const gi of this.game.giants) {
+      if (gi.alive || gi.gone || gi.eaten || gi.ally || !gi.form) continue;
+      if (Math.hypot(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z) < this.def.height * 0.7 + gi.h * 0.8) return gi;
+    }
+    return null;
+  }
+
+  /** Yenilmiş dönüşümcüyü yer: gövde yok olur, gücü oyuncuya geçer. */
+  private devour(p: Player, gi: Giant) {
+    const g = this.game;
+    const D = CFG.devour;
+    const f = gi.form!;
+    gi.eaten = true;
+    gi.gone = true;
+    p.faceYaw = Math.atan2(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z);
+    this.biteT = 0;
+    this.biteDone = true; // yalnızca ısırma hareketi
+    this.biteVictim = null;
+    this.biteCd = CFG.titan.bite.cd;
+    v.set(gi.pos.x, gi.pos.y + 2, gi.pos.z);
+    g.particles.burst(v, 70, 20, 1.1, 0xb01820, gi.h * 0.3, 2);
+    g.particles.burst(v, 40, 14, 1.4, f.color, gi.h * 0.3, 6);
+    g.smoke.burst(v, 20, 6, 2.2, 0xe6e6e6, gi.h * 0.25, 3, 2 + gi.h * 0.1, 1.5);
+    g.audio.bite(1.4);
+    g.audio.giant('growl', this.def.height, p.pos.x, p.pos.z, 2);
+    g.shakeCam(0.8);
+    g.meter.value = g.meter.max;
+    this.buffT = Math.max(this.buffT, D.dur);
+    this.buffMult = Math.max(this.buffMult, D.buff);
+    this.setStone(true);
+    let gain: string;
+    if ((TITAN_IDS as string[]).includes(f.id)) {
+      g.meter.addNeedle(f.id as TitanId);
+      gain = `bir ${f.needle} daha`;
+    } else {
+      g.grantCoins(D.coins);
+      gain = `+${D.coins} av puanı`;
+    }
+    g.hud.banner(`${f.name.toLocaleUpperCase('tr')}’Nİ YEDİN`, `Gücü sana geçti: bar doldu · ${D.dur} sn darbelerin ${String(D.buff).replace('.', ',')} kat sert · ${gain}`);
   }
 
   /** Buhar etki alanının yarıçapı (forma göre). */

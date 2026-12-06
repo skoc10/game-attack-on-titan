@@ -96,6 +96,8 @@ export class Giant {
   armlessT = 0;
   /** Dost dönüşümcü (Taç Soyu): oyuncunun yanında düşman devlerle savaşır; `allyT` sn sonra buharlaşır. */
   ally = false;
+  /** Yenilmiş dönüşümcünün gövdesi oyuncunun devi tarafından yendi mi. */
+  eaten = false;
   allyT = 0;
   private allyTarget: Giant | null = null;
   /** Yürürken evleri ezip geçmesinin bir sonraki denetimine kalan süre. */

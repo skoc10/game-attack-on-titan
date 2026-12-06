@@ -109,6 +109,12 @@ export const CFG = {
   march: { chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 520, walkers: 6, spacing: 95, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
   // Dev yıkıcıların görüşü ve buharı: avını yalnızca gözünün önündeki `eyeCone` radyanlık açıda ve `notice` sn baktıktan sonra fark eder;
   // buharı oyuncuyu yalnızca ayaklarının dibinde (gövde + `footSteam` m) yakar. Oyuncunun dev yıkıcı formunda buhar (R) `steamMult` kat güçlüdür.
+  // Dönüşümcü yeme: dev formunda, yenilmiş bir dönüşümcünün gövdesi erimeden F ile yenir. Bar dolar, `dur` sn boyunca darbeler `buff` kat sert vurur;
+  // formun iğnesi varsa bir iğne daha, yoksa `coins` av puanı kazanılır.
+  devour: { buff: 1.5, dur: 20, coins: 800 },
+  // Dönüşüm patlaması: yarıçap `base + boy × perM` m, hasar `dmg + boy × dmgPerM` (merkezden uzaklaştıkça azalır), `stun` sn sersemletir.
+  // Dev yıkıcı formlarda yarıçap `colossal` kat; `megaChance` olasılıkla bir de `mega` kat büyür (sur boyunda bir patlama).
+  blast: { base: 18, perM: 1.3, dmg: 120, dmgPerM: 14, stun: 2.5, colossal: 2.4, megaChance: 0.25, mega: 1.8 },
   // Takılan eşyalar: Kızıl Atkı kurtulma hızı katı.
   gear: { scarfEscape: 1.3 },
   // Dönüşüm hareketi: el ağza ya da yüzük parmağa `hit` sn'de değer, dönüşüm `total` sn'de başlar.
