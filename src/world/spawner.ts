@@ -158,7 +158,7 @@ export class Spawner {
     }
     if (this.colossusT > 0) this.colossusT -= dt;
     const p = game.player;
-    if (this.colossusT > 0 || p.dead || game.raid.active || ringOf(p.pos.x, p.pos.z) < 2) return;
+    if (this.colossusT > 0 || p.dead || game.raid.active || game.trials.active || ringOf(p.pos.x, p.pos.z) < 2) return;
     for (let tries = 0; tries < 20; tries++) {
       const a = Math.random() * Math.PI * 2;
       const d = 500 + Math.random() * 300;
@@ -267,7 +267,7 @@ export class Spawner {
     }
 
     // Baskın sürerken yalnızca baskının devleri gelir.
-    if (game.raid.active) return;
+    if (game.raid.active || game.trials.active) return;
     this.updateHuntress(dt, game);
     this.updateShepherd(dt, game);
     this.updateColossus(dt, game);

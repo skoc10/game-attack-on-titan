@@ -7,6 +7,7 @@ import { NPC_IDS, NPCS, type NpcId } from '../data/npcs';
 import { newContractState, type ContractState } from './contracts';
 import { newInv, sanitizeInv, type InvState } from './inventory';
 import { clampProgress, type StoryProgress } from './storyRules';
+import { newTrialSave, sanitizeTrials, type TrialSave } from './trialRules';
 
 export type GameMode = 'story' | 'free';
 export type ClassId = 'nefer' | 'as' | 'muhafiz' | 'taktisyen';
@@ -47,6 +48,8 @@ export interface SaveData {
   /** Beceri ağacı: alınan beceriler ve harcanmamış beceri puanı (dev öldürerek kazanılır). */
   skills: SkillId[];
   skillPts: number;
+  /** Büyük Baskınlar: en iyi sonuçlar ve açılmamış sandıklar. */
+  trials: TrialSave;
 }
 
 export const MAX_UPGRADE = 5;
@@ -85,6 +88,7 @@ export function newSave(): SaveData {
     camp: -1,
     skills: [],
     skillPts: 0,
+    trials: newTrialSave(),
   };
 }
 
@@ -202,6 +206,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   const sk = Array.isArray(r.skills) ? r.skills.filter((x): x is SkillId => (SKILL_IDS as unknown[]).includes(x)) : [];
   for (const id of SKILL_IDS) if (sk.includes(id) && (SKILLS[id].req === null || sk.includes(SKILLS[id].req!))) d.skills.push(id);
   d.skillPts = num(r.skillPts, 0, 0, 9999);
+  d.trials = sanitizeTrials(r.trials);
   const cp = sanitizeCamps(r.camps, r.camp, 100000);
   d.camps = cp.camps;
   d.camp = cp.camp;

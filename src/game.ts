@@ -24,6 +24,7 @@ import { Villagers } from './world/villagers';
 import { Footprints } from './world/footprints';
 import { Remains } from './world/remains';
 import { SkillTree } from './ui/skillTree';
+import { Trials } from './world/trials';
 import { skillPointsFor } from './data/skills';
 import { Demolition } from './world/demolish';
 import { tickWind } from './core/wind';
@@ -120,6 +121,7 @@ export class Game {
   /** Baskınlar: köy savunması ve sur kuşatması. */
   readonly raid: Raid;
   readonly march: March;
+  readonly trials: Trials;
   /** Zırhlı Dev: surlara toslayıp gedik açan zırhlı dev. */
   readonly breaker: Breaker;
   /** Haritada konan işaret; dünyada üstünde bir ok durur, ekranda yönü gösterilir. */
@@ -241,6 +243,7 @@ export class Game {
     this.bigmap = new BigMap(this);
     this.raid = new Raid(this);
     this.march = new March(this);
+    this.trials = new Trials(this);
     this.breaker = new Breaker(this);
     this.menu = new Menu(this);
     this.touch = new TouchControls(this, document.getElementById('hud')!, canvas);
@@ -401,7 +404,7 @@ export class Game {
 
   /** Etkin görevin haritada gösterilecek hedefi (baskın sürerken savunulan yer). */
   objectiveTarget(): [number, number] | null {
-    const raid = this.raid.target;
+    const raid = this.trials.target ?? this.raid.target;
     if (raid) return raid;
     return this.save.mode === 'story' ? this.story.target : (this.quests.current?.target ?? null);
   }
@@ -904,6 +907,7 @@ export class Game {
   }
 
   onPlayerDied() {
+    this.trials.onPlayerDied();
     this.hud.banner('DÜŞTÜN', 'Birlik seni surlara geri taşıyor…');
   }
 
@@ -1059,6 +1063,10 @@ export class Game {
       this.inventory.setOpen(false);
       if (this.march.talking) this.march.keys();
       else this.npcs.keys();
+    } else if (this.trials.open || inp.pressed('KeyO')) {
+      // Büyük Baskınlar sayfası: rakamlar baskını başlatır ya da sandık açar.
+      this.inventory.setOpen(false);
+      this.trials.keys();
     } else if (this.skillTree.open || inp.pressed('KeyK')) {
       // Beceri ağacı açıkken rakamlar ve Esc ağaca gider; oyuncu yürümeye devam eder.
       this.inventory.setOpen(false);
@@ -1092,7 +1100,10 @@ export class Game {
     const h = sdt / steps;
     for (let i = 0; i < steps; i++) this.player.step(h);
     // Buz Âlemi açıkken dünya donar: devler, at ve baskınlar kıpırdamaz.
-    const frozen = this.march.inRealm;
+    // Sığ Koy'da da dünyanın geri kalanı bekler; yalnızca baskının devleri kıpırdar.
+    const bay = this.trials.inBay;
+    const frozen = this.march.inRealm || bay;
+    if (bay) for (const g of this.giants) if (g.tag === 'trial' || !g.alive) g.update(sdt, this);
     if (!frozen) {
       for (const g of this.giants) g.update(sdt, this);
       this.horse.update(sdt, this);
@@ -1100,6 +1111,7 @@ export class Game {
       this.raid.update(sdt);
     }
     this.march.update(sdt);
+    this.trials.update(sdt);
     this.breaker.update(sdt);
     this.camps.update(sdt);
     this.blood.update(sdt);

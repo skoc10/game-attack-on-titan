@@ -514,6 +514,8 @@ export class Cannons {
         if (gi.hitNape(game, true, true) === 'kill') kills++;
         else gi.stun(1.5);
       } else if (fx === 'stagger') {
+        // Büyük Baskın'daki dev yıkıcı: gövdeye inen her gülle canından da götürür.
+        if (gi.tag === 'trial') gi.titanHit(gi.maxHp * 0.06, game, false, at, true);
         gi.hitLeg(true);
         gi.hitLeg(true);
         gi.stun(1.5);

@@ -313,7 +313,7 @@ export class Breaker {
         this.spawnT = B.respawn;
         if (this.breach) this.repairT = B.repair;
       }
-      if (g.raid.active) return;
+      if ((g.raid.active || g.trials.active)) return;
       this.spawnT -= dt;
       if (this.spawnT <= 0 && ringOf(p.pos.x, p.pos.z) >= 2 && !p.dead) this.spawn();
       return;
@@ -321,7 +321,7 @@ export class Breaker {
     const near = Math.hypot(k.pos.x - p.pos.x, k.pos.z - p.pos.z) < B.notice;
     switch (this.phase) {
       case 'roam':
-        if (this.breach || g.raid.active) break;
+        if (this.breach || (g.raid.active || g.trials.active)) break;
         if (near) this.cd -= dt;
         if (this.cd <= 0 && ringOf(k.pos.x, k.pos.z) === 3) this.startApproach();
         break;

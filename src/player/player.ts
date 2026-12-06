@@ -992,7 +992,7 @@ export class Player {
     this.moveTarget = null;
     this.mode = 'foot';
     // Baskın sürerken savunulan yerin yanında, değilse en son uğranan yapının yanında doğar.
-    const rp = g.raid.respawnPoint();
+    const rp = g.trials.respawnPoint() ?? g.raid.respawnPoint();
     const camp = rp ? null : g.camps.respawnPoint();
     if (rp) this.pos.set(rp[0], rp[1], rp[2]);
     else if (camp) this.pos.set(camp.pos[0], camp.pos[1], camp.pos[2]);

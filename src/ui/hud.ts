@@ -56,6 +56,8 @@ export class Hud {
       <div class="npc" data-id="npc"></div>
       <div class="inv" data-id="inv"></div>
       <div class="inv skills" data-id="skills"></div>
+      <div class="inv skills trials" data-id="trials"></div>
+      <button class="trialBtn" data-key="KeyO">⚔ BASKINLAR <kbd>O</kbd></button>
       <div class="streak" data-id="streak"><b data-id="streakN"></b><small data-id="streakM"></small><div class="bar"><i data-id="streakT"></i></div></div>
       <div class="banner" data-id="banner"><div data-id="bannerTitle"></div><small data-id="bannerSub"></small></div>
       <div class="chapter" data-id="chapter"><small data-id="chapterLabel"></small><div data-id="chapterTitle"></div><p data-id="chapterSub"></p></div>
@@ -214,6 +216,15 @@ export class Hud {
         .join('');
       this.html('skills', `<div class="npcHead"><b>BECERİ AĞACI</b><span>${sv.pts} beceri puanı · dev öldürdükçe kazanılır</span></div><ul>${rows}</ul><div class="npcKeys" data-key="Escape"><kbd>K</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
     }
+    // Büyük Baskınlar sayfası
+    const tv = g.trials.view();
+    this.el.trials.classList.toggle('show', tv !== null);
+    if (tv) {
+      const rows = tv.rows
+        .map((r) => `<li class="${r.state}" data-key="Digit${r.key}"><kbd>${r.key}</kbd><div><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div><em>${esc(r.tag)}</em></li>`)
+        .join('');
+      this.html('trials', `<div class="npcHead"><b>BÜYÜK BASKINLAR</b><span>${esc(tv.head)}</span></div><ul>${rows}</ul><div class="npcNote">${esc(tv.note)}</div><div class="npcKeys" data-key="Escape"><kbd>O</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
+    }
     this.html(
       'contracts',
       g.npcs
@@ -363,7 +374,7 @@ export class Hud {
 
     const boss = g.bossInView();
     // Baskın paneli: adı, aşaması ve savunulan yerin sağlamlığı.
-    const rv = g.raid.view() ?? g.march.raidView();
+    const rv = g.trials.raidView() ?? g.raid.view() ?? g.march.raidView();
     this.el.raid.classList.toggle('show', rv !== null);
     this.root.classList.toggle('raiding', rv !== null);
     if (rv) {

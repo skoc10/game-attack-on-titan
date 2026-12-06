@@ -53,6 +53,8 @@ export class Giant {
   home: THREE.Vector3 | null = null;
   /** Hikâye görevinin doğurduğu devlerin etiketi. */
   tag = '';
+  /** Şehre girebilir mi (Büyük Baskın'da surun içinde dövüşen dev). */
+  townFree = false;
   /** Oyuncu uzaklaşsa da kaldırılmaz (bölüm sonu devleri). */
   persistent = false;
   private attackCd = 0;
@@ -71,7 +73,7 @@ export class Giant {
    * Baskın: devin yürüdüğü hedef ve varınca yıktığı yer. `siege` ise hedef surdur (yıkıcı).
    * Avı yakındaysa ona saldırır, uzaklaşınca hedefine döner.
    */
-  raid: { x: number; z: number; r: number; siege: boolean; march?: boolean } | null = null;
+  raid: { x: number; z: number; r: number; siege: boolean; march?: boolean; focus?: boolean } | null = null;
   /** Sura toslayışı sürüyor: sura değdiği an gedik açılır. */
   breaching = false;
   /** Anormal: ani yön değiştirme ve birden hızlanma zamanlayıcıları. */
@@ -837,8 +839,9 @@ export class Giant {
       // Önden gelen dev yumruğu sırtüstü devirir.
       const front = Math.sin(this.yaw) * (from.x - this.pos.x) + Math.cos(this.yaw) * (from.z - this.pos.z);
       if (front > 0) this.fallDir = -1;
-    }
-    this.fall = newCollapse(this.fallDir);
+    } else if (!this.lying && Math.random() < 0.3) this.fallDir = -1; // kimi zaman sırtüstü devrilir
+    // Kimi zaman da yana yatarak düşer.
+    this.fall = Math.random() < 0.35 ? newCollapse(this.fallDir, (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.4)) : newCollapse(this.fallDir);
     this.setState('dead');
     for (const m of this.body.mats) m.transparent = true;
     this.napeWorld(v);
@@ -942,6 +945,7 @@ export class Giant {
     if (this.attackKind === 'smash') {
       // Baskın: köydeki evleri ya da suru yumruklar; oyuncu dibindeyse o da nasibini alır.
       game.raid.smash(this);
+      game.trials.smash(this);
       this.attackCd = this.raid?.siege ? 1.3 : 1.8;
       if (dist < this.reach(titan) * 0.9 && dy < this.h) this.hurt(p, dmg * 0.8, this.pos, 16);
       return false;
@@ -1064,7 +1068,7 @@ export class Giant {
     const dy = p.pos.y - this.pos.y;
     const titan = p.mode === 'titan';
     // Başka bir devin elindeki oyuncuya saldırılmaz.
-    const targetable = !p.dead && !p.inTown && !game.cocoon.active && (p.grabbedBy === null || p.grabbedBy === this);
+    const targetable = !p.dead && (!p.inTown || this.tag === 'trial') && !game.cocoon.active && (p.grabbedBy === null || p.grabbedBy === this);
     const slow = this.slowT > 0 ? 0.45 : 1;
     const speed = this.type.speed * (0.8 + this.h / 40) * CFG.giantPace.walk * slow * (this.commandT > 0 ? 1.3 : 1);
     const commanded = this.commandT > 0 && dist < 700;
@@ -1097,7 +1101,8 @@ export class Giant {
             this.say('grunt', R.siege ? 3 : 1.2);
             break;
           }
-          if (targetable && dist < (blind ? this.blindSense : this.type.aggro * 0.45 * p.sightMult) && this.eyesOn(dt, dx, dz)) {
+          // `focus`: hedefine kilitlenmiş dev avı ancak dibine gelince fark eder.
+          if (targetable && !(R.focus && R.siege) && dist < (blind ? this.blindSense : R.focus ? this.h * 1.2 + 10 : this.type.aggro * 0.45 * p.sightMult) && this.eyesOn(dt, dx, dz)) {
             this.setState('chase');
             this.say(this.type.kind === 'boss' ? 'growl' : this.voice, this.type.kind === 'boss' ? 2.5 : 1.2);
           }
@@ -1134,7 +1139,7 @@ export class Giant {
       case 'chase': {
         const leashed = this.home !== null && Math.hypot(p.pos.x - this.home.x, p.pos.z - this.home.z) > this.type.aggro * 1.3;
         // Baskındaki dev uzaklaşan avın peşine düşmez, hedefine döner.
-        const raidBack = this.raid !== null && dist > this.type.aggro * 0.6;
+        const raidBack = this.raid !== null && ((this.raid.focus && this.raid.siege) || dist > (this.raid.focus ? this.h * 1.6 + 16 : this.type.aggro * 0.6));
         if (!targetable || (!commanded && (dist > this.type.aggro * 1.7 * p.sightMult || leashed || raidBack))) {
           this.setState('wander');
           break;
@@ -1462,7 +1467,7 @@ export class Giant {
     // Devler şehre ve Taç Suru kasabalarına giremez; surlardan yalnızca kapılardan geçer.
     const r = Math.hypot(this.pos.x, this.pos.z);
     const minR = CFG.world.walls[0].r + 40;
-    if (r < minR && r > 0.01) {
+    if (!this.townFree && r < minR && r > 0.01) {
       this.pos.x *= minR / r;
       this.pos.z *= minR / r;
     }
@@ -1472,7 +1477,7 @@ export class Giant {
       const dz = this.pos.z - d.z;
       const l = Math.hypot(dx, dz);
       const min = d.r + 40;
-      if (l < min && l > 0.01) {
+      if (!this.townFree && l < min && l > 0.01) {
         this.pos.x = d.x + (dx / l) * min;
         this.pos.z = d.z + (dz / l) * min;
       }
