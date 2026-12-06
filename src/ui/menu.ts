@@ -25,6 +25,7 @@ const CONTROLS: [string, string][] = [
   ['Q', 'Patlar mızrak fırlat (dev formunda: güç)'],
   ['J', 'İşaret fişeği at: yandığı yere devler yürür'],
   ['K', 'Beceri ağacı (dev öldürerek kazanılan puanlarla)'],
+  ['O', 'Büyük Baskınlar: puanlı baskın başlat (1–5), sandık aç (6)'],
   ['Z / X', 'Girdap / Kaçış (beceri ağacından alınınca)'],
   ['B', 'Çelik Soyu: uyanış'],
   ['C', 'Billur koza: 6 sn dokunulmaz ol'],
@@ -52,6 +53,7 @@ const TOUCH_CONTROLS: [string, string][] = [
   ['Dev formunda', 'Tuşlar formun güçlerine, ISIRIK ve ÇIK tuşlarına döner'],
   ['KOZA · SARGI · İĞNE · AT', 'Koza, sargı, iğne seçimi, atı çağır'],
   ['ÇANTA', 'Kapşonu giy/çıkar, sargı kullan (satırlara dokun)'],
+  ['⚔ BASKINLAR', 'Büyük Baskınlar sayfası: satıra dokunarak baskın başlat ya da sandık aç'],
   ['TOP · ATEŞ', 'Surdaki topun yanında TOP: başına geç · deve nişan al, ATEŞ · İN: ayrıl'],
   ['Harita', 'Dokun: büyük harita · sürükle, iki parmakla yakınlaş, dokunup işaret koy'],
   ['❚❚', 'Duraklat'],
@@ -268,6 +270,7 @@ export class Menu {
               <li>Dev barı yarıyı geçince <kbd>T</kbd> ile deve dönüş. Bar <b>hareket ettikçe</b> yanar, yerinde durursan azalmaz; her güç bar harcar, <kbd>F</kbd> ile ısırırsın.</li>
               <li><b>Zırhlı Dev</b> formundayken <kbd>Q</kbd> hücumuyla sura toslarsan <b>surda gedik açarsın</b>; gedik bir süre sonra onarılır, o arada devler de geçebilir.</li>
               <li>Devler de <b>ısırır</b>: başını geri çekip çenesini açtığını görünce yana kaç.</li>
+              <li><kbd>O</kbd> ile <b>Büyük Baskınlar</b> sayfasını aç: beş puanlı baskın var. Hızlı ve düşmeden bitirirsen daha yüksek derece, daha çok av puanı ve içinden eşya çıkan <b>sandık</b> kazanırsın.</li>
               <li>Her dev <b>av puanı</b> düşürür; puanla yeni karakter al. ★ işaretli karakterler bar <b>dolunca iğnesiz</b> kendi devine dönüşür.</li>
             </ol>
           </section>

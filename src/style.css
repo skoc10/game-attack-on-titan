@@ -1876,3 +1876,41 @@ body.touch #hud .markDir {
     display: none;
   }
 }
+
+/* Büyük Baskınlar sayfası ve düğmesi */
+#hud .inv.trials {
+  border-left-color: #6fd0ff;
+  width: min(460px, 92vw);
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+}
+#hud .inv.trials.show {
+  pointer-events: auto;
+}
+#hud .inv.trials li[data-key] {
+  cursor: pointer;
+}
+#hud .inv.trials li em {
+  white-space: nowrap;
+}
+#hud .trialBtn {
+  position: absolute;
+  right: 18px;
+  top: 210px;
+  background: rgba(12, 13, 12, 0.72);
+  border: 1px solid var(--line);
+  border-left: 3px solid #6fd0ff;
+  color: #dfeaf2;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  padding: 6px 10px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#hud .trialBtn kbd {
+  margin-left: 6px;
+}
+#hud .inv.trials.show + .trialBtn {
+  display: none;
+}

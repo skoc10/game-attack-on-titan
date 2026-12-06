@@ -547,3 +547,21 @@ Dokunmatikte görev ve bildirim yazılarındaki klavye tuşları ekran tuşları
 - `src/enemies/humanoid.ts` — eklemli karakter modeli ve kontur kurucu (`Rig`); `src/core/textures.ts` — kodla çizilen dokular.
 - `src/world/` arazi, surlar, orman, harabeler, kutular, ikmal noktaları, dev üretici; dünyanın yerleşimi (sur yayları, kapılar, kasabalar, köyler, çarpışma) saf ve testli olarak `src/world/layout.ts` içinde · `src/player/` oyuncu, kanca, at, dev formu · `src/enemies/` devler · `src/systems/` saf oyun mantığı (testli) · `src/ui/` HUD, menü, mini harita, dokunmatik kontroller (`touch.ts`; düzen kuralları `src/systems/touchLayout.ts`).
 - `?debug` parametresi: `1` barı doldur, `2` her türden iğne ver, `3` Demir Sur'a ışınlan, `4` dev üret, `5` XP ver; `window.__game` konsoldan erişilir.
+
+## Büyük Baskınlar
+
+Oyunda `O` tuşuyla (dokunmatikte **⚔ BASKINLAR** düğmesiyle) Büyük Baskınlar sayfası açılır. Rakamla baskın başlatılır, `6` ile sandık açılır, `7` ile sürmekte olan baskından çekilinir.
+
+| # | Baskın | Zorluk | Ne olur |
+|---|--------|--------|---------|
+| 1 | Sürü Baskını | En kolay | Üç sürü art arda gelir, her sürüde 2–3 dev var. |
+| 2 | Kız Dev Baskını | Kolay | Kız Dev'in canı yarıya inince çekilir, Öfke Devi gelir; o düşünce Kız Dev yarı canla geri döner. |
+| 3 | Zırhlı Dev Baskını | Orta | Sığ koyda gemi yeşil ışığa yol alır; önce sıradan devler, sonra Zırhlı Dev gemiye saldırır. Gemi batarsa kaybedilir. |
+| 4 | Muazzam Dev Baskını | Zor | Kalkan Suru'nun tepesinden toplarla dövülür; canı yarıya inince dev barı dolar ve deve dönüşülür. Sur yıkılırsa kaybedilir. |
+| 5 | Öfke Devi Baskını | En zor | Taç Suru'nun içinde, olağanın üç katı canlı Öfke Devi'yle dövüşülür. |
+
+- Baskın devleri olağandan güçlüdür. Üç kez düşen baskını kaybeder.
+- Puan: %40 bitirmek, %35 hız (hedef süreye göre), %25 korunan şeyin (gemi, sur) sağlamlığı; her düşüş %12 götürür.
+- Derece (S, A, B, C) av puanı ve XP ödülünü belirler; S üç, A iki, B ve C bir sandık verir.
+- Sandıklar (tahta, demir, altın) baskının zorluğuna göre gelir; içinden patlar mızrak, sargı, işaret fişeği, av puanı ve dev iğnesi çıkar. Altın sandıktan iğne mutlaka çıkar.
+- Devler ölürken artık kimi zaman sırtüstü, kimi zaman yana yatarak devrilir.

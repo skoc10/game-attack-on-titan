@@ -66,7 +66,7 @@ export class March {
   /** Dev formundan çıkıldı: bekleme süresi dolduysa ve şans tutarsa âlem açılır. */
   onRevert() {
     const g = this.game;
-    if (this.inRealm || this.active || this.cooldown > 0 || g.raid.active || g.player.dead) return;
+    if (this.inRealm || this.active || this.cooldown > 0 || g.raid.active || g.trials.active || g.player.dead) return;
     if (Math.random() > M.chance) return;
     this.enterRealm();
   }
