@@ -149,6 +149,8 @@ export class Player {
   private landT = 0;
   private bobY = 0;
   invuln = 0;
+  /** Bir dev yıkıcının üstünde durulduğu sürece (ve hemen sonrasında) sıfırdan büyük: devler zarar veremez, yakalayamaz. */
+  ridingT = 0;
   private deadT = 0;
   private phase = 0;
   private puffT = 0;
@@ -573,7 +575,7 @@ export class Player {
 
   // ---------------------------------------------------------------- yakalanma
   canBeGrabbed() {
-    return !this.dead && this.mode !== 'titan' && this.invuln <= 0 && this.grabbedBy === null && !this.game.cocoon.active;
+    return !this.dead && this.mode !== 'titan' && this.invuln <= 0 && this.ridingT <= 0 && this.grabbedBy === null && !this.game.cocoon.active;
   }
 
   /** Bir dev oyuncuyu eline aldı. */
@@ -1138,6 +1140,7 @@ export class Player {
   step(dt: number) {
     const g = this.game;
     if (this.invuln > 0) this.invuln -= dt;
+    if (this.ridingT > 0) this.ridingT -= dt;
     if (this.revealT > 0) this.revealT -= dt;
     if (this.attackCd > 0) this.attackCd -= dt;
     if (this.abilityCd > 0) this.abilityCd -= dt;
