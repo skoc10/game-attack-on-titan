@@ -481,8 +481,8 @@ export const BOSSES: Record<BossId, GiantType> = {
   kemik: {
     ...GIANT_TYPES.boss,
     name: 'Koruyucu Dev',
-    minH: 120,
-    maxH: 120,
+    minH: 150,
+    maxH: 150,
     speed: 3.4,
     turn: 0.6,
     hpBase: 11000,

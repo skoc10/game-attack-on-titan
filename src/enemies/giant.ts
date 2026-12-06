@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { angDiff, lerp, turnToward } from '../core/rng';
+import type { Player } from '../player/player';
 import { rollVoice, type IdleVoice } from '../core/audioMath';
 import type { GiantSound } from '../core/audio';
 import { DISTRICTS, wallBetween, wallDist, wallPush } from '../world/layout';
@@ -562,6 +563,23 @@ export class Giant {
   }
 
   /**
+   * Oyuncu bu dev yıkıcının üstünde mi (sırtına, omzuna ya da kemiklerine tutunmuş): yerden yeterince yüksekte ve gövdesinin hizasında.
+   * Dev formundaki oyuncu sayılmaz.
+   */
+  ridden(p: Player) {
+    if (!this.type.colossal || p.mode === 'titan') return false;
+    const up = p.pos.y - this.pos.y;
+    const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
+    return this.type.crawl ? up > this.h * 0.08 && d < this.h : up > this.h * 0.45 && d < this.bodyR + 10;
+  }
+
+  /** Oyuncuya hasar: dev yıkıcı, üstüne çıkmış oyuncuyu ezemez, tekmeleyemez, buharıyla yakamaz. */
+  private hurt(p: Player, dmg: number, from: THREE.Vector3, knock: number, pierce?: number) {
+    if (this.ridden(p)) return;
+    p.takeHit(dmg, from, knock, pierce);
+  }
+
+  /**
    * Dev yıkıcılar çok iridir: avını ancak gözünün önünden geçerse ve bir süre baktıktan sonra fark eder.
    * Diğer devler için hep doğrudur.
    */
@@ -594,7 +612,7 @@ export class Giant {
     const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
     // Oyuncuyu yalnızca ayaklarının dibinde yakar: uzaktan yaklaşmak serbest, altına girmek tehlikeli.
     if (!p.dead && d < this.bodyR + CFG.colossus.footSteam && p.pos.y < this.pos.y + this.h * 0.45) {
-      p.takeHit(C.dps * 0.5, this.pos, 6);
+      this.hurt(p, C.dps * 0.5, this.pos, 6);
       game.hud.toast(`${this.type.name}'nin ayaklarının dibindesin — buharı yakıyor, çekil`);
     }
     for (const o of game.giants) {
@@ -617,9 +635,9 @@ export class Giant {
     // Sur yıkılırken surun dibindeki oyuncuya taş ve sarsıntı ulaşır; çok yakındaysa ölür.
     const nearWall = broke && wallDist(p.pos.x, p.pos.z) < K.wallNear && d < C.kick * 2.2;
     if (!p.dead) {
-      if (d < C.kick * K.kill || (nearWall && d < K.wallKill + C.kick * 0.5 && wallDist(p.pos.x, p.pos.z) < K.wallKill)) p.takeHit(99999, this.pos, 40);
-      else if (d < C.kick) p.takeHit(dmg * 3 * (1 - d / C.kick) + dmg, this.pos, 40);
-      else if (nearWall) p.takeHit(dmg * 1.2, this.pos, 24);
+      if (d < C.kick * K.kill || (nearWall && d < K.wallKill + C.kick * 0.5 && wallDist(p.pos.x, p.pos.z) < K.wallKill)) this.hurt(p, 99999, this.pos, 40);
+      else if (d < C.kick) this.hurt(p, dmg * 3 * (1 - d / C.kick) + dmg, this.pos, 40);
+      else if (nearWall) this.hurt(p, dmg * 1.2, this.pos, 24);
     }
     for (const o of game.giants) {
       if (o === this || !o.alive) continue;
@@ -870,7 +888,7 @@ export class Giant {
         if (titan) v.set(p.pos.x, Math.min(v.y, p.pos.y + p.titan.def.height * 0.7), p.pos.z);
         else v.set(p.pos.x, p.pos.y + 1, p.pos.z);
         game.biteFx(v, this.yaw, Math.min(5, 1.2 + this.h * 0.12), 0xfff2e2);
-        p.takeHit(dmg * CFG.bite.dmgMult, this.pos, CFG.bite.knock);
+        this.hurt(p, dmg * CFG.bite.dmgMult, this.pos, CFG.bite.knock);
       } else if (dist < 90) {
         game.audio.bite(0.5);
       }
@@ -922,7 +940,7 @@ export class Giant {
       // Baskın: köydeki evleri ya da suru yumruklar; oyuncu dibindeyse o da nasibini alır.
       game.raid.smash(this);
       this.attackCd = this.raid?.siege ? 1.3 : 1.8;
-      if (dist < this.reach(titan) * 0.9 && dy < this.h) p.takeHit(dmg * 0.8, this.pos, 16);
+      if (dist < this.reach(titan) * 0.9 && dy < this.h) this.hurt(p, dmg * 0.8, this.pos, 16);
       return false;
     }
     if (this.attackKind === 'kick') {
@@ -933,7 +951,7 @@ export class Giant {
       v.set(this.pos.x + Math.sin(this.yaw) * this.h * 0.35, this.pos.y + 0.5, this.pos.z + Math.cos(this.yaw) * this.h * 0.35);
       game.smoke.burst(v, 4, 5, 1, 0xa39a86, this.h * 0.08, 1.5, 1.5 + this.h * 0.12, 1.3);
       if (front > 0.3 && dist < this.reach(titan) * 1.3 && (titan || dy < this.h * 0.45)) {
-        p.takeHit(dmg * K.dmg, this.pos, K.knock, K.pierce);
+        this.hurt(p, dmg * K.dmg, this.pos, K.knock, K.pierce);
         game.shakeCam(Math.max(0.3, 0.9 - dist / 80));
       }
       return false;
@@ -946,9 +964,9 @@ export class Giant {
         const a = Math.random() * 6.28;
         game.particles.emit(this.pos.x + Math.sin(a) * 6, this.pos.y + 0.5, this.pos.z + Math.cos(a) * 6, Math.sin(a) * 22, 4, Math.cos(a) * 22, 1.2, 0x9a8f7a);
       }
-      if (dist < this.h * 0.55 + (titan ? 4 : 0) && (titan || dy < 4)) p.takeHit(dmg * 1.2, this.pos, 18);
+      if (dist < this.h * 0.55 + (titan ? 4 : 0) && (titan || dy < 4)) this.hurt(p, dmg * 1.2, this.pos, 18);
     } else if (dist < this.reach(titan) * 1.15 && dy < this.h * 1.2) {
-      p.takeHit(dmg, this.pos, 12);
+      this.hurt(p, dmg, this.pos, 12);
     }
     return false;
   }
@@ -1301,7 +1319,7 @@ export class Giant {
           const reachR = this.radius + (titan ? p.titan.def.radius : 1.5) + 2;
           if (dist < reachR && dy < this.h) {
             this.rushHit = true;
-            p.takeHit((this.type.dmg + this.h * 1.2) * CFG.giantPower.dmg * 0.9, this.pos, 30);
+            this.hurt(p, (this.type.dmg + this.h * 1.2) * CFG.giantPower.dmg * 0.9, this.pos, 30);
             game.shakeCam(0.8);
           }
         }
@@ -1347,7 +1365,7 @@ export class Giant {
           v.set(this.pos.x, this.pos.y + this.h * 0.6, this.pos.z);
           if (v.distanceTo(p.pos) < this.h * 0.45 + 1.4) {
             this.leapHit = true;
-            p.takeHit((this.type.dmg + this.h) * CFG.giantPower.dmg, this.pos, 16);
+            this.hurt(p, (this.type.dmg + this.h) * CFG.giantPower.dmg, this.pos, 16);
           }
         }
         const gy = game.world.heightAt(this.pos.x, this.pos.z);
@@ -1524,7 +1542,7 @@ export class Giant {
         game.rings.spawn(this.pos.x, this.pos.y, this.pos.z, r, f.color, 0.7);
         this.head(v);
         game.particles.burst(v, 40, 30, 0.8, f.color, 2);
-        if (dist < r + bodyR) p.takeHit(dmg * 0.4, this.pos, 26);
+        if (dist < r + bodyR) this.hurt(p, dmg * 0.4, this.pos, 26);
         break;
       }
       case 'buff':
@@ -1555,7 +1573,7 @@ export class Giant {
           const a = (i / n) * Math.PI * 2;
           game.particles.emit(this.pos.x, this.pos.y + 1, this.pos.z, Math.sin(a) * r * 1.1, 3, Math.cos(a) * r * 1.1, 1.1, f.color);
         }
-        if (dist < r + bodyR && (titan || p.pos.y - this.pos.y < this.h * 0.6)) p.takeHit(dmg * 0.8, this.pos, 26);
+        if (dist < r + bodyR && (titan || p.pos.y - this.pos.y < this.h * 0.6)) this.hurt(p, dmg * 0.8, this.pos, 26);
         break;
       }
       case 'beam': {
@@ -1574,7 +1592,7 @@ export class Giant {
         const along = dx * sx + dz * sz;
         const side = Math.abs(dx * sz - dz * sx);
         if (along > 0 && along < ab.length && side < ab.width / 2 + bodyR + 1) {
-          p.takeHit(dmg, this.pos, 22);
+          this.hurt(p, dmg, this.pos, 22);
           game.hud.flash('#ffffff', 0.2, 0.3);
         }
         break;
