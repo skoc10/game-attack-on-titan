@@ -80,6 +80,8 @@ export class Giant {
   /** Dev yıkıcı: sura takıldığından beri geçen süre ve buharın sıradaki yakışına kalan süre. */
   private wallBlockT = 0;
   private auraT = 0;
+  /** Dev yıkıcı: avı gözünün önünde ne kadar süredir görüyor. */
+  private seenT = 0;
   /** Kristal Dev'in kozası ve kablosu. */
   private tether: Tether | null = null;
   /** Kükreyiş: kalan süre ve sıradaki ses halkasına kalan süre (gövde kükreme duruşunda kalır). */
@@ -560,6 +562,21 @@ export class Giant {
   }
 
   /**
+   * Dev yıkıcılar çok iridir: avını ancak gözünün önünden geçerse ve bir süre baktıktan sonra fark eder.
+   * Diğer devler için hep doğrudur.
+   */
+  private eyesOn(dt: number, dx: number, dz: number) {
+    if (!this.type.colossal) return true;
+    const K = CFG.colossus;
+    if (Math.abs(angDiff(Math.atan2(dx, dz), this.yaw)) > K.eyeCone) {
+      this.seenT = Math.max(0, this.seenT - dt);
+      return false;
+    }
+    this.seenT += dt;
+    return this.seenT >= K.notice;
+  }
+
+  /**
    * Dev yıkıcının buharı: çevresine sürekli kaynar buhar salar; `aura` m içindeki oyuncuyu ve devleri haşlar.
    * O yüzden ona yaklaşmak zordur.
    */
@@ -575,9 +592,10 @@ export class Giant {
     this.auraT = 0.5;
     const p = game.player;
     const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-    if (!p.dead && d < C.aura && p.pos.y < this.pos.y + this.h * 1.1) {
+    // Oyuncuyu yalnızca ayaklarının dibinde yakar: uzaktan yaklaşmak serbest, altına girmek tehlikeli.
+    if (!p.dead && d < this.bodyR + CFG.colossus.footSteam && p.pos.y < this.pos.y + this.h * 0.45) {
       p.takeHit(C.dps * 0.5, this.pos, 6);
-      game.hud.toast(`${this.type.name}'nin buharı yakıyor — uzaklaş ya da hızla geç`);
+      game.hud.toast(`${this.type.name}'nin ayaklarının dibindesin — buharı yakıyor, çekil`);
     }
     for (const o of game.giants) {
       if (o === this || !o.alive || o.heavy) continue;
@@ -1055,7 +1073,7 @@ export class Giant {
             this.say('grunt', R.siege ? 3 : 1.2);
             break;
           }
-          if (targetable && dist < (blind ? this.blindSense : this.type.aggro * 0.45 * p.sightMult)) {
+          if (targetable && dist < (blind ? this.blindSense : this.type.aggro * 0.45 * p.sightMult) && this.eyesOn(dt, dx, dz)) {
             this.setState('chase');
             this.say(this.type.kind === 'boss' ? 'growl' : this.voice, this.type.kind === 'boss' ? 2.5 : 1.2);
           }
@@ -1076,7 +1094,7 @@ export class Giant {
         // Kör dev avını ancak dibindeyken sezer.
         const sight = blind ? this.blindSense : this.type.aggro * p.sightMult;
         const aggro = this.home && !blind ? Math.hypot(p.pos.x - this.home.x, p.pos.z - this.home.z) < sight : dist < sight;
-        if (targetable && (aggro || commanded)) {
+        if (targetable && ((aggro && this.eyesOn(dt, dx, dz)) || commanded)) {
           this.setState('chase');
           // Avını fark etti: hızlı türler çığlık atar, diğerleri kendi sesiyle seslenir.
           if (this.type.screamer && !this.screamed && dist < 170 * p.sightMult) {
