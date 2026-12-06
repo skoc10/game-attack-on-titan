@@ -4,7 +4,7 @@ import { BOSSES } from '../enemies/giantTypes';
 import { clock, marchOutcome } from '../world/march';
 
 describe('Büyük Yürüyüş', () => {
-  it('sonuç: oyuncu ölürse yenilgi, Hükümdar ölürse zafer, süre dolarsa sağ kalma', () => {
+  it('sonuç: oyuncu ölürse yenilgi, Koruyucu Dev ölürse zafer, süre dolarsa sağ kalma', () => {
     expect(marchOutcome(true, 120, false)).toBeNull();
     expect(marchOutcome(false, 120, false)).toBe('won');
     expect(marchOutcome(true, 0, false)).toBe('survived');
@@ -18,9 +18,13 @@ describe('Büyük Yürüyüş', () => {
     expect(clock(-3)).toBe('0:00');
   });
 
-  it('Hükümdar en uzun ve en dayanıklı dev; ardındakiler Muazzam Dev’den çabuk düşer', () => {
+  it('Koruyucu Dev en uzun ve en dayanıklı dev; ardındakiler Muazzam Dev’den çabuk düşer', () => {
     expect(BOSSES.kemik.minH).toBeGreaterThan(BOSSES.dag.minH);
     expect(BOSSES.kemik.hpBase).toBeGreaterThan(BOSSES.dag.hpBase);
+    // Koruyucu Dev etsiz bir iskelettir ve dört ayak üstünde yürür.
+    expect(BOSSES.kemik.name).toBe('Koruyucu Dev');
+    expect(BOSSES.kemik.look?.skeleton).toBeDefined();
+    expect(BOSSES.kemik.crawl).toBe(true);
     expect(BOSSES.yuruyen.hpBase).toBeLessThan(BOSSES.muazzam.hpBase);
     expect(BOSSES.yuruyen.napeCuts).toBeLessThan(BOSSES.muazzam.napeCuts);
     expect(CFG.march.chance).toBeGreaterThan(0);
