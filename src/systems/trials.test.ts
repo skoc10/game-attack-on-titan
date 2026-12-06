@@ -28,6 +28,8 @@ describe('büyük baskınlar', () => {
       expect(p.dmg).toBeGreaterThan(1);
     }
     expect(TRIAL_POWER.ofke.hp).toBeGreaterThan(TRIAL_POWER.kiz.hp);
+    // Dönüşümcüler olağanın en az iki buçuk katı canlıdır.
+    for (const k of ['kiz', 'kizHucum', 'zirhli', 'ofke'] as const) expect(TRIAL_POWER[k].hp).toBeGreaterThanOrEqual(2.5);
   });
 
   it('hedef sürede, düşmeden ve hasarsız bitiren tam puan alır', () => {
