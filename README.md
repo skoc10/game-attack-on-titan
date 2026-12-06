@@ -344,6 +344,10 @@ Tırmanıcı ve Sürü Devi iri doğmaz; diğerleri bazen türünün 1,35–1,8 
 
 ## Dönüşüm, buhar ve dönüşümcüler
 
+**Dönüşüm patlaması:** Her dönüşümde çevrene bir patlama yayılır; form ne kadar iriyse o kadar geniş ve sert (15 m'lik formda yaklaşık 38 m, 22 m'likte 47 m). Yakındaki devler hasar alır, savrulur ve sersemler. Muazzam Dev ve Dağ Devi'nde patlama devasadır (yaklaşık 185 m ve 230 m; yapıları da yıkar) ve dört dönüşümden birinde **dev patlama** olur: yarıçap 330–415 m'yi bulur, yani bir sur halkası kadar.
+
+**Dönüşümcü yemek:** Dev formundayken yendiğin bir düşman dönüşümcünün gövdesi erimeden (yaklaşık 7 saniye) yanına gidip `F`'ye basarsan onu yersin: dev barın dolar, 20 saniye boyunca darbelerin 1,5 kat sert vurur ve o formun iğnesinden bir tane daha kazanırsın (iğnesi olmayan formlarda +800 av puanı). Dost dönüşümcüler yenmez.
+
 **Dönüşüm:** `T`'ye basınca gökten zikzaklı bir yıldırım düşer, gök bir an aydınlanır. Dev buharın içinden yaklaşık bir saniyede büyüyerek yükselir, ardından göğsünü şişirip kükrer; bu sırada hareket edemez ve güç kullanamazsın. Ses katmanlıdır: çakma, gök gürültüsü, kabaran buhar, kalp atışı gibi gümbürtüler, çatırdayan et ve kemik, en sonda kükreyiş. Dönüştükten sonra devin ağzından sürekli duman sızar; her soluk verişte bir bulut çıkar, dinlenirken soluğu da duyulur.
 
 **Buhar (dev formunda `R`, dokunmatikte üst tuş):** gövdenin her yerinden 3,5 saniye kaynar buhar fışkırır. Dev boyunun 1,5 katı + 8 m içindeki devler haşlanır (merkeze yakın olan daha çok), geri itilir ve sersemler. 12 bar harcar, 9 saniyede bir kullanılır.

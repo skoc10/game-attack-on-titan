@@ -53,6 +53,7 @@ import { Menu } from './ui/menu';
 import { Minimap } from './ui/minimap';
 import { BigMap } from './ui/bigmap';
 import { March } from './world/march';
+import { blastRadius } from './systems/blast';
 import { Raid } from './world/raid';
 import { Breaker } from './world/breaker';
 import type { RaidId } from './data/raids';
@@ -581,6 +582,7 @@ export class Game {
         this.meter.addNeedle(id as TitanId);
         this.hud.banner(`${g.form.name.toLocaleUpperCase('tr')} DÜŞTÜ`, `${g.form.needle} senin — T ile bu deve dönüşebilirsin`);
       } else this.hud.banner(`${g.form.name.toLocaleUpperCase('tr')} DÜŞTÜ`, 'Dev barın doldu');
+      if (this.player.mode === 'titan' && !g.ally) this.hud.toast('Gövdesi erimeden yanına git ve F ile ye — gücü sana geçer');
     }
     if (g.type.kind === 'boss') {
       this.meter.value = this.meter.max;
@@ -801,8 +803,32 @@ export class Game {
     this.particles.burst(target, 40, 24, 1.3, 0x7d7564, def.radius * 2, 2, 2.4, 1.4);
     this.rings.spawn(p.x, p.y, p.z, 34 + def.height, def.color, 0.7);
     this.rings.spawn(p.x, p.y, p.z, 20, 0xffffff, 0.45);
+    // Dönüşüm patlaması: form ne kadar iriyse o kadar geniş ve sert; dev yıkıcılarda dev gibi, bazen sur boyunda.
+    const B = CFG.blast;
+    const mega = def.colossal !== undefined && Math.random() < B.megaChance;
+    const R = blastRadius(def.height, def.colossal !== undefined, mega);
+    const dmg = B.dmg + def.height * B.dmgPerM;
     for (const g of this.giants) {
-      if (g.alive && Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < 32) g.stun(2);
+      if (!g.alive || g.ally) continue;
+      const d = Math.hypot(g.pos.x - p.x, g.pos.z - p.z);
+      if (d > R + g.radius) continue;
+      g.titanHit(dmg * (1 - 0.7 * Math.min(1, d / R)), this, def.colossal !== undefined, p, true, { push: 6 });
+      if (g.alive) g.stun(g.heavy ? B.stun * 0.5 : B.stun);
+    }
+    this.audio.explosion(p.x, p.z);
+    this.rings.spawn(p.x, p.y, p.z, R, 0xffe2a0, 0.9);
+    this.rings.spawn(p.x, p.y, p.z, R * 0.6, 0xffffff, 0.6);
+    const n = Math.min(260, Math.round(R * 1.6));
+    this.particles.burst(target, n, R * 0.9, 1.4, 0xffb04a, R * 0.15, 4, 2 + R * 0.02);
+    this.smoke.burst(target, Math.min(90, Math.round(R * 0.6)), R * 0.5, 3, 0xd8d2c8, R * 0.3, 5, 3 + R * 0.04, 2);
+    if (def.colossal) {
+      this.demolition.smash(p.x, p.z, R * 0.5, p);
+      this.shakeCam(mega ? 2.6 : 1.8);
+      if (mega) {
+        this.rings.spawn(p.x, p.y + 20, p.z, R * 0.8, 0xff7a4a, 1.2);
+        this.hud.flash('#ffd9a0', 1, 1.1);
+        this.hud.callout('DEV PATLAMA');
+      }
     }
     this.storyEvent({ type: 'transform', form: def.id });
   }

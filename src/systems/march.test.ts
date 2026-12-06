@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CFG } from '../data/config';
 import { BOSSES } from '../enemies/giantTypes';
 import { clock, marchOutcome } from '../world/march';
+import { blastRadius } from './blast';
+import { FORMS } from '../data/titans';
 
 describe('Büyük Yürüyüş', () => {
   it('sonuç: oyuncu ölürse yenilgi, Koruyucu Dev ölürse zafer, süre dolarsa sağ kalma', () => {
@@ -39,5 +41,20 @@ describe('Büyük Yürüyüş', () => {
     expect(K.notice).toBeGreaterThan(0.5);
     expect(K.footSteam).toBeLessThan(BOSSES.muazzam.colossal!.aura);
     expect(K.steamMult).toBeGreaterThan(1);
+  });
+});
+
+describe('dönüşüm patlaması', () => {
+  it('form irileştikçe büyür; dev yıkıcılarda çok daha geniştir ve dev patlama sur boyunu bulur', () => {
+    const small = blastRadius(FORMS.ofke.height, false, false);
+    const big = blastRadius(FORMS.kaya.height, false, false);
+    const col = blastRadius(FORMS.muazzam.height, true, false);
+    const mega = blastRadius(FORMS.dag.height, true, true);
+    expect(big).toBeGreaterThanOrEqual(small);
+    expect(col).toBeGreaterThan(small * 3);
+    expect(mega).toBeGreaterThan(CFG.world.walls[0].r);
+    expect(CFG.blast.megaChance).toBeGreaterThan(0);
+    expect(CFG.blast.megaChance).toBeLessThan(1);
+    expect(CFG.devour.buff).toBeGreaterThan(1);
   });
 });
