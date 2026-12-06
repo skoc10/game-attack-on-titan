@@ -15,11 +15,14 @@ const W = CFG.world;
 const T = TRIAL_CFG;
 const v = new THREE.Vector3();
 
-/** Sığ Koy: dünyanın üstünde ayrı bir düzlük. */
+/** Göl: dünyanın üstünde ayrı bir vadi; ortasında sığ bir göl, kıyılarında ağaçlar. */
 const BAY_Y = 1500;
 const BAY_X = 2400;
 const BAY_Z = -2400;
-const SEA = 0xa9cfe0;
+const SEA = 0xbcd3dc;
+/** Gölün yarıçapları (x: en, z: boy). */
+const LAKE_X = 175;
+const LAKE_Z = 305;
 
 type Stage = 'prep' | 'fight' | 'second' | 'finale' | 'rest' | 'done';
 
@@ -60,11 +63,11 @@ export class Trials {
   private readonly list: Giant[] = [];
   private boss: Giant | null = null;
   private second: Giant | null = null;
-  /** Kız Dev çekildiğinde sahneden alınır; Öfke Devi düşünce geri döner. */
+  /** Kız Dev çekildiğinde sahneden alınır; Hücum Devi düşünce geri döner. */
   private bossHidden = false;
   private halfDone = false;
   result: TrialResult | null = null;
-  // Koy
+  // Göl
   inBay = false;
   private bay: THREE.Group | null = null;
   private ship: THREE.Group | null = null;
@@ -368,9 +371,9 @@ export class Trials {
       this.boss = this.shifter('avci', x, z, TRIAL_POWER.kiz);
       g.hud.banner('KIZ DEV', 'Olağandan güçlü — canını yarıya indir');
     } else if (def.kind === 'town') {
-      this.boss = this.shifter('ofke', 0, -40, TRIAL_POWER.ofke);
+      this.boss = this.shifter('haykiran', 0, -40, TRIAL_POWER.ofke);
       this.boss.townFree = true;
-      g.hud.banner('ÖFKE DEVİ SURUN İÇİNDE', 'Olağanın üç katı can, sert vurur — ensesine altı temiz kesik gerek');
+      g.hud.banner('HÜCUM DEVİ SURUN İÇİNDE', 'Olağanın üç katı can, sert vurur — ensesine altı temiz kesik gerek');
     } else if (def.kind === 'wall') {
       const R = W.walls[2].r;
       const a = this.outward;
@@ -385,34 +388,74 @@ export class Trials {
       g.hud.banner('MUAZZAM DEV GELİYOR', 'Topun başına geç (E) ve ateş et — canını yarıya indir');
     } else {
       this.spawnT = 4;
-      g.hud.banner('GEMİ YOLA ÇIKTI', 'Yeşil ışığa varana kadar gemiyi koru');
+      g.hud.banner('GEMİ YOLA ÇIKTI', 'Karşı kıyıdaki yeşil ışığa varana kadar gemiyi koru');
     }
   }
 
-  // ---------------------------------------------------------------- koy
+  // ---------------------------------------------------------------- göl
   private buildBay() {
     const group = new THREE.Group();
-    const bed = new THREE.Mesh(new THREE.CircleGeometry(1800, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xb9a77a }));
-    bed.receiveShadow = true;
-    group.add(bed);
-    const water = new THREE.Mesh(
-      new THREE.CircleGeometry(1800, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshLambertMaterial({ color: 0x1f6f9c, transparent: true, opacity: 0.8, depthWrite: false }),
-    );
+    const rnd = (k: number) => {
+      const x = Math.sin(k * 127.1 + 3.7) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    // Vadi tabanı: çayır; ortasında kumlu kıyısıyla sığ bir göl.
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(1800, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x5f8040 }));
+    ground.receiveShadow = true;
+    group.add(ground);
+    const disc = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2);
+    const sand = new THREE.Mesh(disc, new THREE.MeshLambertMaterial({ color: 0xbfae82 }));
+    sand.scale.set(LAKE_X + 14, 1, LAKE_Z + 14);
+    sand.position.y = 0.05;
+    sand.receiveShadow = true;
+    group.add(sand);
+    const water = new THREE.Mesh(disc, new THREE.MeshLambertMaterial({ color: 0x2a6f8f, transparent: true, opacity: 0.82, depthWrite: false }));
+    water.scale.set(LAKE_X, 1, LAKE_Z);
     water.position.y = 0.55;
     group.add(water);
-    // Kayalıklar: geminin yolunun iki yanında, kanca atılabilen sütunlar.
+    // Gölün içindeki kayalar ve kıyıdaki ağaçlar: kanca atılabilir.
     const rock = new THREE.MeshLambertMaterial({ color: 0x6f6a60, flatShading: true });
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 8; i++) {
       const side = i % 2 ? 1 : -1;
-      const h = 34 + ((i * 53) % 26);
-      const r = 4 + ((i * 31) % 4);
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r * 1.25, h, 7).translate(0, h / 2, 0), rock);
-      m.position.set(side * (48 + ((i * 47) % 60)), 0, -T.bay.len / 2 + (i + 0.5) * (T.bay.len / 16));
+      const h = 16 + rnd(i) * 16;
+      const r = 3 + rnd(i + 20) * 3;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 1.3, h, 7).translate(0, h / 2, 0), rock);
+      m.position.set(side * (45 + rnd(i + 40) * 55), 0, -T.bay.len / 2 + (i + 0.5) * (T.bay.len / 8));
       m.rotation.y = i * 1.7;
       m.castShadow = true;
       group.add(m);
       this.stacks.push(m);
+    }
+    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5a4028 });
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x2f5f2c, flatShading: true });
+    const trunkGeo = new THREE.CylinderGeometry(0.7, 1.1, 1, 7).translate(0, 0.5, 0);
+    const leafGeo = new THREE.ConeGeometry(1, 1, 8).translate(0, 0.5, 0);
+    for (let i = 0; i < 70; i++) {
+      const a = (i / 70) * Math.PI * 2 + rnd(i + 60) * 0.08;
+      const k = 1.12 + rnd(i + 80) * rnd(i + 90) * 0.9;
+      const h = 22 + rnd(i + 100) * 20;
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.scale.set(1 + h * 0.03, h * 0.5, 1 + h * 0.03);
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      leaf.scale.set(h * 0.26, h * 0.7, h * 0.26);
+      leaf.position.y = h * 0.32;
+      trunk.castShadow = leaf.castShadow = true;
+      tree.add(trunk, leaf);
+      tree.position.set(Math.sin(a) * (LAKE_X + 14) * k, 0, Math.cos(a) * (LAKE_Z + 14) * k);
+      group.add(tree);
+      this.stacks.push(tree);
+    }
+    // Vadiyi çeviren tepeler.
+    const hillMat = new THREE.MeshLambertMaterial({ color: 0x4a6a3c, flatShading: true });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + rnd(i + 200) * 0.2;
+      const d = 760 + rnd(i + 210) * 320;
+      const h = 130 + rnd(i + 220) * 170;
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(260 + rnd(i + 230) * 160, h, 9), hillMat);
+      hill.position.set(Math.sin(a) * d, h / 2 - 4, Math.cos(a) * d);
+      hill.rotation.y = rnd(i + 240) * 6;
+      group.add(hill);
     }
     // Gemi: tekne, güverte, direk ve yelken.
     const ship = new THREE.Group();
@@ -461,8 +504,8 @@ export class Trials {
     const fog = g.scene.fog as THREE.Fog;
     this.saved = { fog: fog.color.getHex(), near: fog.near, far: fog.far, mountains: g.world.mountains.visible, sky: g.world.sky.visible };
     fog.color.setHex(SEA);
-    fog.near = 260;
-    fog.far = 1300;
+    fog.near = 320;
+    fog.far = 1500;
     (g.scene.background as THREE.Color).setHex(SEA);
     g.world.mountains.visible = false;
     g.world.sky.visible = false;
@@ -536,7 +579,8 @@ export class Trials {
       const kinds: CommonKind[] = this.t > 70 ? ['normal', 'runner', 'leaper'] : ['normal', 'normal', 'runner'];
       for (let k = 0; k < B.perWave; k++) {
         const side = Math.random() < 0.5 ? -1 : 1;
-        const x = BAY_X + side * (110 + Math.random() * 50);
+        // Devler kıyıdan göle girer.
+        const x = BAY_X + side * (LAKE_X + 15 + Math.random() * 40);
         const z = Math.min(end + 40, this.shipZ + 40 + Math.random() * 90);
         const gi = new Giant(GIANT_TYPES[kinds[Math.floor(Math.random() * kinds.length)]], x, z, g);
         g.giants.push(gi);
@@ -554,7 +598,7 @@ export class Trials {
       this.boss = gi;
       g.hud.banner('ZIRHLI DEV', 'Gemiyi batırmaya geliyor — onu gemiden uzak tut');
     }
-    // Oyuncu koydan çok uzaklaşamaz.
+    // Oyuncu gölden çok uzaklaşamaz.
     const p = g.player.pos;
     const dx = p.x - BAY_X;
     const dz = p.z - BAY_Z;
@@ -648,7 +692,7 @@ export class Trials {
     if (!b) return;
     if (def.kind === 'duel') {
       if (this.stage === 'fight' && (!b.alive || b.hp <= b.maxHp * 0.5)) {
-        // Kız Dev yarı canda çekilir; yerine Öfke Devi gelir.
+        // Kız Dev yarı canda çekilir; yerine Hücum Devi gelir.
         this.stage = 'second';
         if (b.alive) {
           this.bossHidden = true;
@@ -659,8 +703,8 @@ export class Trials {
           g.smoke.burst(v.copy(b.pos).setY(b.pos.y + b.h * 0.5), 30, 12, 4, 0xe8e8e8, 8, 3, 8, 2);
         }
         const [x, z] = this.spot(70, 100);
-        this.second = this.shifter('ofke', x, z, TRIAL_POWER.kizOfke);
-        g.hud.banner('ÖFKE DEVİ', b.alive ? 'Kız Dev çekildi — önce bunu indir' : 'Kız Dev düştü — şimdi bunu indir');
+        this.second = this.shifter('haykiran', x, z, TRIAL_POWER.kizHucum);
+        g.hud.banner('HÜCUM DEVİ', b.alive ? 'Kız Dev çekildi — önce bunu indir' : 'Kız Dev düştü — şimdi bunu indir');
       } else if (this.stage === 'second' && this.second && !this.second.alive) {
         if (!this.bossHidden) this.finish(true);
         else {
@@ -678,10 +722,10 @@ export class Trials {
       return;
     }
     if (def.kind === 'wall' && !this.halfDone && b.alive && b.hp <= b.maxHp * 0.5) {
-      // Yarı can: dev barı dolar; iğnesi olmayana bir Öfke iğnesi verilir.
+      // Yarı can: dev barı dolar; iğnesi olmayana bir Hücum iğnesi verilir.
       this.halfDone = true;
       g.meter.value = g.meter.max;
-      if (!g.meter.canTransform()) g.meter.addNeedle('ofke');
+      if (!g.meter.canTransform()) g.meter.addNeedle('haykiran');
       g.hud.banner('CANI YARIYA İNDİ', 'Dev barın doldu — T ile deve dönüş, surdan atla ve işini bitir');
       g.audio.awaken();
     }
