@@ -244,26 +244,12 @@ export class Trials {
       this.outward = Math.atan2(best.x, best.z);
       this.site.set(Math.sin(this.outward) * R, W.wallH, Math.cos(this.outward) * R);
       this.place(this.site.x - Math.sin(this.outward) * 2, W.wallH + 1, this.site.z - Math.cos(this.outward) * 2, this.outward);
-    } else if (def.kind === 'town') {
-      // Taç Suru'nun içi: şehrin güney meydanı.
+    } else {
+      // Taç Suru'nun içi: sürü, Kız Dev ve Hücum Devi baskınları şehirde geçer.
       this.outward = Math.PI;
       this.site.set(0, g.world.heightAt(0, 0), 0);
       const sp = CFG.player.spawn;
       this.place(sp.x, g.world.heightAt(sp.x, sp.z) + 1, sp.z, Math.PI);
-    } else {
-      // Açık ova: Taç Suru ile Demir Sur arasında, dev durabilecek bir yer.
-      const a = Math.PI * 0.3;
-      let x = Math.sin(a) * 900;
-      let z = Math.cos(a) * 900;
-      for (let k = 0; k < 40 && !spawnable(x, z, 120, 90); k++) {
-        const r = 760 + ((k * 37) % 300);
-        const aa = a + (k % 2 ? 1 : -1) * k * 0.03;
-        x = Math.sin(aa) * r;
-        z = Math.cos(aa) * r;
-      }
-      this.outward = Math.atan2(x, z);
-      this.site.set(x, g.world.heightAt(x, z), z);
-      this.place(x, this.site.y + 1, z, this.outward);
     }
     // Çevrede kendiliğinden dolaşan devler kaldırılır: yalnızca baskının devleri gelecek.
     for (let i = g.giants.length - 1; i >= 0; i--) {
@@ -299,8 +285,7 @@ export class Trials {
     if (!this.active || !this.def) return null;
     if (this.inBay) return [BAY_X + 14, BAY_Y + 1, this.shipZ - 6];
     if (this.def.kind === 'wall') return [this.site.x - Math.sin(this.outward) * 2, W.wallH + 1, this.site.z - Math.cos(this.outward) * 2];
-    if (this.def.kind === 'town') return [CFG.player.spawn.x, this.game.world.heightAt(CFG.player.spawn.x, CFG.player.spawn.z) + 1, CFG.player.spawn.z];
-    return [this.site.x, this.site.y + 1, this.site.z];
+    return [CFG.player.spawn.x, this.game.world.heightAt(CFG.player.spawn.x, CFG.player.spawn.z) + 1, CFG.player.spawn.z];
   }
 
   onPlayerDied() {
@@ -327,20 +312,23 @@ export class Trials {
     const gi = new Giant({ ...base, hpBase: base.hpBase * pow.hp, dmg: base.dmg * pow.dmg, napeCuts: pow.cuts }, x, z, g, f);
     gi.yaw = Math.atan2(g.player.pos.x - x, g.player.pos.z - z);
     g.giants.push(gi);
+    gi.townFree = !this.inBay;
     g.strikeAt(x, gi.pos.y, z, f.height, f.color);
     return this.enlist(gi);
   }
 
+  /** Şehrin içinde, oyuncuya `min`–`max` metre uzakta bir yer. */
   private spot(min: number, max: number) {
-    const s = this.site;
-    for (let k = 0; k < 40; k++) {
-      const a = this.outward + (Math.random() - 0.5) * (k < 15 ? 2.4 : Math.PI * 2);
-      const d = min + Math.random() * (max - min);
-      const x = s.x + Math.sin(a) * d;
-      const z = s.z + Math.cos(a) * d;
-      if (spawnable(x, z, 40, 30)) return [x, z];
+    const p = this.game.player.pos;
+    for (let k = 0; k < 60; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 225;
+      const x = Math.sin(a) * r;
+      const z = Math.cos(a) * r;
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d >= min && d <= max) return [x, z];
     }
-    return [s.x + Math.sin(this.outward) * min, s.z + Math.cos(this.outward) * min];
+    return [0, 60];
   }
 
   private spawnPack(i: number) {
@@ -350,9 +338,11 @@ export class Trials {
       const gi = new Giant(GIANT_TYPES[kind], cx + Math.sin(k * 2.1) * 14, cz + Math.cos(k * 2.1) * 14, g);
       g.giants.push(gi);
       this.enlist(gi);
+      gi.townFree = true;
       // Sürü oyuncunun bulunduğu yere yürür; yaklaşınca onu fark eder.
-      gi.raid = { x: this.site.x, z: this.site.z, r: 10, siege: false, march: true };
-      gi.yaw = Math.atan2(this.site.x - gi.pos.x, this.site.z - gi.pos.z);
+      const pp = g.player.pos;
+      gi.raid = { x: pp.x, z: pp.z, r: 10, siege: false, march: true };
+      gi.yaw = Math.atan2(pp.x - gi.pos.x, pp.z - gi.pos.z);
     });
     g.hud.banner(`SÜRÜ ${i + 1}/${PACKS.length}`, `${PACKS[i].length} dev geliyor`);
     g.audio.giant('shriek', 14, cx, cz, 3);
@@ -369,15 +359,15 @@ export class Trials {
     } else if (def.kind === 'duel') {
       const [x, z] = this.spot(90, 120);
       this.boss = this.shifter('avci', x, z, TRIAL_POWER.kiz);
-      g.hud.banner('KIZ DEV', 'Olağandan güçlü — canını yarıya indir');
+      g.hud.banner('KIZ DEV SURUN İÇİNDE', 'Aşırı güçlü — canını yarıya indir');
     } else if (def.kind === 'town') {
       this.boss = this.shifter('haykiran', 0, -40, TRIAL_POWER.ofke);
-      this.boss.townFree = true;
-      g.hud.banner('HÜCUM DEVİ SURUN İÇİNDE', 'Olağanın üç katı can, sert vurur — ensesine altı temiz kesik gerek');
+      g.hud.banner('HÜCUM DEVİ SURUN İÇİNDE', 'Olağanın beş katı can, çok sert vurur — ensesine sekiz temiz kesik gerek');
     } else if (def.kind === 'wall') {
       const R = W.walls[2].r;
       const a = this.outward;
-      const gi = new Giant({ ...BOSSES.yikici, name: 'Muazzam Dev' }, Math.sin(a) * (R + T.wall.dist), Math.cos(a) * (R + T.wall.dist), g);
+      const M = TRIAL_POWER.muazzam;
+      const gi = new Giant({ ...BOSSES.yikici, name: 'Muazzam Dev', hpBase: BOSSES.yikici.hpBase * M.hp, dmg: BOSSES.yikici.dmg * M.dmg, napeCuts: M.cuts }, Math.sin(a) * (R + T.wall.dist), Math.cos(a) * (R + T.wall.dist), g);
       g.giants.push(gi);
       this.enlist(gi);
       const stand = R + HALF_T + gi.bodyR + 2;
@@ -609,6 +599,15 @@ export class Trials {
     }
   }
 
+  /** Verilen noktaya en yakın sur parçası; kapıların ve kapı kasabalarının olduğu dört yönden uzak tutulur. */
+  private wallPoint(x: number, z: number, R: number) {
+    let a = Math.atan2(x, z);
+    const q = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
+    const off = a - q;
+    if (Math.abs(off) < 0.5) a = q + (off < 0 ? -0.5 : 0.5);
+    return [Math.sin(a) * R, Math.cos(a) * R];
+  }
+
   /** Baskındaki dev yumruğunu indirdi: gemi ya da sur hasar alır. */
   smash(gi: Giant) {
     if (!this.active || gi.tag !== 'trial' || !gi.raid) return;
@@ -692,31 +691,30 @@ export class Trials {
     if (!b) return;
     if (def.kind === 'duel') {
       if (this.stage === 'fight' && (!b.alive || b.hp <= b.maxHp * 0.5)) {
-        // Kız Dev yarı canda çekilir; yerine Hücum Devi gelir.
+        // Kız Dev yarı canda sura koşup tırmanır; yerine Hücum Devi gelir.
         this.stage = 'second';
         if (b.alive) {
           this.bossHidden = true;
-          const i = g.giants.indexOf(b);
-          if (i >= 0) g.giants.splice(i, 1);
-          b.body.root.visible = false;
-          g.strikeAt(b.pos.x, b.pos.y, b.pos.z, b.h, 0xffe9a0);
-          g.smoke.burst(v.copy(b.pos).setY(b.pos.y + b.h * 0.5), 30, 12, 4, 0xe8e8e8, 8, 3, 8, 2);
+          const [wx, wz] = this.wallPoint(b.pos.x, b.pos.z, W.walls[0].r);
+          b.climbWall(wx, wz, W.wallH);
         }
-        const [x, z] = this.spot(70, 100);
+        const [x, z] = this.spot(70, 110);
         this.second = this.shifter('haykiran', x, z, TRIAL_POWER.kizHucum);
-        g.hud.banner('HÜCUM DEVİ', b.alive ? 'Kız Dev çekildi — önce bunu indir' : 'Kız Dev düştü — şimdi bunu indir');
+        g.hud.banner('HÜCUM DEVİ', b.alive ? 'Kız Dev sura tırmandı — önce bunu indir' : 'Kız Dev düştü — şimdi bunu indir');
       } else if (this.stage === 'second' && this.second && !this.second.alive) {
         if (!this.bossHidden) this.finish(true);
         else {
           this.stage = 'finale';
           this.bossHidden = false;
-          const [x, z] = this.spot(60, 90);
-          b.pos.set(x, g.world.heightAt(x, z), z);
-          b.body.root.visible = true;
-          g.giants.push(b);
-          b.alert();
-          g.strikeAt(x, b.pos.y, z, b.h, 0xffe9a0);
-          g.hud.banner('KIZ DEV GERİ DÖNDÜ', 'Canının yarısı kaldı — işini bitir');
+          // Surdan aşağı, şehrin içine atlar.
+          const k = (W.walls[0].r - 55) / (Math.hypot(b.pos.x, b.pos.z) || 1);
+          const x = b.perch ? b.perch.x * ((W.walls[0].r - 55) / W.walls[0].r) : b.pos.x * k;
+          const z = b.perch ? b.perch.z * ((W.walls[0].r - 55) / W.walls[0].r) : b.pos.z * k;
+          b.descend(x, z);
+          g.audio.stomp(1.3);
+          g.shakeCam(0.8);
+          g.smoke.burst(v.set(x, b.pos.y + 2, z), 26, 12, 3, 0x9a948a, 8, 2, 8, 2);
+          g.hud.banner('KIZ DEV SURDAN İNDİ', 'Canının yarısı kaldı — işini bitir');
         }
       } else if (this.stage === 'finale' && !b.alive) this.finish(true);
       return;

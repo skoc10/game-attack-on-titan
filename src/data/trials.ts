@@ -29,7 +29,7 @@ export const TRIALS: TrialDef[] = [
     kind: 'field',
     diff: 1,
     label: 'EN KOLAY',
-    desc: 'Üç sürü art arda gelir; her sürüde 2–3 dev var. Hepsini indir.',
+    desc: 'Taç Suru’nun içine üç sürü art arda girer; her sürüde 2–3 dev var. Hepsini indir.',
     par: 150,
     base: 1000,
     coins: 500,
@@ -42,8 +42,8 @@ export const TRIALS: TrialDef[] = [
     kind: 'duel',
     diff: 2,
     label: 'KOLAY',
-    desc: 'Kız Dev’le dövüş. Canı yarıya inince çekilir ve Hücum Devi gelir; onu indir, sonra Kız Dev’in kalan canını bitir.',
-    par: 210,
+    desc: 'Taç Suru’nun içinde Kız Dev’le dövüş. Canı yarıya inince sura tırmanır ve Hücum Devi gelir; onu indir, sonra surdan inen Kız Dev’in kalan canını bitir.',
+    par: 300,
     base: 1600,
     coins: 900,
     xp: 700,
@@ -69,7 +69,7 @@ export const TRIALS: TrialDef[] = [
     diff: 4,
     label: 'ZOR',
     desc: 'Surun tepesinden toplarla dev yıkıcıyı döv. Canı yarıya inince dev barın dolar: deve dönüş ve işini bitir.',
-    par: 240,
+    par: 300,
     base: 3000,
     coins: 1800,
     xp: 1500,
@@ -81,8 +81,8 @@ export const TRIALS: TrialDef[] = [
     kind: 'town',
     diff: 5,
     label: 'EN ZOR',
-    desc: 'Hücum Devi Taç Suru’nun içine girdi. Olağandan çok daha güçlü; şehrin ortasında onu indir.',
-    par: 240,
+    desc: 'Hücum Devi Taç Suru’nun içine girdi. Aşırı güçlü; şehrin ortasında onu indir.',
+    par: 330,
     base: 4200,
     coins: 2600,
     xp: 2200,
@@ -100,12 +100,13 @@ export const PACKS: CommonKind[][] = [
   ['normal', 'armored', 'leaper'],
 ];
 
-/** Baskın devlerinin olağana göre gücü: can ve vuruş çarpanı, ense kesiği sayısı. */
+/** Baskın devlerinin (sıradan devler dışında) olağana göre gücü: can ve vuruş çarpanı, ense kesiği sayısı. */
 export const TRIAL_POWER = {
-  kiz: { hp: 1.6, dmg: 1.15, cuts: 4 },
-  kizHucum: { hp: 1.5, dmg: 1.2, cuts: 3 },
-  zirhli: { hp: 1.6, dmg: 1.2, cuts: 4 },
-  ofke: { hp: 3, dmg: 1.35, cuts: 6 },
+  kiz: { hp: 3, dmg: 1.5, cuts: 6 },
+  kizHucum: { hp: 2.5, dmg: 1.5, cuts: 5 },
+  zirhli: { hp: 3, dmg: 1.5, cuts: 6 },
+  muazzam: { hp: 1.8, dmg: 1.4, cuts: 8 },
+  ofke: { hp: 5, dmg: 1.8, cuts: 8 },
 } as const;
 
 export const TRIAL_CFG = {

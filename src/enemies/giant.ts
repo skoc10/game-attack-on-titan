@@ -55,6 +55,10 @@ export class Giant {
   tag = '';
   /** Şehre girebilir mi (Büyük Baskın'da surun içinde dövüşen dev). */
   townFree = false;
+  /** Baskın senaryosu: dev surun (x, z) noktasına koşar, tırmanır ve tepesinde bekler. */
+  perch: { x: number; z: number; top: number; phase: 'run' | 'up' | 'top' } | null = null;
+  /** Hasar almaz (surun tepesinde beklerken). */
+  immune = false;
   /** Oyuncu uzaklaşsa da kaldırılmaz (bölüm sonu devleri). */
   persistent = false;
   private attackCd = 0;
@@ -339,6 +343,61 @@ export class Giant {
     this.say('pain', 1.4);
     if (this.state === 'grab' || this.state === 'windup' || this.state === 'chase' || this.state === 'wander' || this.state === 'guard') this.stun(0.9);
     return true;
+  }
+
+  /** Sura koşup tırmanır ve tepesinde bekler; inene kadar hasar almaz. */
+  climbWall(x: number, z: number, top: number) {
+    if (this.state === 'grab') this.game.player.releaseGrab(this);
+    this.perch = { x, z, top, phase: 'run' };
+    this.immune = true;
+    this.state = 'chase';
+    this.stateT = 0;
+  }
+
+  /** Surdan iner: (x, z) noktasına atlar ve avına döner. */
+  descend(x: number, z: number) {
+    this.perch = null;
+    this.immune = false;
+    this.pos.set(x, this.game.world.heightAt(x, z), z);
+    this.state = 'chase';
+    this.stateT = 0;
+  }
+
+  private updatePerch(dt: number, game: Game) {
+    const P = this.perch!;
+    const dx = P.x - this.pos.x;
+    const dz = P.z - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    this.moving = false;
+    if (P.phase === 'run') {
+      this.yaw = Math.atan2(dx, dz);
+      const stop = this.radius + CFG.world.wallT / 2 + 1;
+      const s = Math.min(Math.max(0, d - stop), Math.max(26, this.type.speed * 2.4) * dt);
+      this.pos.x += (dx / (d || 1)) * s;
+      this.pos.z += (dz / (d || 1)) * s;
+      this.pos.y = game.world.heightAt(this.pos.x, this.pos.z);
+      this.moving = true;
+      this.phase += dt * 9;
+      if (d <= stop + 0.5) {
+        P.phase = 'up';
+        this.state = 'climb';
+        this.stateT = 0;
+        this.say('grunt', 2);
+      }
+    } else if (P.phase === 'up') {
+      this.pos.y += 17 * dt;
+      this.phase += dt * 8;
+      if (this.pos.y >= P.top) {
+        this.pos.set(P.x, P.top, P.z);
+        P.phase = 'top';
+        this.state = 'wander';
+        this.stateT = 0;
+        this.yaw += Math.PI;
+        game.audio.stomp(1);
+        this.say('growl', 2.5);
+      }
+    }
+    this.animate(dt, 0, 999);
   }
 
   /** Canını `k` katına çıkarır (baskın zorluğu); can yeniden dolar. */
@@ -701,7 +760,7 @@ export class Giant {
    * yerdeyken ya da zırh delen bir darbeyle kesilir.
    */
   hitNape(game: Game, bladeOk: boolean, armorBreak = false): NapeResult {
-    if (!this.alive) return 'none';
+    if (!this.alive || this.immune) return 'none';
     if (!this.napeOpen && !armorBreak) return 'blocked';
     if (!bladeOk) {
       if (this.state !== 'downed') this.stun(0.5);
@@ -722,7 +781,7 @@ export class Giant {
    * Zırhlı devlerin yüzü kapalıdır; kör dev yeniden kör edilemez.
    */
   hitEyes(bladeOk: boolean): EyeResult {
-    if (!this.alive || this.blindT > 0) return 'none';
+    if (!this.alive || this.immune || this.blindT > 0) return 'none';
     if (this.type.armored) return 'blocked';
     if (!bladeOk) return 'dull';
     const E = CFG.eyes;
@@ -737,7 +796,7 @@ export class Giant {
 
   /** Bacağa kılıç darbesi: yeterli kesik devi yere düşürür. */
   hitLeg(bladeOk: boolean, armorBreak = false): LegResult {
-    if (!this.alive || this.state === 'downed' || this.state === 'leap' || this.state === 'held') return 'none';
+    if (!this.alive || this.immune || this.state === 'downed' || this.state === 'leap' || this.state === 'held') return 'none';
     if (!bladeOk && !armorBreak) return 'dull';
     this.flash();
     this.legCuts -= armorBreak ? 99 : 1;
@@ -754,7 +813,7 @@ export class Giant {
    * tekme ya da seri bitirici gardı kırar ve devi sersemletir.
    */
   titanHit(dmg: number, game: Game, armorBreak: boolean, from: THREE.Vector3, quiet = false, hit: TitanHitOpts = {}): 'hit' | 'blocked' | 'none' {
-    if (!this.alive) return 'none';
+    if (!this.alive || this.immune) return 'none';
     if (this.state === 'held') {
       // Ağızdaki dev kaçamaz, savrulmaz: yalnızca can kaybeder.
       this.flash(0.12);
@@ -991,6 +1050,10 @@ export class Giant {
       // Ağızda: çabalar (bacakları tepinir); yerini taşıyan belirler.
       this.phase += dt * 9;
       this.animate(dt, 0, 0);
+      return;
+    }
+    if (this.perch) {
+      this.updatePerch(dt, game);
       return;
     }
     const p = game.player;

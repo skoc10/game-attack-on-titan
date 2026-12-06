@@ -554,13 +554,13 @@ Oyunda `O` tuşuyla (dokunmatikte **⚔ BASKINLAR** düğmesiyle) Büyük Baskı
 
 | # | Baskın | Zorluk | Ne olur |
 |---|--------|--------|---------|
-| 1 | Sürü Baskını | En kolay | Üç sürü art arda gelir, her sürüde 2–3 dev var. |
-| 2 | Kız Dev Baskını | Kolay | Kız Dev'in canı yarıya inince çekilir, Hücum Devi gelir; o düşünce Kız Dev yarı canla geri döner. |
+| 1 | Sürü Baskını | En kolay | Taç Suru'nun içine üç sürü art arda girer, her sürüde 2–3 dev var. |
+| 2 | Kız Dev Baskını | Kolay | Taç Suru'nun içinde geçer. Kız Dev'in canı yarıya inince sura tırmanır (orada hasar almaz), Hücum Devi gelir; o düşünce Kız Dev surdan inip yarı canla dövüşe döner. |
 | 3 | Zırhlı Dev Baskını | Orta | Gemi bir gölden geçip karşı kıyıdaki yeşil ışığa yol alır; önce sıradan devler, sonra Zırhlı Dev gemiye saldırır. Gemi batarsa kaybedilir. |
 | 4 | Muazzam Dev Baskını | Zor | Kalkan Suru'nun tepesinden toplarla dövülür; canı yarıya inince dev barı dolar ve deve dönüşülür. Sur yıkılırsa kaybedilir. |
-| 5 | Hücum Devi Baskını | En zor | Taç Suru'nun içinde, olağanın üç katı canlı Hücum Devi'yle dövüşülür. |
+| 5 | Hücum Devi Baskını | En zor | Taç Suru'nun içinde, olağanın beş katı canlı Hücum Devi'yle dövüşülür. |
 
-- Baskın devleri olağandan güçlüdür. Üç kez düşen baskını kaybeder.
+- Sürülerdeki sıradan devler dışındaki baskın devleri aşırı güçlüdür (olağanın 2,5–5 katı can, 1,4–1,8 katı vuruş). Üç kez düşen baskını kaybeder.
 - Puan: %40 bitirmek, %35 hız (hedef süreye göre), %25 korunan şeyin (gemi, sur) sağlamlığı; her düşüş %12 götürür.
 - Derece (S, A, B, C) av puanı ve XP ödülünü belirler; S üç, A iki, B ve C bir sandık verir.
 - Sandıklar (tahta, demir, altın) baskının zorluğuna göre gelir; içinden patlar mızrak, sargı, işaret fişeği, av puanı ve dev iğnesi çıkar. Altın sandıktan iğne mutlaka çıkar.
