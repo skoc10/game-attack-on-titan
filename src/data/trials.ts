@@ -42,7 +42,7 @@ export const TRIALS: TrialDef[] = [
     kind: 'duel',
     diff: 2,
     label: 'KOLAY',
-    desc: 'Kız Dev’le dövüş. Canı yarıya inince çekilir ve Öfke Devi gelir; onu indir, sonra Kız Dev’in kalan canını bitir.',
+    desc: 'Kız Dev’le dövüş. Canı yarıya inince çekilir ve Hücum Devi gelir; onu indir, sonra Kız Dev’in kalan canını bitir.',
     par: 210,
     base: 1600,
     coins: 900,
@@ -55,7 +55,7 @@ export const TRIALS: TrialDef[] = [
     kind: 'bay',
     diff: 3,
     label: 'ORTA',
-    desc: 'Sığ koyda bir gemi yeşil ışığa doğru yol alıyor. Önce sıradan devler, sonra Zırhlı Dev gemiyi batırmaya gelir. Gemiyi koru.',
+    desc: 'Bir gölden gemi geçiyor; karşı kıyıdaki yeşil ışığa varmalı. Önce sıradan devler, sonra Zırhlı Dev gemiyi batırmaya gelir. Gemiyi koru.',
     par: 170,
     base: 2200,
     coins: 1300,
@@ -77,11 +77,11 @@ export const TRIALS: TrialDef[] = [
   },
   {
     id: 'ofke',
-    name: 'Öfke Devi Baskını',
+    name: 'Hücum Devi Baskını',
     kind: 'town',
     diff: 5,
     label: 'EN ZOR',
-    desc: 'Öfke Devi Taç Suru’nun içine girdi. Olağandan çok daha güçlü; şehrin ortasında onu indir.',
+    desc: 'Hücum Devi Taç Suru’nun içine girdi. Olağandan çok daha güçlü; şehrin ortasında onu indir.',
     par: 240,
     base: 4200,
     coins: 2600,
@@ -103,7 +103,7 @@ export const PACKS: CommonKind[][] = [
 /** Baskın devlerinin olağana göre gücü: can ve vuruş çarpanı, ense kesiği sayısı. */
 export const TRIAL_POWER = {
   kiz: { hp: 1.6, dmg: 1.15, cuts: 4 },
-  kizOfke: { hp: 1.5, dmg: 1.2, cuts: 3 },
+  kizHucum: { hp: 1.5, dmg: 1.2, cuts: 3 },
   zirhli: { hp: 1.6, dmg: 1.2, cuts: 4 },
   ofke: { hp: 3, dmg: 1.35, cuts: 6 },
 } as const;
@@ -112,7 +112,7 @@ export const TRIAL_CFG = {
   lives: 3,
   prep: 6,
   rest: 5,
-  /** Koy: geminin yolu (m), hızı (m/sn), dev aralığı (sn) ve Zırhlı Dev'in geliş anı (sn). */
+  /** Göl: geminin yolu (m), hızı (m/sn), dev aralığı (sn) ve Zırhlı Dev'in geliş anı (sn). */
   bay: { len: 480, speed: 3.4, every: 16, perWave: 2, armoredAt: 45, hitSlow: 2.2 },
   /** Sur: yıkıcının her yumruğu surun sağlamlığından bu kadarını götürür. */
   wall: { hit: 0.02, dist: 260 },

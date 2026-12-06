@@ -6,7 +6,7 @@ import { betterBest, chestCount, gradeOf, rollChest, sanitizeTrials, trialReward
 const def = { base: 1000, par: 100, coins: 500, xp: 400 };
 
 describe('büyük baskınlar', () => {
-  it('zorluk sırasıyla dizilir: en kolay sürü, en zor Öfke Devi', () => {
+  it('zorluk sırasıyla dizilir: en kolay sürü, en zor Hücum Devi', () => {
     expect(TRIALS.map((t) => t.diff)).toEqual([1, 2, 3, 4, 5]);
     expect(TRIALS[0].id).toBe('suru');
     expect(TRIALS[TRIALS.length - 1].id).toBe('ofke');
@@ -22,7 +22,7 @@ describe('büyük baskınlar', () => {
     for (const p of PACKS) expect(p.length === 2 || p.length === 3).toBe(true);
   });
 
-  it('baskın devleri olağandan güçlüdür; en güçlüsü Öfke Devi baskınındaki', () => {
+  it('baskın devleri olağandan güçlüdür; en güçlüsü Hücum Devi baskınındaki', () => {
     for (const p of Object.values(TRIAL_POWER)) {
       expect(p.hp).toBeGreaterThan(1);
       expect(p.dmg).toBeGreaterThan(1);

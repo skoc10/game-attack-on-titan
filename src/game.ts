@@ -1100,7 +1100,7 @@ export class Game {
     const h = sdt / steps;
     for (let i = 0; i < steps; i++) this.player.step(h);
     // Buz Âlemi açıkken dünya donar: devler, at ve baskınlar kıpırdamaz.
-    // Sığ Koy'da da dünyanın geri kalanı bekler; yalnızca baskının devleri kıpırdar.
+    // Göl baskınında da dünyanın geri kalanı bekler; yalnızca baskının devleri kıpırdar.
     const bay = this.trials.inBay;
     const frozen = this.march.inRealm || bay;
     if (bay) for (const g of this.giants) if (g.tag === 'trial' || !g.alive) g.update(sdt, this);
