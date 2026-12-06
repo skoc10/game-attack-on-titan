@@ -572,12 +572,13 @@ export class Giant {
     if (!this.type.colossal || p.mode === 'titan') return false;
     const up = p.pos.y - this.pos.y;
     const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
-    return this.type.crawl ? up > this.h * 0.08 && d < this.h : up > this.h * 0.45 && d < this.bodyR + 10;
+    return this.type.crawl ? up > this.h * 0.04 && d < this.h * 1.1 : up > this.h * 0.4 && d < this.bodyR + 14;
   }
 
   /** Oyuncuya hasar: dev yıkıcı, üstüne çıkmış oyuncuyu ezemez, tekmeleyemez, buharıyla yakamaz. */
   private hurt(p: Player, dmg: number, from: THREE.Vector3, knock: number, pierce?: number) {
-    if (this.ridden(p)) return;
+    // Bir dev yıkıcının üstündeyken hiçbir dev (yanındaki öbür yürüyenler de) oyuncuya zarar veremez.
+    if (this.ridden(p) || p.ridingT > 0) return;
     p.takeHit(dmg, from, knock, pierce);
   }
 
@@ -618,7 +619,7 @@ export class Giant {
       game.hud.toast(`${this.type.name}'nin ayaklarının dibindesin — buharı yakıyor, çekil`);
     }
     for (const o of game.giants) {
-      if (o === this || !o.alive || o.heavy) continue;
+      if (o === this || !o.alive || o.heavy || (o.tag === 'march' && this.tag === 'march')) continue;
       if (Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z) < C.aura) o.titanHit(C.dps * 4, game, false, this.pos, true, { push: 2 });
     }
   }
@@ -642,7 +643,7 @@ export class Giant {
       else if (nearWall) this.hurt(p, dmg * 1.2, this.pos, 24);
     }
     for (const o of game.giants) {
-      if (o === this || !o.alive) continue;
+      if (o === this || !o.alive || (o.tag === 'march' && this.tag === 'march')) continue; // yürüyüştekiler birbirini ezmez
       if (Math.hypot(o.pos.x - fx, o.pos.z - fz) < C.kick) o.titanHit(dmg * 4, game, true, this.pos, true, { push: 8 });
     }
     game.demolition.smash(fx, fz, C.kick * 0.35, this.pos, true, false);
@@ -1021,7 +1022,10 @@ export class Giant {
     }
     if (this.lureT > 0) this.lureT -= dt;
     if (this.roarT > 0) this.roarFx(dt, game);
-    if (this.type.colossal) this.steamAura(dt, game);
+    if (this.type.colossal) {
+      this.steamAura(dt, game);
+      if (this.alive && this.ridden(game.player)) game.player.ridingT = 0.6;
+    }
     if (this.wallBlockT > 0) this.wallBlockT -= dt;
     if (this.type.crystal && !this.tether) this.tether = game.crystals.makeTether(this.pos.x + 12, this.pos.z + 12, this.type.crystal.tether);
     if (this.commandT > 0) {
