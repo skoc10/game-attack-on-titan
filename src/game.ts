@@ -774,7 +774,8 @@ export class Game {
       this.hud.toast(`Ganimet: +${CFG.crate.coins} av puanı`);
     } else {
       p.blades = p.maxBlades;
-      this.hud.toast('Yeni kılıçlar takıldı');
+      p.ammo = CFG.rifle.ammo;
+      this.hud.toast('Yeni kılıçlar ve mermi alındı');
     }
     this.npcs.emit({ type: 'crate', content: c.content });
     target.set(c.x, c.y + 1, c.z);

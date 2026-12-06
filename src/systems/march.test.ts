@@ -58,3 +58,25 @@ describe('dönüşüm patlaması', () => {
     expect(CFG.devour.buff).toBeGreaterThan(1);
   });
 });
+
+describe('yeni dövüş hareketleri', () => {
+  it('Koruyucu Dev canı yarıya inince muazzam forma geçer: daha yavaş, daha sert', () => {
+    expect(CFG.march.morphAt).toBe(0.5);
+    expect(CFG.march.morphSpeed).toBeLessThan(1);
+    expect(CFG.march.morphDmg).toBeGreaterThan(1);
+  });
+
+  it('yumruk yere serebilir, tüfeğin mermisi ve menzili vardır, Canavar Dev tırmanır', () => {
+    expect(CFG.knock.chance).toBeGreaterThan(0);
+    expect(CFG.knock.chance).toBeLessThan(1);
+    expect(CFG.knock.down).toBeGreaterThan(0);
+    expect(CFG.rifle.ammo).toBeGreaterThan(0);
+    expect(CFG.rifle.range).toBeGreaterThan(50);
+    expect(CFG.climb.speed).toBeGreaterThan(0);
+    expect(CFG.rally.dur).toBeGreaterThan(0);
+  });
+
+  it('Hücum Devi kendinden küçük devi ağzına alabilir', () => {
+    expect(FORMS.haykiran.carry).toBeDefined();
+  });
+});

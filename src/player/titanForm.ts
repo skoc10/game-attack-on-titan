@@ -119,6 +119,9 @@ export class TitanForm {
   private readonly boulderVel = new THREE.Vector3();
   private boulderAb: Extract<Ability, { kind: 'throw' }> | null = null;
 
+  /** Canavar Dev şu an sura tırmanıyor mu. */
+  climbing = false;
+
   constructor(private readonly game: Game) {
     const geo = new THREE.DodecahedronGeometry(2.4, 0);
     this.boulder = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x77736a, flatShading: true }));
@@ -714,6 +717,14 @@ export class TitanForm {
         g.shakeCam(ab.fill ? 1.4 : 1);
         this.ring(p, ab.radius * 0.8, H * 0.85, this.def.color);
         // Taç Soyu: kükreyiş (ışık ya da sis değil) bazen yanında dost dönüşümcüleri uyandırır.
+        if (this.def.id === 'coban') {
+          // Canavar Dev: kükreyişi yakındaki gizli dönüşümcü köylüleri uyandırır; hepsi baktığın deve saldırır.
+          const woke = g.villagers.rally(p.pos.x, p.pos.z, ab.radius);
+          const target = this.biteTarget(p, 8);
+          for (const a of g.blood.allies) a.order(target);
+          if (woke > 0) g.hud.banner('BUYRUK', `${woke} köylü deve dönüştü — senin için savaşacaklar`);
+          else if (g.blood.allies.length > 0) g.hud.toast(target ? `Emir verildi: ${target.type.name} hedefte` : 'Emir verildi: en yakın deve saldırın');
+        }
         if (ab.name.includes('Kükre')) {
           g.blood.onRoar();
           this.roarT = CFG.roar.titan;
@@ -1191,6 +1202,13 @@ export class TitanForm {
           this.landed();
           g.audio.hit();
           g.shakeCam(this.finisher ? 0.9 : 0.6);
+          // Sert yumruk devi yere serebilir: aparkat her zaman, sıradan yumruk ara sıra.
+          let floored = 0;
+          for (const gi of g.giants) {
+            if (!gi.alive || Math.hypot(gi.pos.x - cx, gi.pos.z - cz) > d.punch.range + gi.radius) continue;
+            if ((this.finisher || Math.random() < CFG.knock.chance * (d.height >= gi.h ? 1 : 0.4)) && gi.knockDown(CFG.knock.down)) floored++;
+          }
+          if (floored > 0) g.hud.callout('YERE SERİLDİ');
           // Yumruğun savrulduğu yönde bir darbe izi (aparkat yukarı doğru savrulur).
           v.set(cx, p.pos.y + d.height * 0.62, cz);
           look.set(Math.sin(p.faceYaw), this.finisher ? 0.8 : 0, Math.cos(p.faceYaw));
@@ -1245,10 +1263,14 @@ export class TitanForm {
         // Hedef bu arada uzaklaştıysa dişler boşa kapanır.
         if (gi && gi.alive && Math.hypot(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z) - gi.radius < (d.height * 0.55 + 2) * 1.5) {
           g.biteFx(v, p.faceYaw, d.height * 0.16 + 1, d.color);
-          gi.titanHit(d.punch.dmg * B.dmgMult * this.mult * this.melee(this.biteGuard), g, true, p.pos);
+          // F basılı tutuluyorsa dev ısırılıp öldürülmez, ağıza alınır (çiğnenir, bırakınca fırlatılır).
+          const grab = !!d.carry && g.input.down('KeyF') && gi.canBeHeld(d.height * d.carry.maxH);
+          if (grab) this.startCarry(gi);
+          else {
+            gi.titanHit(d.punch.dmg * B.dmgMult * this.mult * this.melee(this.biteGuard), g, true, p.pos);
+            if (d.carry && g.input.down('KeyF') && gi.alive) g.hud.toast(`${gi.type.name} ağzına sığmaz`);
+          }
           this.landed();
-          // F hâlâ basılıysa ısırılan dev ağıza alınır.
-          if (d.carry && g.input.down('KeyF') && gi.canBeHeld(d.height * d.carry.maxH)) this.startCarry(gi);
           if (!gi.alive) {
             g.meter.refund(B.refund);
             g.hud.toast(`Isırık — bar +${B.refund}`);

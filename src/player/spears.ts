@@ -13,7 +13,18 @@ interface Shot {
   vel: THREE.Vector3;
   alive: boolean;
   flown: number;
+  /** Saplandı mı; saplandıysa fitilin kalan süresi, saplandığı dev ve devin gövdesine göre yeri. */
+  stuck: boolean;
+  fuse: number;
+  gi: Giant | null;
+  local: THREE.Vector3;
+  /** Mızrağı oyuncunun koluna bağlayan pim ipi. */
+  cord: THREE.Line;
 }
+
+/** Saplanan mızrağın kendiliğinden patlamasına kalan süre (sn) ve ipin kopup pimi çektiği uzunluk (m). */
+export const FUSE = 7;
+export const CORD = 110;
 
 interface Blast {
   mesh: THREE.Mesh;
@@ -42,13 +53,15 @@ export function giantAxis(gi: Giant, a: THREE.Vector3, b: THREE.Vector3) {
 }
 
 /**
- * Patlar Mızrak: teçhizattan nişan alınan yöne fırlatılır; bir deve, yapıya ya da yere çarpınca patlar.
+ * Patlar Mızrak: teçhizattan nişan alınan yöne fırlatılır; bir deve, yapıya ya da yere saplanır ve arkasında bir ip bırakır.
+ * Q'ya yeniden basınca pim çekilir ve saplanan mızraklar patlar; ip çok gerilirse ya da fitil biterse kendiliğinden patlar.
  * Patlama enseye yakınsa zırhı delip öldürür, gövdeye yakınsa devi yere serer. Yakınında duran oyuncu da zarar görür.
  */
 export class Spears {
   cooldown = 0;
   private readonly shots: Shot[] = [];
   private readonly blasts: Blast[] = [];
+  private hintT = 0;
 
   constructor(scene: THREE.Scene) {
     const shaft = new THREE.CylinderGeometry(0.07, 0.07, 2.4, 6);
@@ -65,7 +78,11 @@ export class Spears {
       g.add(s, t);
       g.visible = false;
       scene.add(g);
-      this.shots.push({ mesh: g, vel: new THREE.Vector3(), alive: false, flown: 0 });
+      const cord = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0x1c1a18 }));
+      cord.frustumCulled = false;
+      cord.visible = false;
+      scene.add(cord);
+      this.shots.push({ mesh: g, vel: new THREE.Vector3(), alive: false, flown: 0, stuck: false, fuse: 0, gi: null, local: new THREE.Vector3(), cord });
     }
     const ball = new THREE.SphereGeometry(1, 16, 10);
     for (let i = 0; i < 4; i++) {
@@ -80,7 +97,10 @@ export class Spears {
   /** Mızrak fırlatır; atılamadıysa nedenini bildirir. */
   fire(game: Game) {
     const p = game.player;
-    if (this.cooldown > 0 || p.dead || p.mode === 'titan') return false;
+    if (p.dead || p.mode === 'titan') return false;
+    // Saplanmış mızrak varsa Q pimi çeker: hepsi birden patlar.
+    if (this.detonate(game)) return true;
+    if (this.cooldown > 0) return false;
     if (p.spears <= 0) {
       game.hud.toast('Mızrağın yok — sarı ışıklı sandık ya da köy ara');
       this.cooldown = 0.5;
@@ -102,6 +122,8 @@ export class Spears {
     for (let i = 0; i < 6; i++) game.smoke.emit(a.x, a.y, a.z, -b.x * (3 + i), -b.y * (3 + i) + 1, -b.z * (3 + i), 0.7 + i * 0.08, 0xd8d8d4, 1, 0.6, 1.4);
     shot.vel.copy(b).multiplyScalar(S.speed).addScaledVector(p.vel, 0.35);
     shot.alive = true;
+    shot.stuck = false;
+    shot.gi = null;
     shot.flown = 0;
     shot.mesh.visible = true;
     game.audio.spearFire();
@@ -110,10 +132,50 @@ export class Spears {
     return true;
   }
 
+  /** Pimi çeker: saplanmış bütün mızraklar patlar. Patlayan olduysa true döner. */
+  detonate(game: Game) {
+    let n = 0;
+    for (const s of this.shots) {
+      if (!s.alive || !s.stuck) continue;
+      this.boom(s, game);
+      n++;
+    }
+    if (n > 0) {
+      this.cooldown = Math.max(this.cooldown, 0.3);
+      game.hud.callout('PİM ÇEKİLDİ');
+    }
+    return n > 0;
+  }
+
+  /** Saplanmış, patlamayı bekleyen mızrak sayısı. */
+  get armed() {
+    return this.shots.filter((s) => s.alive && s.stuck).length;
+  }
+
+  private boom(s: Shot, game: Game) {
+    this.explode(s.mesh.position, game);
+    s.alive = false;
+    s.stuck = false;
+    s.gi = null;
+    s.mesh.visible = false;
+    s.cord.visible = false;
+  }
+
   update(dt: number, game: Game) {
     if (this.cooldown > 0) this.cooldown -= dt;
     for (const s of this.shots) {
       if (!s.alive) continue;
+      if (s.stuck) {
+        // Saplandığı devle birlikte taşınır; dev ölürse, fitil biterse ya da ip gerilirse patlar.
+        if (s.gi) s.gi.body.root.localToWorld(s.mesh.position.copy(s.local));
+        s.fuse -= dt;
+        const far = s.mesh.position.distanceTo(game.player.pos) > CORD;
+        if (s.fuse <= 0 || far || (s.gi && (!s.gi.alive || s.gi.gone)) || game.player.dead) {
+          if (far) game.hud.toast('İp gerildi — pim çekildi');
+          this.boom(s, game);
+        }
+        continue;
+      }
       const steps = 3;
       const h = dt / steps;
       for (let i = 0; i < steps && s.alive; i++) {
@@ -122,19 +184,40 @@ export class Spears {
         s.flown += s.vel.length() * h;
         const pos = s.mesh.position;
         const hit = this.touching(pos, game);
-        if (hit || s.flown > S.range || pos.y <= game.world.heightAt(pos.x, pos.z) + 0.15 || game.world.solidAt(pos.x, pos.y, pos.z, 0.1)) {
-          this.explode(pos, game);
-          s.alive = false;
-          s.mesh.visible = false;
+        if (s.flown > S.range) this.boom(s, game);
+        else if (hit || pos.y <= game.world.heightAt(pos.x, pos.z) + 0.15 || game.world.solidAt(pos.x, pos.y, pos.z, 0.1)) {
+          // Saplanır: patlamak için pimin çekilmesini bekler.
+          s.stuck = true;
+          s.fuse = FUSE;
+          s.gi = hit;
+          if (hit) hit.body.root.worldToLocal(s.local.copy(pos));
+          game.audio.hit();
+          game.particles.burst(pos, 10, 6, 0.3, 0xfff0a0, 0.5);
+          if (this.hintT <= 0) {
+            this.hintT = 20;
+            game.hud.toast('Mızrak saplandı — Q ile pimi çek ve patlat');
+          }
+          break;
         }
       }
-      if (s.alive) {
+      if (s.alive && !s.stuck) {
         b.copy(s.mesh.position).add(s.vel);
         s.mesh.lookAt(b);
         const p = s.mesh.position;
         game.particles.emit(p.x, p.y, p.z, (Math.random() - 0.5) * 2, 0.5, (Math.random() - 0.5) * 2, 0.5, 0xfff0a0, 2);
         game.particles.emit(p.x, p.y, p.z, 0, 0, 0, 0.9, 0x9a9a9a, 3);
       }
+    }
+    if (this.hintT > 0) this.hintT -= dt;
+    // Pim ipi: oyuncunun kolundan mızrağa uzanır.
+    for (const s of this.shots) {
+      s.cord.visible = s.alive;
+      if (!s.alive) continue;
+      game.player.spearOrigin(a);
+      const pos = s.cord.geometry.attributes.position as THREE.BufferAttribute;
+      pos.setXYZ(0, a.x, a.y, a.z);
+      pos.setXYZ(1, s.mesh.position.x, s.mesh.position.y, s.mesh.position.z);
+      pos.needsUpdate = true;
     }
     for (const bl of this.blasts) {
       if (!bl.mesh.visible) continue;
@@ -149,15 +232,15 @@ export class Spears {
     }
   }
 
-  private touching(pos: THREE.Vector3, game: Game) {
+  private touching(pos: THREE.Vector3, game: Game): Giant | null {
     for (const gi of game.giants) {
       if (!gi.alive) continue;
       const span = gi.h + 6;
       if (Math.abs(gi.pos.x - pos.x) > span || Math.abs(gi.pos.z - pos.z) > span) continue;
       giantAxis(gi, a, b);
-      if (segmentDistance(pos, a, b) < gi.radius * 1.15 + 0.3) return true;
+      if (segmentDistance(pos, a, b) < gi.radius * 1.15 + 0.3) return gi;
     }
-    return false;
+    return null;
   }
 
   private explode(at: THREE.Vector3, game: Game) {

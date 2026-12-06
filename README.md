@@ -565,3 +565,13 @@ Oyunda `O` tuşuyla (dokunmatikte **⚔ BASKINLAR** düğmesiyle) Büyük Baskı
 - Derece (S, A, B, C) av puanı ve XP ödülünü belirler; S üç, A iki, B ve C bir sandık verir.
 - Sandıklar (tahta, demir, altın) baskının zorluğuna göre gelir; içinden patlar mızrak, sargı, işaret fişeği, av puanı ve dev iğnesi çıkar. Altın sandıktan iğne mutlaka çıkar.
 - Devler ölürken artık kimi zaman sırtüstü, kimi zaman yana yatarak devrilir.
+
+## Yeni dövüş hareketleri
+
+- **Kapaklanma:** 5,5 m ve üstü devler, yaya oyuncu kollarının erişiminin biraz ötesindeyken öne doğru kapaklanır; altında kalan ağır hasar alır. Dev yaklaşık 3 saniye yerde kalır, ensesi açıktadır.
+- **Tüfek (`N`):** kılıçla tüfek arasında geçilir. Sol tık nişan çizgisindeki deve ateş eder (dev yoksa kanca atar): arkadan ense öldürür, önden göz kör eder, gövde kısa süre sersemletir. 12 mermi; kılıç yenilenen her yerde dolar.
+- **İpli yıldırım mızrağı (`Q`):** mızrak deve ya da yere saplanır, ipi oyuncuda kalır. `Q`'ya yeniden basınca pim çekilir ve patlar; 7 saniye beklenirse, ip 110 m'den fazla gerilirse ya da dev ölürse kendiliğinden patlar.
+- **Yumrukla yere serme:** dev formunda her yumruk %40 olasılıkla, seri sonu yumruğu her zaman devi 3 saniye yere serer.
+- **Ağza alma:** Hücum Devi formunda `F` basılı tutulursa ağza sığan dev zarar görmeden dişlerin arasında taşınır; tuş bırakılınca fırlatılır.
+- **Canavar Dev:** kükreyince yakındaki dönüşebilen köylüler 60 saniyeliğine deve dönüşüp müttefik olur ve gösterilen deve saldırır. Sura dayanıp `Space` basılı tutulursa surun üstüne tırmanır.
+- **Koruyucu Dev'in muazzam formu:** Büyük Yürüyüş'te canı yarıya inince 64 m'lik muazzam forma bürünür: daha yavaş yürür, daha sert vurur, surları yıkabilir; kalan canı ve ense kesikleri bitince yürüyüş kazanılır.

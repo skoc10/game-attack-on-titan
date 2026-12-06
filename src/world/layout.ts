@@ -252,6 +252,21 @@ export function wallPush(pos: { x: number; z: number }, radius: number, feetY: n
 }
 
 /** Nokta bir surun üstündeyse üst yüzey yüksekliği, değilse -Infinity. */
+/** Sura dayanmış bir gövdeyi en yakın sur parçasının orta çizgisine taşır (tepeye tırmanan dev için). */
+export function wallCentre(pos: { x: number; z: number }, reach: number) {
+  for (const a of ARCS) {
+    const dx = pos.x - a.cx;
+    const dz = pos.z - a.cz;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1e-6 || Math.abs(dist - a.r) > HALF_T + reach || !onArc(a, dx, dz)) continue;
+    const k = (a.r + (WALK_IN + WALK_OUT) / 2) / dist;
+    pos.x = a.cx + dx * k;
+    pos.z = a.cz + dz * k;
+    return true;
+  }
+  return false;
+}
+
 export function wallTopAt(x: number, z: number) {
   for (const a of ARCS) {
     const dx = x - a.cx;
