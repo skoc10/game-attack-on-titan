@@ -27,4 +27,13 @@ describe('Büyük Yürüyüş', () => {
     expect(CFG.march.chance).toBeLessThan(1);
     expect(CFG.march.reward.coins).toBeGreaterThan(CFG.march.survive.coins);
   });
+
+  it('dev yıkıcılar avını yalnızca gözünün önünde ve gecikmeyle görür; buharı ayak dibinde yakar', () => {
+    const K = CFG.colossus;
+    expect(K.eyeCone).toBeGreaterThan(0.2);
+    expect(K.eyeCone).toBeLessThan(Math.PI / 2);
+    expect(K.notice).toBeGreaterThan(0.5);
+    expect(K.footSteam).toBeLessThan(BOSSES.muazzam.colossal!.aura);
+    expect(K.steamMult).toBeGreaterThan(1);
+  });
 });

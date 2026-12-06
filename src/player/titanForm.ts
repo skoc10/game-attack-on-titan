@@ -70,8 +70,7 @@ export class TitanForm {
   private tether: Tether | null = null;
   private tetherWarnT = 0;
   private hammerMesh: THREE.Object3D | null = null;
-  /** Dev yıkıcı: buharın sıradaki yakışı ve ayak izine kalan yol. */
-  private auraT = 0;
+  /** Dev yıkıcı: ayak izine kalan yol. */
   private stepLeft = 0;
   /** Kükreyiş: kalan süre ve efekt zamanlayıcısı (önce nefes alır, sonra kükrer). */
   roarT = 0;
@@ -617,7 +616,7 @@ export class TitanForm {
       if (dist > R + gi.radius) continue;
       // Merkeze yakın olan daha çok haşlanır.
       const k = 1 - Math.min(0.6, dist / (R + gi.radius));
-      gi.titanHit(S.dps * S.tick * k, g, false, p.pos, true);
+      gi.titanHit(S.dps * S.tick * k * (d.colossal ? CFG.colossus.steamMult : 1), g, false, p.pos, true);
       gi.napeWorld(v);
       g.particles.emit(v.x, v.y, v.z, 0, 5, 0, 0.8, 0xffffff, 6, 2.4, 1.8);
     }
@@ -959,18 +958,7 @@ export class TitanForm {
     if (!C || this.emerging) return;
     const g = this.game;
     const d = this.def;
-    for (let i = 0; i < 2; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = d.radius * (0.6 + Math.random() * 0.8);
-      g.particles.emit(p.pos.x + Math.sin(a) * r, p.pos.y + d.height * (0.2 + Math.random() * 0.7), p.pos.z + Math.cos(a) * r, Math.sin(a) * 3, 4 + Math.random() * 4, Math.cos(a) * 3, 1.6, 0xe8e4dc, 0, 2 + d.height * 0.04, 1.2);
-    }
-    this.auraT -= dt;
-    if (this.auraT <= 0) {
-      this.auraT = 0.5;
-      for (const gi of g.giants) {
-        if (gi.alive && Math.hypot(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z) < C.aura) gi.titanHit(C.dps * 0.5, g, false, p.pos, true, { push: 2 });
-      }
-    }
+    // Buhar kendiliğinden çalışmaz: yalnızca R'ye basınca fışkırır (ve bu formda çok daha güçlüdür).
     const sp = Math.hypot(p.vel.x, p.vel.z);
     if (p.onGround && sp > 0.5) {
       this.stepLeft -= sp * dt;
