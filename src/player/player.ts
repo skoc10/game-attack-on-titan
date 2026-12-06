@@ -13,7 +13,7 @@ import { Grapple } from './grapple';
 import { TitanForm } from './titanForm';
 import { sightMult } from '../systems/inventory';
 import type { Interact } from '../systems/touchLayout';
-import { districtAt, wallBetween, wallPush } from '../world/layout';
+import { districtAt, wallBetween, wallCentre, wallPush } from '../world/layout';
 
 export type PlayerMode = 'foot' | 'mounted' | 'titan';
 
@@ -151,6 +151,13 @@ export class Player {
   invuln = 0;
   /** Bir dev yıkıcının üstünde durulduğu sürece (ve hemen sonrasında) sıfırdan büyük: devler zarar veremez, yakalayamaz. */
   ridingT = 0;
+  /** Silah: kılıç ya da tüfek (N ile değişir). Tüfek uzaktan enseye ve göze nişan alır; mermisi sınırlıdır. */
+  weapon: 'blade' | 'rifle' = 'blade';
+  ammo: number = CFG.rifle.ammo;
+  private rifleCd = 0;
+  private climbHintT = 0;
+  private bladeParts: THREE.Object3D[] = [];
+  private rifleParts: THREE.Object3D[] = [];
   private deadT = 0;
   private phase = 0;
   private puffT = 0;
@@ -258,12 +265,23 @@ export class Player {
       const fore = s < 0 ? b.foreL : b.foreR;
       rig.part(fore, GEO.taper, leather, 0.035, 0.05, 0.035, 0, -0.165, 0, false);
     }
+    this.bladeParts = [];
+    this.rifleParts = [];
     for (const hand of [b.handL, b.handR]) {
       rig.part(hand, GEO.box, leather, 0.014, 0.014, 0.07, 0, 0, 0.02, false); // kabza
-      rig.part(hand, GEO.box, iron, 0.05, 0.012, 0.012, 0, 0, 0.058, false); // balçak
-      rig.part(hand, GEO.box, steel, 0.008, 0.026, 0.5, 0, 0, 0.31, false);
-      rig.part(hand, GEO.box, rig.basic(0xffffff), 0.002, 0.004, 0.46, 0, -0.0125, 0.32, false); // keskin ağzın parıltısı
+      this.bladeParts.push(
+        rig.part(hand, GEO.box, iron, 0.05, 0.012, 0.012, 0, 0, 0.058, false), // balçak
+        rig.part(hand, GEO.box, steel, 0.008, 0.026, 0.5, 0, 0, 0.31, false),
+        rig.part(hand, GEO.box, rig.basic(0xffffff), 0.002, 0.004, 0.46, 0, -0.0125, 0.32, false), // keskin ağzın parıltısı
+      );
+      // Tüfek: kısa kundak, gövde ve namlu (kılıçların yerine görünür).
+      this.rifleParts.push(
+        rig.part(hand, GEO.box, leather, 0.022, 0.034, 0.12, 0, -0.012, -0.03, false),
+        rig.part(hand, GEO.box, iron, 0.024, 0.03, 0.16, 0, 0, 0.1, false),
+        rig.part(hand, GEO.box, iron, 0.012, 0.012, 0.34, 0, 0.006, 0.34, false),
+      );
     }
+    this.showWeapon();
     // Pelerin omuzdan menteşeli üç parça: hızlandıkça kalkar, alt parçalar dalga gibi kıvrılır.
     this.cloakMat = rig.toon(L.cloak);
     this.cloakMat.side = THREE.DoubleSide;
@@ -392,6 +410,7 @@ export class Player {
     this.hp = this.maxHp;
     this.gas = this.maxGas;
     this.blades = this.maxBlades;
+    this.ammo = CFG.rifle.ammo;
   }
 
   private wishDir(out: THREE.Vector3) {
@@ -534,12 +553,15 @@ export class Player {
     if (inp.pressed('KeyQ') && g.spears.fire(g) !== false) this.reveal();
     // İşaret fişeği ve beceri ağacından alınan etkin beceriler.
     if (inp.pressed('KeyJ')) g.flares.fire();
+    if (inp.pressed('KeyN')) this.swapWeapon();
     if (inp.pressed('KeyZ')) this.girdap();
     if (inp.pressed('KeyX')) this.dash();
     // G: iki yana birden kanca atar; basılı tuttukça iki halat da çeker.
     if (inp.pressed('KeyG')) this.fireTwin();
     // Sol tık: imlecin altında tutunacak yer varsa kanca atar; yakında dev varsa (ya da kanca atılamadıysa) kılıç savurur.
-    if (inp.mousePressed(0)) {
+    if (inp.mousePressed(0) && this.weapon === 'rifle' && this.shoot()) {
+      // Tüfek: nişangâhta dev varsa ateş eder (kanca atılmaz).
+    } else if (inp.mousePressed(0)) {
       let hooked = false;
       const hit = this.gas > 0 ? this.grapple.aim(g) : null;
       if (hit) {
@@ -1002,6 +1024,7 @@ export class Player {
     this.hp = this.maxHp;
     this.gas = this.maxGas;
     this.blades = this.maxBlades;
+    this.ammo = CFG.rifle.ammo;
     this.spears = Math.max(this.spears, CFG.spear.start);
     this.invuln = 2;
     g.meter.value = Math.floor(g.meter.value * 0.5);
@@ -1104,6 +1127,101 @@ export class Player {
     g.hud.toast(`${gi.type.name} kör oldu ve sersemledi — arkasına dolan, enseye vur!`);
   }
 
+  private showWeapon() {
+    for (const o of this.bladeParts) o.visible = this.weapon === 'blade';
+    for (const o of this.rifleParts) o.visible = this.weapon === 'rifle';
+  }
+
+  /** N: kılıç ile tüfek arasında geçer. */
+  swapWeapon() {
+    if (this.mode === 'titan' || this.dead) return;
+    this.weapon = this.weapon === 'blade' ? 'rifle' : 'blade';
+    this.showWeapon();
+    this.game.audio.pickup();
+    this.game.hud.toast(this.weapon === 'rifle' ? `Tüfek — ${this.ammo} mermi · nişangâhı devin ensesine ya da gözüne getir ve tıkla` : 'Kılıçlar çekildi');
+  }
+
+  /**
+   * Tüfekle ateş: nişan hattındaki ilk devi vurur. Enseye isabet temiz bir kesik sayılır, göze isabet kör eder,
+   * gövdeye isabet devi sendeletir. Nişanda dev yoksa false döner (tık kancaya gider).
+   */
+  private shoot() {
+    const g = this.game;
+    const R = CFG.rifle;
+    const o = g.camera.position;
+    const d = g.aimDir;
+    // Nişan hattına en yakın dev.
+    let best: Giant | null = null;
+    let bestT = Infinity;
+    for (const gi of g.giants) {
+      if (!gi.alive) continue;
+      tmp.set(gi.pos.x, gi.pos.y + gi.h * 0.5, gi.pos.z).sub(o);
+      const t = tmp.dot(d);
+      if (t < 2 || t > R.range + 30) continue;
+      // Gövde eksenine (dikey) en yakın geçiş: yatay sapma.
+      const px = o.x + d.x * t - gi.pos.x;
+      const pz = o.z + d.z * t - gi.pos.z;
+      const py = o.y + d.y * t - gi.pos.y;
+      if (Math.hypot(px, pz) > gi.radius * 1.5 + 1.2 || py < -2 || py > gi.h * 1.1) continue;
+      if (t < bestT) {
+        bestT = t;
+        best = gi;
+      }
+    }
+    if (!best || Math.hypot(best.pos.x - this.pos.x, best.pos.z - this.pos.z) > R.range) return false;
+    if (this.rifleCd > 0) return true;
+    if (this.ammo <= 0) {
+      this.rifleCd = 0.6;
+      g.hud.toast('Mermi bitti — ikmal noktası ya da kılıç sandığı bul (N: kılıca geç)');
+      return true;
+    }
+    this.ammo -= 1;
+    this.rifleCd = R.cd;
+    this.reveal();
+    this.faceYaw = Math.atan2(d.x, d.z);
+    const from = this.spearOrigin(new THREE.Vector3());
+    g.audio.spearFire();
+    g.shakeCam(0.25);
+    g.particles.burst(from, 12, 10, 0.25, 0xffd27a, 0.5);
+    // Nişan hattının enseye ve göze ne kadar yakın geçtiğine bakılır.
+    const near = (pt: THREE.Vector3) => {
+      const t = Math.max(0, (pt.x - o.x) * d.x + (pt.y - o.y) * d.y + (pt.z - o.z) * d.z);
+      return Math.hypot(o.x + d.x * t - pt.x, o.y + d.y * t - pt.y, o.z + d.z * t - pt.z);
+    };
+    const nape = best.napeWorld(new THREE.Vector3());
+    const eyes = best.eyesWorld(new THREE.Vector3());
+    const behind = !best.faces(this.pos.x, this.pos.z);
+    let at = nape;
+    if (near(nape) < best.napeRadius * 1.25 + 0.4 && (behind || best.state === 'downed')) this.afterShot(best.hitNape(g, true), nape, best);
+    else if (near(eyes) < best.eyeRadius * 1.3 + 0.4 && !behind) {
+      at = eyes;
+      const r = best.hitEyes(true);
+      if (r === 'blind') g.hud.toast(`${best.type.name} kör oldu`);
+      else if (r === 'blocked') g.audio.clang();
+    } else {
+      at = new THREE.Vector3(o.x + d.x * bestT, o.y + d.y * bestT, o.z + d.z * bestT);
+      best.stun(0.5);
+      g.audio.hit();
+    }
+    g.particles.burst(at, 16, 10, 0.5, 0xff5a4a, 0.8);
+    // Merminin izi.
+    for (let i = 1; i <= 8; i++) g.particles.emit(from.x + ((at.x - from.x) * i) / 8, from.y + ((at.y - from.y) * i) / 8, from.z + ((at.z - from.z) * i) / 8, 0, 0, 0, 0.25, 0xfff0c0, 0, 0.5, 0);
+    if (this.ammo === 3) g.hud.toast('Üç mermi kaldı');
+    return true;
+  }
+
+  private afterShot(res: NapeResult, at: THREE.Vector3, gi: Giant) {
+    const g = this.game;
+    if (res === 'blocked') {
+      g.audio.clang();
+      g.particles.burst(at, 16, 14, 0.4, 0xfff0b0, 0.5);
+      g.hud.toast('Zırh mermiyi tutmadı — önce bacaklarından düşür');
+    } else if (res === 'hit') {
+      g.audio.hit();
+      g.hud.toast(`${gi.type.name}: enseden vuruldu — devam et!`);
+    }
+  }
+
   private afterNape(res: NapeResult, at: THREE.Vector3, gi: Giant) {
     const g = this.game;
     if (res === 'none') return;
@@ -1141,6 +1259,7 @@ export class Player {
     const g = this.game;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.ridingT > 0) this.ridingT -= dt;
+    if (this.rifleCd > 0) this.rifleCd -= dt;
     if (this.revealT > 0) this.revealT -= dt;
     if (this.attackCd > 0) this.attackCd -= dt;
     if (this.abilityCd > 0) this.abilityCd -= dt;
@@ -1207,6 +1326,7 @@ export class Player {
     if (this.inTown) {
       this.hp = Math.min(this.maxHp, this.hp + 12 * dt);
       this.blades = this.maxBlades;
+    this.ammo = CFG.rifle.ammo;
     }
 
     if (this.mode === 'mounted') {
@@ -1332,13 +1452,34 @@ export class Player {
     // Çok büyük formlar ağaçları ezip geçer.
     // Sura karşı omuzlar ve kollarla birlikte gövde genişliği kadar itilir (kapıdan eğilerek geçer).
     const bodyW = Math.max(T.radius, T.height * 0.24);
-    const walled = wallPush(this.pos, bodyW, this.pos.y);
+    // Sur üstünde yürüyen dev korkulukların arasında, yürüme yolunda tutulur.
+    const onTop = this.pos.y >= CFG.world.wallH - 0.6;
+    const walled = wallPush(this.pos, onTop ? 0 : bodyW, this.pos.y);
     // Zırhlı Dev formunun hücumu halka surda gedik açar; gövde gedikten geçip koşusunu sürdürür.
     if (walled && T.id === 'koc' && this.titan.rushT > 0 && this.pos.y < CFG.world.wallH - 2) g.breaker.playerRam(this.pos.x, this.pos.z, bodyW + 2);
     if (g.world.resolve(this.pos, T.radius, T.height >= 20 ? BIG_COLLIDE : COLLIDE) || walled) {
       this.vel.x = (this.pos.x - px) / dt;
       this.vel.z = (this.pos.z - pz) / dt;
     }
+    // Canavar Dev sura tırmanır: sura dayanmışken Space basılı tutulursa pençeleriyle yukarı çıkar, tepesine geçer.
+    this.titan.climbing = !onTop && walled && T.id === 'coban' && g.input.down('Space');
+    if (this.titan.climbing) {
+      // Yerden kesilir: bu karede de yükselir ki zemin onu geri çekmesin.
+      this.pos.y += CFG.climb.speed * dt;
+      this.vel.y = CFG.climb.speed;
+      this.onGround = false;
+      this.titan.jumped = false;
+      if (this.climbHintT <= 0) g.hud.callout('TIRMANIYOR');
+      this.climbHintT = 1.5;
+      // Tepeye varınca bir kez surun üstüne, yürüme yolunun ortasına çıkar.
+      if (this.pos.y >= CFG.world.wallH - 0.7 && wallCentre(this.pos, bodyW + 1)) {
+        this.pos.y = CFG.world.wallH;
+        this.vel.set(0, 0, 0);
+        this.onGround = true;
+        this.titan.climbing = false;
+        g.hud.callout('SURUN ÜSTÜNDE');
+      }
+    } else if (this.climbHintT > 0) this.climbHintT -= dt;
     const gy = g.world.groundAt(this.pos.x, this.pos.z, this.pos.y);
     if (this.pos.y <= gy) {
       if (!this.onGround && this.titan.jumped && this.vel.y < -10) this.titan.slam(this);

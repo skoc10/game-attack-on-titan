@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { Giant } from '../enemies/giant';
+import { shifterType } from '../enemies/giantTypes';
 import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { angDiff } from '../core/rng';
 import { buildHumanoid, disposeHumanoid, type HairStyle, type Humanoid } from '../enemies/humanoid';
-import type { Giant } from '../enemies/giant';
 import { DISTRICTS, type Village } from './layout';
 import { rollTitan, TITANS, type TitanId } from '../data/titans';
 
@@ -244,6 +245,32 @@ export class Villagers {
     const gi = g.spawner.spawnShifter(id, pos.x, pos.z, g);
     gi.tag = '';
     g.hud.banner(`${TITANS[id].name.toLocaleUpperCase('tr')}`, 'Köylü bir dönüşümcüydü! Ensesini kesersen iğnesi senin');
+  }
+
+  /**
+   * Canavar Dev'in kükreyişi: `radius` içindeki gizli dönüşümcü köylüler deve dönüşür ve oyuncunun yanında savaşır.
+   * Kaç köylünün dönüştüğünü döner.
+   */
+  rally(x: number, z: number, radius: number) {
+    const g = this.game;
+    let n = 0;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const c = this.list[i];
+      if (!c.shifter) continue;
+      const pos = c.h.root.position;
+      if (Math.hypot(pos.x - x, pos.z - z) > radius) continue;
+      const form = TITANS[c.shifter];
+      const gi = new Giant(shifterType(form), pos.x, pos.z, g, form);
+      gi.ally = true;
+      gi.allyT = CFG.rally.dur;
+      gi.yaw = g.player.faceYaw;
+      g.blood.allies.push(gi);
+      g.strikeAt(pos.x, gi.pos.y, pos.z, form.height, form.color);
+      this.remove(c);
+      this.list.splice(i, 1);
+      n++;
+    }
+    return n;
   }
 
   private clearVillage(vl: Site) {

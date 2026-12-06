@@ -17,12 +17,14 @@ const CONTROLS: [string, string][] = [
   ['Shift', 'Koş · havada gaz itişi'],
   ['Space', 'Zıpla · kancadan fırla'],
   ['E', 'Kutu aç · ata bin/in · konuş'],
-  ['F', 'Atı çağır (dev formunda: ısır)'],
+  ['F', 'Atı çağır (dev formunda: ısır · Hücum Devi’nde basılı tut: devi ağzına al, bırakınca fırlat)'],
   ['R', 'Sınıf yeteneği (dev formunda: buhar — çevredeki devleri haşlar)'],
   ['G (basılı)', 'Çift kanca: sağa ve sola birden kanca at, iki halatla çekil'],
   ['G (dev formunda)', 'Gard: önden gelen darbeleri karşıla · gardda sol tık basılı: seri yumruk'],
   ['V (dev formunda)', 'Tekme: iter, sersemletir, gardı kırar, evleri yıkar'],
-  ['Q', 'Patlar mızrak fırlat (dev formunda: güç)'],
+  ['Q', 'İpli patlar mızrak fırlat; saplanınca yeniden Q: pimi çek, patlat (dev formunda: güç)'],
+  ['N', 'Kılıç / tüfek değiştir: tüfekle sol tık ateş eder (arkadan ense, önden göz)'],
+  ['Space (Canavar Dev)', 'Sura dayanıp basılı tut: surun üstüne tırman'],
   ['J', 'İşaret fişeği at: yandığı yere devler yürür'],
   ['K', 'Beceri ağacı (dev öldürerek kazanılan puanlarla)'],
   ['O', 'Büyük Baskınlar: puanlı baskın başlat (1–5), sandık aç (6)'],
@@ -269,6 +271,9 @@ export class Menu {
               <li><kbd>Q</kbd> ile <b>patlar mızrak</b> at: enseye yakın patlarsa zırhlıyı bile öldürür, gövdeye yakın patlarsa devi yere serer.</li>
               <li>Dev barı yarıyı geçince <kbd>T</kbd> ile deve dönüş. Bar <b>hareket ettikçe</b> yanar, yerinde durursan azalmaz; her güç bar harcar, <kbd>F</kbd> ile ısırırsın.</li>
               <li><b>Zırhlı Dev</b> formundayken <kbd>Q</kbd> hücumuyla sura toslarsan <b>surda gedik açarsın</b>; gedik bir süre sonra onarılır, o arada devler de geçebilir.</li>
+              <li><kbd>N</kbd> ile <b>tüfeğe</b> geç: arkadan enseye isabet öldürür, önden göze isabet kör eder. Mızrak devin üstüne saplanır ve ipi sende kalır; <kbd>Q</kbd>’ya yeniden basınca patlar.</li>
+              <li>İri devler <b>üstüne kapaklanır</b>: öne doğru devrildiğini görünce yana kaç; yere serilince ensesi açıkta kalır.</li>
+              <li>Dev formunda yumrukların devleri <b>yere serebilir</b>. <b>Canavar Dev</b> kükreyince yakındaki dönüşebilen köylüler deve dönüşüp buyruğuna girer; <kbd>Space</kbd> basılı tutarak sura tırmanır.</li>
               <li>Devler de <b>ısırır</b>: başını geri çekip çenesini açtığını görünce yana kaç.</li>
               <li><kbd>O</kbd> ile <b>Büyük Baskınlar</b> sayfasını aç: beş puanlı baskın var. Hızlı ve düşmeden bitirirsen daha yüksek derece, daha çok av puanı ve içinden eşya çıkan <b>sandık</b> kazanırsın.</li>
               <li>Her dev <b>av puanı</b> düşürür; puanla yeni karakter al. ★ işaretli karakterler bar <b>dolunca iğnesiz</b> kendi devine dönüşür.</li>

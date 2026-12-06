@@ -9,6 +9,7 @@ import type { NpcView } from './npcs';
 import { EDGE } from './layout';
 
 const M = CFG.march;
+const v = new THREE.Vector3();
 const REALM_Y = 1500;
 const REALM_R = 300;
 const ICE_FOG = 0x5f86a6;
@@ -49,6 +50,8 @@ export class March {
   private resultT = 0;
   private result: MarchEnd | null = null;
   private leader: Giant | null = null;
+  /** Koruyucu Dev canı yarıya inince muazzam forma büründü mü. */
+  private morphed = false;
   private readonly walkers: Giant[] = [];
   private group: THREE.Group | null = null;
   private guide: Humanoid | null = null;
@@ -268,6 +271,7 @@ export class March {
     const leader = new Giant(BOSSES.kemik, lx, lz, g);
     this.enlist(leader);
     this.leader = leader;
+    this.morphed = false;
     for (let i = 0; i < M.walkers; i++) {
       const side = (i - (M.walkers - 1) / 2) * M.spacing;
       const w = new Giant(BOSSES.yuruyen, lx + dx * 70 - dz * side, lz + dz * 70 + dx * side, g);
@@ -282,6 +286,38 @@ export class March {
     g.shakeCam(1.4);
     g.audio.roar();
     g.hud.banner('BÜYÜK YÜRÜYÜŞ', 'Koruyucu Dev ve ardındaki devler yürüyor — toplara geç, ensesine ulaş ya da kaç');
+  }
+
+  /**
+   * Koruyucu Dev'in canı yarıya indi: iskelet gövde buhara boğulur, içinden ayakta yürüyen muazzam bir dev çıkar.
+   * Yavaş yürür ama çok sert vurur; tekmesi surları yıkar.
+   */
+  private morph(old: Giant) {
+    const g = this.game;
+    const x = old.pos.x;
+    const z = old.pos.z;
+    const hp = old.hp;
+    const i = g.giants.indexOf(old);
+    if (i >= 0) g.giants.splice(i, 1);
+    old.dispose(g.scene);
+    const K = BOSSES.kemik;
+    const Y = BOSSES.yikici;
+    const gi = new Giant({ ...Y, name: 'Koruyucu Dev', hpBase: hp / CFG.giantPower.hp, hpPerM: 0, speed: Y.speed * M.morphSpeed, dmg: Y.dmg * M.morphDmg, aggro: K.aggro, napeCuts: 4, colossal: K.colossal, xp: K.xp }, x, z, g);
+    g.giants.push(gi);
+    this.enlist(gi);
+    this.leader = gi;
+    this.morphed = true;
+    g.strikeAt(x, gi.pos.y, z, gi.h, 0xfff0d0);
+    for (let k = 0; k < 6; k++) {
+      v.set(x + (Math.random() - 0.5) * 60, gi.pos.y + 10 + k * 9, z + (Math.random() - 0.5) * 60);
+      g.smoke.burst(v, 26, 20, 5, 0xf0e8dc, 14, 4, 14, 2.4);
+    }
+    g.rings.spawn(x, gi.pos.y, z, 140, 0xfff0d0, 1.2);
+    g.shakeCam(1.6);
+    g.audio.explosion(x, z);
+    g.audio.roar();
+    g.hud.flash('#fff4e0', 0.8, 0.9);
+    g.hud.banner('KORUYUCU DEV MUAZZAM FORMDA', 'Yavaş yürüyor ama çok sert vuruyor; surları yıkabilir — ensesine dört temiz kesik gerek');
   }
 
   private enlist(gi: Giant) {
@@ -395,6 +431,8 @@ export class March {
       this.alertT = 2;
       for (const gi of [this.leader, ...this.walkers]) if (gi?.alive) gi.alert();
     }
+    const l = this.leader;
+    if (l?.alive && !this.morphed && l.hp <= l.maxHp * M.morphAt) this.morph(l);
     const end = marchOutcome(this.leader?.alive ?? false, this.timeLeft, p.dead);
     if (end) this.finish(end);
   }

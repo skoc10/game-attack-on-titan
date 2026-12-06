@@ -63,7 +63,10 @@ export class Giant {
   persistent = false;
   private attackCd = 0;
   private leapCd = 2;
-  private attackKind: 'swipe' | 'stomp' | 'grab' | 'throw' | 'bite' | 'kick' | 'smash' | 'charge' | 'boulder' | 'shard' | 'command' | 'power' | 'wallkick' = 'swipe';
+  private attackKind: 'swipe' | 'stomp' | 'grab' | 'throw' | 'bite' | 'kick' | 'smash' | 'charge' | 'boulder' | 'shard' | 'command' | 'power' | 'wallkick' | 'dive' = 'swipe';
+  /** Kapaklanma: avının üstüne boylu boyunca atılır; bekleme süresi ve yerde kalma süresi (0: türün kendi süresi). */
+  private diveCd = 4 + Math.random() * 8;
+  private downFor = 0;
   /** Canavar Dev'in yeniden kükremesine kalan süre. */
   private commandCd = 8;
   /** Canavar Dev'in buyruğu altında kalan süre: avına koşar, hızlanır, kolay vazgeçmez. */
@@ -345,6 +348,21 @@ export class Giant {
     return true;
   }
 
+  /** Sert bir darbeyle yere serilir (ağır devler serilmez); `sec` sn yerde kalır. Serildiyse true döner. */
+  knockDown(sec: number) {
+    if (!this.alive || this.heavy || this.immune || this.perch) return false;
+    if (this.state === 'held' || this.state === 'leap' || this.state === 'climb' || this.state === 'downed' || this.state === 'dead') return false;
+    this.downFor = sec;
+    this.setState('downed');
+    this.say('pain', 1.2);
+    return true;
+  }
+
+  /** Dost dönüşümcüye emir: verilen deve saldırır (null: en yakın düşmanı kendi seçer). */
+  order(target: Giant | null) {
+    if (this.ally) this.allyTarget = target;
+  }
+
   /** Sura koşup tırmanır ve tepesinde bekler; inene kadar hasar almaz. */
   climbWall(x: number, z: number, top: number) {
     if (this.state === 'grab') this.game.player.releaseGrab(this);
@@ -564,6 +582,7 @@ export class Giant {
     const dist = Math.hypot(dx, dz);
     const reach = this.h * 0.45 + 2 + (t ? t.radius : 0);
     if (this.attackCd > 0) this.attackCd -= dt;
+    if (this.diveCd > 0) this.diveCd -= dt;
     let move = 0;
     if (this.state === 'windup') {
       if (this.stateT > 0.55) {
@@ -926,6 +945,19 @@ export class Giant {
     const titan = p.mode === 'titan';
     const dmg = (this.type.dmg + this.h * 1.2) * CFG.giantPower.dmg * (this.buffT > 0 ? 1.6 : 1);
     if (this.attackKind === 'power') return this.castPower(game, dmg, dist, dx, dz, titan);
+    if (this.attackKind === 'dive') {
+      // Gövde baktığı yöne doğru yere serilir: altında kalan ezilir; dev bir süre yerde kalır (ensesi açık).
+      this.diveCd = 9 + Math.random() * 6;
+      const fx = Math.sin(this.yaw);
+      const fz = Math.cos(this.yaw);
+      const along = dx * fx + dz * fz;
+      const side = Math.abs(dx * fz - dz * fx);
+      this.downFor = 2.8;
+      this.setState('downed');
+      this.impact(game, 0.7);
+      if (along > -1.5 && along < this.h * 0.98 && side < this.radius + 2 && dy < 4) this.hurt(p, dmg * 1.25, this.pos, 10);
+      return true;
+    }
     if (this.attackKind === 'throw') {
       // Kaya, oyuncunun birazdan olacağı yere atılır; düşeceği yer halkayla işaretlenir.
       this.handWorld(v);
@@ -1062,6 +1094,7 @@ export class Giant {
       if (this.slowT <= 0) this.marked = false;
     }
     if (this.attackCd > 0) this.attackCd -= dt;
+    if (this.diveCd > 0) this.diveCd -= dt;
     if (this.leapCd > 0) this.leapCd -= dt;
     if (this.guardCd > 0) this.guardCd -= dt;
     if (this.chargeCd > 0) this.chargeCd -= dt;
@@ -1291,6 +1324,13 @@ export class Giant {
             break;
           }
         }
+        // Kapaklanma: yaya avı yumruk erimine girmeden boyunun yettiği yerdeyse üstüne boylu boyunca atılır.
+        if (armed && !this.heavy && !this.type.crawl && !this.form && this.h >= 5.5 && this.diveCd <= 0 && this.attackCd <= 0 && p.mode === 'foot' && dy < 5 && dist > this.reach(titan) && dist < this.h * 0.95) {
+          this.attackKind = 'dive';
+          this.setState('windup');
+          this.say('growl', 1.4);
+          break;
+        }
         // Taşçı uzaktan atar: menzile girince durur, çok yaklaşılırsa yumrukla karşılar.
         const holds = armed && this.type.thrower === true && dist > 36 && dist < 125;
         if (dist > reach * 0.7 && !holds) move = speed * CFG.giantPace.chase * (this.type.sprinter && p.mode === 'mounted' ? CFG.huntress.mountedChase : 1);
@@ -1424,11 +1464,12 @@ export class Giant {
         if (this.stateT > this.stunDur) this.setState('chase');
         break;
       case 'downed':
-        if (this.stateT > this.type.downTime) this.setState('rising');
+        if (this.stateT > (this.downFor || this.type.downTime)) this.setState('rising');
         break;
       case 'rising':
         if (this.stateT > 1) {
           this.legCuts = this.type.legCuts;
+          this.downFor = 0;
           this.setState('chase');
         }
         break;

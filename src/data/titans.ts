@@ -259,7 +259,7 @@ export const TITANS: Record<TitanId, TitanDef> = {
     e: { kind: 'stun', name: 'Kükreme', cost: 5, cd: 60, radius: 80, stun: 4, fill: true, call: 450 },
     slam: { name: 'Ezme', cost: 9, radius: 15, dmg: 95 },
     onslaught: { melee: 1.3, guard: 1.5, block: 0.9, chain: 0.08, max: 6, hold: 4 },
-    carry: { maxH: 0.8, chomp: 0.7, dmg: 0.35, drain: 2, time: 8, throw: 24 },
+    carry: { maxH: 0.95, chomp: 0.7, dmg: 0.35, drain: 2, time: 8, throw: 24 },
     berserk: { at: 0.5, dmg: 1.4, speed: 0.75, move: 1.25, drain: 1.25 },
     weight: 8,
     // Ten sıradan devlerinki gibi baştan aşağı aynı renk; çatlak yok, yalnızca gözler parlar.

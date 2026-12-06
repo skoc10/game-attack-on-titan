@@ -59,6 +59,13 @@ export const CFG = {
   // Sur topları: surların üstünde aralıklarla durur. spacing/districtSpacing: halka surda ve kasaba surunda aralık (m),
   // speed/gravity: güllenin hızı ve düşüşü (menzil ≈ speed²/gravity), radius: patlama yarıçapı,
   // homing: güllenin kilitlendiği deve doğru yön düzeltmesi (m/sn²), arc: namlunun dışa bakan yönden en çok dönüşü (rad).
+  // knock: dev formundaki yumruğun devi yere serme olasılığı ve yerde kalma süresi. rally: Canavar Dev'in uyandırdığı köylülerin savaşma süresi.
+  // rifle: tüfek (N ile kılıç yerine): mermi, atış aralığı, menzil.
+  knock: { chance: 0.4, down: 3 },
+  rally: { dur: 60 },
+  // climb: Canavar Dev'in sura tırmanma hızı (m/sn).
+  climb: { speed: 15 },
+  rifle: { ammo: 12, cd: 0.9, range: 170 },
   cannon: { spacing: 110, districtSpacing: 70, speed: 110, gravity: 22, cooldown: 1.6, radius: 10, reach: 3.6, homing: 40, arc: 1.45, pivot: 2.5, lockAngle: 0.09 },
   // Billur koza: içindeyken hasar alınmaz, devler oyuncuyu göremez; süre dolunca kırılır ve çevreyi sersemletir.
   cocoon: { dur: 6, cooldown: 25, heal: 0.06, stunRadius: 16, stun: 2.5 },
@@ -106,7 +113,7 @@ export const CFG = {
   colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22, eyeCone: 0.55, notice: 1.6, footSteam: 12, steamMult: 2.5 },
   // Buz Âlemi ve Büyük Yürüyüş: dev formundan çıkınca âlemin açılma şansı, ilk açılış ve sonraki açılışlar için bekleme (sn);
   // yürüyüşün süresi (sn), Koruyucu Dev'ın doğduğu uzaklık (m), ardındaki dev sayısı ve aralarındaki mesafe; ödüller.
-  march: { chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 520, walkers: 6, spacing: 95, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
+  march: { morphAt: 0.5, morphSpeed: 0.7, morphDmg: 1.6, chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 520, walkers: 6, spacing: 95, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
   // Dev yıkıcıların görüşü ve buharı: avını yalnızca gözünün önündeki `eyeCone` radyanlık açıda ve `notice` sn baktıktan sonra fark eder;
   // buharı oyuncuyu yalnızca ayaklarının dibinde (gövde + `footSteam` m) yakar. Oyuncunun dev yıkıcı formunda buhar (R) `steamMult` kat güçlüdür.
   // Dönüşümcü yeme: dev formunda, yenilmiş bir dönüşümcünün gövdesi erimeden F ile yenir. Bar dolar, `dur` sn boyunca darbeler `buff` kat sert vurur;
