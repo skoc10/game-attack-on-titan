@@ -88,14 +88,18 @@ export class Spears {
     }
     const shot = this.shots.find((s) => !s.alive);
     if (!shot) return false;
+    // Mızrak koldaki kızağından çıkar: fırlatma hareketi yok, kol neredeyse oradan ateşlenir.
+    p.spearOrigin(a);
     p.spears -= 1;
     this.cooldown = S.cooldown;
     // Nişan: imlecin gösterdiği yüzey, yoksa bakış yönünde uzak bir nokta.
-    a.set(p.pos.x, p.pos.y + 1.3, p.pos.z);
     if (game.aim) b.copy(game.aim.point);
     else b.copy(game.camera.position).addScaledVector(game.aimDir, 140);
     b.sub(a).normalize();
     shot.mesh.position.copy(a).addScaledVector(b, 1.2);
+    // Ateşleme: kızaktan geriye doğru kısa bir alev ve duman.
+    game.particles.burst(a, 10, 9, 0.3, 0xffb04a, 0.6);
+    for (let i = 0; i < 6; i++) game.smoke.emit(a.x, a.y, a.z, -b.x * (3 + i), -b.y * (3 + i) + 1, -b.z * (3 + i), 0.7 + i * 0.08, 0xd8d8d4, 1, 0.6, 1.4);
     shot.vel.copy(b).multiplyScalar(S.speed).addScaledVector(p.vel, 0.35);
     shot.alive = true;
     shot.flown = 0;

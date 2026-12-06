@@ -61,6 +61,8 @@ export interface HumanoidOpts {
   stripes?: { color: number; accent: number };
   /** Ayakların büyüklüğü (1 olağan). */
   feet?: number;
+  /** İskelet: et yok, yalnızca kemik (renk). Kafatası, omurga, kaburga kafesi, leğen ve uzun kemikler eklemlere bağlıdır. */
+  skeleton?: number;
 }
 
 /** Ten malzemesi: insanlarda çizgi film gölgesi, devlerde yumuşak, gerçekçi deri. */
@@ -851,6 +853,96 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     rig.part(tilt, GEO.box, glowMat, 0.1 * B, 0.012, 0.03, 0.01, 0.7, 0.072 * B, false);
     for (const a of [aL, aR]) rig.part(a.fore, GEO.box, glowMat, 0.01, Lf * 0.7, 0.014, 0, -Lf / 2, rf * 0.95, false);
     for (const l of [lL, lR]) rig.part(l.g, GEO.box, glowMat, 0.01, Lt * 0.7, 0.014, 0.01, -Lt / 2, rt * 0.95, false);
+  }
+
+  if (o.skeleton !== undefined) {
+    // İskelet: kurulan etin tamamı gizlenir, eklemlere kemikler takılır; böylece aynı iskelet aynı hareketlerle yürür.
+    root.traverse((n) => {
+      if ((n as THREE.Mesh).isMesh) n.visible = false;
+    });
+    const bone = rig.surf(o.skeleton, 0.62);
+    const shadeBone = rig.surf(shade(o.skeleton, 0.72), 0.7);
+    const hollow = rig.surf(0x0c0a09, 0.9);
+    // İki ucu topuzlu uzun kemik: eklemden aşağı `len` kadar uzanır.
+    const long = (parent: THREE.Object3D, len: number, r: number, x = 0, z = 0) => {
+      rig.part(parent, GEO.capsule, bone, r, len / 4, r, x, -len / 2, z);
+      rig.part(parent, GEO.sphere, bone, r * 1.9, r * 1.6, r * 1.9, x, -r * 0.4, z, false);
+      rig.part(parent, GEO.sphere, bone, r * 1.8, r * 1.5, r * 1.8, x, -len + r * 0.4, z, false);
+    };
+    // Omurga: leğenden boyna dizili omurlar; her birinin arkasında diken çıkıntı.
+    for (let i = 0; i < 13; i++) {
+      const y = 0.515 + i * 0.0235;
+      rig.part(tilt, GEO.sphere, bone, 0.017, 0.0105, 0.016, 0, y, -0.03, i % 3 === 0);
+      rig.part(tilt, GEO.box, shadeBone, 0.006, 0.008, 0.024, 0, y, -0.052, false);
+    }
+    // Leğen: iki kanat, kuyruk sokumu ve önde birleşen kemik.
+    for (const s of [-1, 1]) {
+      const wing = rig.part(tilt, GEO.sphere, bone, 0.05, 0.045, 0.02, s * 0.052, 0.525, -0.012);
+      wing.rotation.set(0.25, s * -0.5, s * 0.3);
+      rig.part(tilt, GEO.sphere, hollow, 0.022, 0.02, 0.022, s * 0.045, 0.512, 0.004, false);
+    }
+    rig.part(tilt, GEO.box, bone, 0.03, 0.05, 0.02, 0, 0.5, -0.03, false);
+    rig.part(tilt, GEO.box, bone, 0.05, 0.016, 0.016, 0, 0.482, 0.024, false);
+    // Kaburga kafesi: omurgadan çıkıp öne kıvrılan on çift kaburga; üsttekiler göğüs kemiğine bağlanır.
+    const ribGeo = new THREE.TorusGeometry(1, 0.085, 6, 18, Math.PI * 1.02);
+    for (let i = 0; i < 10; i++) {
+      const y = 0.778 - i * 0.0185;
+      const w = 0.088 + Math.sin(((i + 1) / 10) * Math.PI) * 0.034; // ortada en geniş
+      const depth = 0.058 + Math.sin(((i + 0.5) / 10) * Math.PI) * 0.02;
+      for (const s of [-1, 1]) {
+        const rib = rig.part(tilt, ribGeo, i % 2 ? shadeBone : bone, w, w, depth, 0, y, 0.006, false);
+        // Yarım halka yatay düzleme yatırılır ve bir yana bakar; uçlar hafifçe aşağı eğilir.
+        rib.rotation.set(Math.PI / 2 + 0.22, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2, 'ZXY');
+        rib.castShadow = true;
+      }
+    }
+    rig.part(tilt, GEO.box, bone, 0.022, 0.12, 0.012, 0, 0.71, 0.07, false); // göğüs kemiği
+    for (const s of [-1, 1]) {
+      const clav = rig.part(tilt, GEO.capsule, bone, 0.0085, 0.036, 0.0085, s * 0.075, 0.782, 0.04, false); // köprücük
+      clav.rotation.set(0.3, 0, s * 1.35);
+      const blade = rig.part(tilt, GEO.cone, shadeBone, 0.045, 0.08, 0.008, s * 0.085, 0.72, -0.058, false); // kürek kemiği
+      blade.rotation.set(Math.PI, 0, s * -0.25);
+    }
+    // Kollar: pazı kemiği, ön kolda yan yana iki kemik, uzun parmaklı el.
+    for (const [a, s] of [
+      [aL, -1],
+      [aR, 1],
+    ] as const) {
+      long(a.g, Lu, 0.0125);
+      long(a.fore, Lf, 0.008, s * 0.009, 0);
+      long(a.fore, Lf, 0.0065, s * -0.009, 0.004);
+      rig.part(a.fore, GEO.box, bone, 0.03, 0.022, 0.014, 0, -Lf - 0.012, 0, false);
+      for (let f = 0; f < 4; f++) {
+        const fin = rig.part(a.fore, GEO.capsule, bone, 0.0036, 0.0125, 0.0036, (f - 1.5) * 0.0085, -Lf - 0.05, 0.004, false);
+        fin.rotation.x = 0.25;
+      }
+      const thumb = rig.part(a.fore, GEO.capsule, bone, 0.0036, 0.009, 0.0036, s * -0.02, -Lf - 0.03, 0.012, false);
+      thumb.rotation.set(-0.5, 0, s * -0.5);
+    }
+    // Bacaklar: uyluk kemiği, diz kapağı, kaval ve baldır kemiği, ayak tarağı ve parmaklar.
+    for (const l of [lL, lR]) {
+      long(l.g, Lt, 0.0155);
+      rig.part(l.shin, GEO.sphere, bone, 0.016, 0.016, 0.012, 0, 0.004, 0.02, false);
+      long(l.shin, Ls, 0.011, 0.006, 0);
+      long(l.shin, Ls, 0.006, -0.014, -0.006);
+      rig.part(l.shin, GEO.box, bone, 0.034, 0.018, 0.05, 0, -Ls - 0.012, 0.012, false);
+      for (let t = 0; t < 4; t++) rig.part(l.shin, GEO.capsule, bone, 0.0045, 0.012, 0.0045, (t - 1.5) * 0.0095, -Ls - 0.018, 0.062, false).rotation.x = Math.PI / 2;
+    }
+    // Kafatası: kubbe, elmacıklar, karanlık göz ve burun çukurları, dişli üst çene; alt çene ayrı döner.
+    rig.part(head, GEO.sphere, bone, 0.07, 0.078, 0.078, 0, 0.088, -0.006);
+    rig.part(head, GEO.box, bone, 0.092, 0.03, 0.05, 0, 0.05, 0.036, false);
+    for (const s of [-1, 1]) {
+      rig.part(head, GEO.sphere, hollow, 0.021, 0.022, 0.014, s * 0.03, 0.084, 0.062, false);
+      rig.part(head, GEO.sphere, bone, 0.02, 0.012, 0.014, s * 0.05, 0.058, 0.05, false); // elmacık
+      if (glowMat) rig.part(head, GEO.sphere, glowMat, 0.007, 0.007, 0.004, s * 0.03, 0.084, 0.064, false);
+    }
+    rig.part(head, GEO.cone, hollow, 0.011, 0.024, 0.008, 0, 0.056, 0.072, false);
+    for (let t = 0; t < 7; t++) rig.part(head, GEO.box, bone, 0.0085, 0.016, 0.006, (t - 3) * 0.011, 0.027, 0.064 - Math.abs(t - 3) * 0.004, false);
+    rig.part(jaw, GEO.box, bone, 0.082, 0.02, 0.07, 0, -0.045, 0.036, false);
+    for (const s of [-1, 1]) rig.part(jaw, GEO.box, bone, 0.012, 0.05, 0.022, s * 0.041, -0.02, 0.006, false);
+    for (let t = 0; t < 7; t++) rig.part(jaw, GEO.box, bone, 0.0085, 0.014, 0.006, (t - 3) * 0.011, -0.03, 0.066 - Math.abs(t - 3) * 0.004, false);
+    // Boyun omurları.
+    for (let i = 0; i < 3; i++) rig.part(tilt, GEO.sphere, bone, 0.014, 0.01, 0.014, 0, 0.822 + i * 0.016, -0.02, false);
   }
 
   return {

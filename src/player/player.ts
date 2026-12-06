@@ -164,6 +164,8 @@ export class Player {
   /** Takılan eşyalar: gözlük ve atkı. */
   private glassesMesh = new THREE.Group();
   private scarfMesh = new THREE.Group();
+  /** Ön kollara bağlı patlar mızraklar: eldeki mızrak sayısı kadarı görünür (sıra: sağ, sol, sağ, sol). */
+  private armSpears: THREE.Group[] = [];
   private hood = new THREE.Group();
   private cloakColors: { mat: THREE.MeshToonMaterial; base: THREE.Color; hood: THREE.Color }[] = [];
   /** Dev formunda yerinde duruyor mu (bar azalmaz). */
@@ -312,6 +314,26 @@ export class Player {
     }
     rig.part(this.glassesMesh, GEO.box, frame, 0.016, 0.003, 0.003, 0, 0.09, 0.077, false);
     this.glassesMesh.visible = false;
+    // Patlar mızraklar: her ön kolun dışında, kızağa bağlı iki mızrak; ucu ele doğru bakar.
+    this.armSpears = [];
+    const spearSteel = rig.toon(0x5c646c);
+    const spearHot = rig.basic(0xff9a3a);
+    const spearRail = rig.toon(0x3a3f45);
+    for (const row of [0, 1]) {
+      for (const s of [1, -1]) {
+        const fore = s < 0 ? b.foreL : b.foreR;
+        const sp = new THREE.Group();
+        sp.position.set(s * (0.042 + row * 0.03), -0.1, row === 0 ? -0.006 : 0.018);
+        fore.add(sp);
+        rig.part(sp, GEO.capsule, spearSteel, 0.0125, 0.085, 0.0125, 0, 0, 0); // gövde
+        const tip = rig.part(sp, GEO.cone, spearHot, 0.02, 0.06, 0.02, 0, -0.2, 0, false); // patlayıcı uç
+        tip.rotation.x = Math.PI;
+        rig.part(sp, GEO.box, spearRail, 0.012, 0.03, 0.02, -s * 0.012, 0.03, 0, false); // kızak
+        rig.part(sp, GEO.box, spearRail, 0.012, 0.03, 0.02, -s * 0.012, -0.07, 0, false);
+        sp.visible = false;
+        this.armSpears.push(sp);
+      }
+    }
     // Kızıl Atkı: boynu saran kalın bir sargı ve göğüsten sarkan iki uç.
     this.scarfMesh = new THREE.Group();
     b.tilt.add(this.scarfMesh);
@@ -886,6 +908,18 @@ export class Player {
     g.onTransform();
   }
 
+  /**
+   * Sıradaki mızrağın koldaki yeri (dünya konumu): en son takılan mızrak ilk atılır.
+   * Kolda görünen mızrak yoksa (dörtten fazlası kılıfta durur) sağ ön kol kullanılır.
+   */
+  spearOrigin(out: THREE.Vector3) {
+    const i = Math.min(this.spears, this.armSpears.length) - 1;
+    const sp = this.armSpears[Math.max(0, i)];
+    if (!sp) return out.set(this.pos.x, this.pos.y + 1.3, this.pos.z);
+    this.body.root.updateWorldMatrix(true, true);
+    return sp.getWorldPosition(out);
+  }
+
   revert() {
     if (this.mode !== 'titan') return;
     const g = this.game;
@@ -1326,6 +1360,7 @@ export class Player {
     const inv = this.game.save.inv;
     this.glassesMesh.visible = inv.wearGlasses;
     this.scarfMesh.visible = inv.wearScarf;
+    this.armSpears.forEach((sp, i) => (sp.visible = this.spears > i));
     const on = inv.wear;
     if (on === this.hoodShown) return;
     this.hoodShown = on;

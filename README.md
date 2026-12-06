@@ -286,7 +286,7 @@ Hepsi hem haritada düşman olarak çıkar hem de yeni bir karakterin kendi form
 | **Muazzam Dev** | 45 m | Toprak (19000 · 18) | Kastan gövde, ciğerlerin üstünde dışarı çıkmış kaburgalar, kafatası kemiği, iri ayaklar | Ayak izi bırakır, tekmesi suru yıkar. Buharı kendiliğinden çalışmaz: yalnızca `R` ile fışkırır ve diğer formlardakinden 2,5 kat güçlüdür |
 | **Dağ Devi** | 60 m | Bulut (22000 · 20) | Kastan gövde, dev ayaklar | En irisi. Ayak izi bırakır, tekmesi suru yıkar. Buharı kendiliğinden çalışmaz: yalnızca `R` ile fışkırır ve diğer formlardakinden 2,5 kat güçlüdür |
 
-**Buz Âlemi ve Büyük Yürüyüş:** Dev formundan çıktığında bazen (%35; ilk 20 saniyeden sonra, ardından dört dakikada bir) zamanın donduğu **Buz Âlemi** açılır: her yan buz, gökte kutup ışıkları, dünya aşağıda kıpırtısız bekler. Karşında duran **Ayaz**'ın yanına gidip `E` ile konuşursun: `1` **Büyük Yürüyüş**'ü başlatır, `2` hiçbir şey olmadan geri döndürür. Yürüyüşte 72 m'lik **Kemik Hükümdar** ve ardında sıra hâlinde altı **Yürüyen Dev** 520 m öteden üstüne yürür; buharları yakar, tekmeleri suru yıkar. Surlardaki toplara geç, manevra teçhizatınla enselerine ulaş ya da kaç. Hükümdar ölürse ardındakiler de yıkılır (+1500 av puanı, +2500 XP, bar dolar); beş dakika sağ kalırsan yürüyüş geçip gider (+600 av puanı, +500 XP); ölürsen ödül yok. Baskın sırasında açılmaz; her iki modda da çıkar.
+**Buz Âlemi ve Büyük Yürüyüş:** Dev formundan çıktığında bazen (%35; ilk 20 saniyeden sonra, ardından dört dakikada bir) zamanın donduğu **Buz Âlemi** açılır: her yan buz, gökte kutup ışıkları, dünya aşağıda kıpırtısız bekler. Karşında duran **Ayaz**'ın yanına gidip `E` ile konuşursun: `1` **Büyük Yürüyüş**'ü başlatır, `2` hiçbir şey olmadan geri döndürür. Yürüyüşte 120 m'lik **Koruyucu Dev** (eti olmayan, dört ayak üstünde yürüyen dev bir insan iskeleti) ve ardında sıra hâlinde altı **Yürüyen Dev** 520 m öteden üstüne yürür; buharları yakar, tekmeleri suru yıkar. Surlardaki toplara geç, manevra teçhizatınla enselerine ulaş ya da kaç. Koruyucu Dev ölürse ardındakiler de yıkılır (+1500 av puanı, +2500 XP, bar dolar); beş dakika sağ kalırsan yürüyüş geçip gider (+600 av puanı, +500 XP); ölürsen ödül yok. Baskın sırasında açılmaz; her iki modda da çıkar.
 
 **Dağ Devi ve Muazzam Dev (düşman):** Çok iri oldukları için seni ancak gözlerinin önünden (yaklaşık 30°'lik bir açı) geçersen ve 1,6 saniye baktıktan sonra fark ederler; arkalarından ve yanlarından yaklaşabilirsin. Buharları seni yalnızca ayaklarının dibindeyken yakar.
 - Kalkan Suru'nun ötesinde sırayla, uzun aralıklarla doğarlar. Yalnızca %15'i saçlıdır; çoğu kel olur.
@@ -406,6 +406,8 @@ Son altı karakter yeni devlerin formlarına sahiptir ve almak için **hem av pu
 Kendi dev formu olan karakterler **iğne harcamadan** dönüşür, ama bunun için dev barının **tamamen dolması** gerekir (iğneyle dönüşüm yarım barda olur). İğne de taşıyorsan `Tab` ile iğne formları ve kendi formun arasında geçersin; HUD'da kendi formun ★ ile gösterilir.
 
 ## Patlar mızrak, sandıklar ve yeni devler
+
+Eldeki patlar mızraklar ön kollarına bağlı kızaklarda görünür (en çok dördü: sağ, sol, sağ, sol; fazlası kılıfta durur). `Q` ile atınca fırlatma hareketi olmaz: mızrak koldaki kızağından alev ve dumanla çıkıp nişan aldığın yere gider, koldaki mızrak da eksilir.
 
 **Patlar mızrak** teçhizata takılı patlayıcı bir kargıdır; `Q` ile nişan alınan yere fırlatılır (en çok 6 tane taşınır, 2 taneyle başlanır).
 

@@ -22,7 +22,7 @@ export function clock(sec: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Yürüyüşün sonucu: Hükümdar öldüyse zafer, süre dolduysa sağ kalma, oyuncu öldüyse yenilgi. */
+/** Yürüyüşün sonucu: Koruyucu Dev öldüyse zafer, süre dolduysa sağ kalma, oyuncu öldüyse yenilgi. */
 export function marchOutcome(leaderAlive: boolean, timeLeft: number, playerDead: boolean): MarchEnd | null {
   if (playerDead) return 'lost';
   if (!leaderAlive) return 'won';
@@ -33,8 +33,8 @@ export function marchOutcome(leaderAlive: boolean, timeLeft: number, playerDead:
 /**
  * Buz Âlemi ve Büyük Yürüyüş.
  * Dev formundan çıkınca bazen zamanın donduğu, her yanı buzla kaplı bir âlem açılır. Orada bekleyen Ayaz'la konuşup
- * Büyük Yürüyüş başlatılabilir: Kemik Hükümdar ve ardında sıra hâlinde yürüyen devler oyuncunun üstüne gelir.
- * Hükümdar öldürülürse yürüyüş çöker; süre dolana dek sağ kalınırsa yürüyüş geçip gider.
+ * Büyük Yürüyüş başlatılabilir: Koruyucu Dev ve ardında sıra hâlinde yürüyen devler oyuncunun üstüne gelir.
+ * Koruyucu Dev öldürülürse yürüyüş çöker; süre dolana dek sağ kalınırsa yürüyüş geçip gider.
  */
 export class March {
   /** Buz Âlemi açık mı (dünya donmuş, oyuncu buz ovasında). */
@@ -240,7 +240,7 @@ export class March {
         {
           key: '1',
           text: 'Büyük Yürüyüş’ü başlat',
-          sub: `Kemik Hükümdar ve ${M.walkers} Yürüyen Dev üstüne gelir · ${clock(M.time)} dayan ya da Hükümdar’ı öldür · ödül ◆ ${M.reward.coins}`,
+          sub: `Koruyucu Dev ve ${M.walkers} Yürüyen Dev üstüne gelir · ${clock(M.time)} dayan ya da Koruyucu Dev’i öldür · ödül ◆ ${M.reward.coins}`,
           off: false,
         },
         { key: '2', text: 'Geri dön', sub: 'Hiçbir şey olmadan dünyana dönersin', off: false },
@@ -250,7 +250,7 @@ export class March {
   }
 
   // ---------------------------------------------------------------- Büyük Yürüyüş
-  /** Yürüyüşü başlatır: Hükümdar oyuncunun dışında bir hatta doğar, ardında devler sıralanır. */
+  /** Yürüyüşü başlatır: Koruyucu Dev oyuncunun dışında bir hatta doğar, ardında devler sıralanır. */
   begin() {
     const g = this.game;
     const p = g.player.pos;
@@ -281,7 +281,7 @@ export class March {
     g.strikeAt(lx, leader.pos.y, lz, leader.h, 0xdff2ff);
     g.shakeCam(1.4);
     g.audio.roar();
-    g.hud.banner('BÜYÜK YÜRÜYÜŞ', 'Kemik Hükümdar ve ardındaki devler yürüyor — toplara geç, ensesine ulaş ya da kaç');
+    g.hud.banner('BÜYÜK YÜRÜYÜŞ', 'Koruyucu Dev ve ardındaki devler yürüyor — toplara geç, ensesine ulaş ya da kaç');
   }
 
   private enlist(gi: Giant) {
@@ -317,13 +317,13 @@ export class March {
     this.resultT = 12;
     this.cooldown = M.cooldown;
     if (end === 'won') {
-      // Hükümdar düşünce ardındaki devler de yıkılır.
+      // Koruyucu Dev düşünce ardındaki devler de yıkılır.
       for (const w of this.walkers) if (w.alive) w.titanHit(1e7, g, true, p);
       g.grantCoins(M.reward.coins);
       g.grantXp(M.reward.xp);
       g.meter.value = g.meter.max;
       g.audio.kill(true);
-      g.hud.banner('YÜRÜYÜŞ DURDU', `Kemik Hükümdar düştü, ardındakiler yıkıldı · +${M.reward.coins} puan · +${M.reward.xp} XP`);
+      g.hud.banner('YÜRÜYÜŞ DURDU', `Koruyucu Dev düştü, ardındakiler yıkıldı · +${M.reward.coins} puan · +${M.reward.xp} XP`);
       this.leader = null;
       this.walkers.length = 0;
     } else if (end === 'survived') {
@@ -344,17 +344,17 @@ export class March {
     const alive = this.walkers.filter((w) => w.alive).length;
     const line = this.active
       ? l?.state === 'downed'
-        ? 'Hükümdar yerde — ensesine vur!'
+        ? 'Koruyucu Dev yerde — ensesine vur!'
         : `Kalan ${clock(this.timeLeft)} · ${alive} yürüyen dev`
       : this.result === 'won'
         ? 'Yürüyüş durdu'
         : this.result === 'survived'
           ? 'Sağ kaldın'
           : 'Ezildin';
-    return { name: 'Büyük Yürüyüş', place: 'HÜKÜMDAR', line, integrity: l && l.alive ? Math.max(0, l.hp / l.maxHp) : 0, over: !this.active, won: this.result === 'won' || this.result === 'survived' };
+    return { name: 'Büyük Yürüyüş', place: 'KORUYUCU', line, integrity: l && l.alive ? Math.max(0, l.hp / l.maxHp) : 0, over: !this.active, won: this.result === 'won' || this.result === 'survived' };
   }
 
-  /** Haritada ve ışık sütununda gösterilecek hedef: Hükümdar. */
+  /** Haritada ve ışık sütununda gösterilecek hedef: Koruyucu Dev. */
   get target(): [number, number] | null {
     return this.active && this.leader?.alive ? [this.leader.pos.x, this.leader.pos.z] : null;
   }
