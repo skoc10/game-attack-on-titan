@@ -56,6 +56,8 @@ export interface GiantType {
   horns?: number;
   /** Ek görünüş (kemik yüz, kaburgalar, kas gövde, iri ayak...). */
   look?: Partial<HumanoidOpts>;
+  /** Saçı belli olan dev: rengi ve biçimi. */
+  hair?: { color: number; style: 'short' | 'long' };
   /** Saçlı doğma olasılığı (verilmezse olağan devlerdeki gibi). */
   hairChance?: number;
   /** Anormal: hızlı, sarsak ve düzensiz koşar; ani yön değiştirir, birden atılır. */
@@ -75,8 +77,8 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
   normal: {
     kind: 'normal',
     name: 'Dev',
-    minH: 4,
-    maxH: 17,
+    minH: 3,
+    maxH: 15,
     speed: 4.2,
     turn: 1.8,
     hpBase: 60,
@@ -88,8 +90,8 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     armored: false,
     meter: 'normal',
     xp: 20,
-    bulk: [0.9, 1.45],
-    head: [1, 1.5],
+    bulk: [0.85, 1.3],
+    head: [0.95, 1.3],
     arm: 1,
     skins: [0xc9a58c, 0xbf9a86, 0xd4b49e, 0xb08f7c],
     downTime: 6,

@@ -6,6 +6,7 @@ import { streakMult, xpToNext } from '../systems/progression';
 import { FREE_HUNT } from '../systems/quests';
 import { SPEAKERS, withHero } from '../data/story';
 import { touchText } from '../systems/touchLayout';
+import { TECH_IDS, TECHS, techBlock } from '../data/techniques';
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -57,6 +58,8 @@ export class Hud {
       <div class="inv" data-id="inv"></div>
       <div class="inv skills" data-id="skills"></div>
       <div class="inv skills trials" data-id="trials"></div>
+      <div class="inv skills tech" data-id="tech"></div>
+      <div class="techBar" data-id="techBar"></div>
       <button class="trialBtn" data-key="KeyO">⚔ BASKINLAR <kbd>O</kbd></button>
       <div class="streak" data-id="streak"><b data-id="streakN"></b><small data-id="streakM"></small><div class="bar"><i data-id="streakT"></i></div></div>
       <div class="banner" data-id="banner"><div data-id="bannerTitle"></div><small data-id="bannerSub"></small></div>
@@ -224,6 +227,31 @@ export class Hud {
         .map((r) => `<li class="${r.state}" data-key="Digit${r.key}"><kbd>${r.key}</kbd><div><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div><em>${esc(r.tag)}</em></li>`)
         .join('');
       this.html('trials', `<div class="npcHead"><b>BÜYÜK BASKINLAR</b><span>${esc(tv.head)}</span></div><ul>${rows}</ul><div class="npcNote">${esc(tv.note)}</div><div class="npcKeys" data-key="Escape"><kbd>O</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
+    }
+    // Özellikler sayfası: teknikler, soğukkanlılık ve kostümler.
+    const kv = g.techPage.view();
+    this.el.tech.classList.toggle('show', kv !== null);
+    if (kv) {
+      const li = (r: (typeof kv.techs)[number]) => `<li class="${r.state}" data-key="${r.code}"><kbd>${r.key}</kbd><div><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div><em>${esc(r.tag)}</em></li>`;
+      const skins = kv.skins.map((r) => `<button class="skin ${r.state}" data-key="${r.code}"><i style="background:${r.color ?? 'linear-gradient(135deg,#7a2230,#34506e)'}"></i><b>${esc(r.name)}</b><em>${esc(r.tag)}</em></button>`).join('');
+      this.html('tech', `<div class="npcHead"><b>ÖZELLİKLER</b><span>◆ ${kv.coins} av puanı · dev öldürdükçe kazanılır</span></div><div class="techCols"><ul><li class="branch">TEKNİKLER — <kbd>Y</kbd> kullan · <kbd>L</kbd> değiştir</li>${kv.techs.slice(0, 4).map(li).join('')}</ul><ul><li class="branch">&nbsp;</li>${kv.techs.slice(4).map(li).join('')}</ul></div><ul><li class="branch">SOĞUKKANLILIK</li>${li(kv.calm)}</ul><div class="branchLabel">KOSTÜMLER — tıkla ya da <kbd>0</kbd> ile sıradakine geç</div><div class="skinRow">${skins}</div><div class="npcKeys" data-key="Escape"><kbd>U</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
+    }
+    // Alttaki teknik barı: alınan teknikler, seçili olan çerçeveli; bekleme ve eksik kaynak soluk gösterilir.
+    const owned2 = TECH_IDS.filter((id) => g.save.techs.includes(id));
+    const barOn = owned2.length > 0 && p.mode !== 'titan';
+    this.el.techBar.classList.toggle('show', barOn);
+    if (barOn) {
+      this.html(
+        'techBar',
+        owned2
+          .map((id) => {
+            const d = TECHS[id];
+            const cdv = p.techCd[id] ?? 0;
+            const off = techBlock(id, { gas: p.gas, blades: p.blades, cd: cdv }) !== null;
+            return `<span class="${id === g.save.tech ? 'sel' : ''} ${off ? 'off' : ''}">${id === g.save.tech ? '<kbd>Y</kbd> ' : ''}${esc(d.name)}${cdv > 0 ? ` <b>${Math.ceil(cdv)}</b>` : ''}<i>gaz ${d.gas} · kılıç ${d.blade}</i></span>`;
+          })
+          .join('') + '<span class="hint"><kbd>L</kbd> değiştir · <kbd>U</kbd> sayfa</span>',
+      );
     }
     this.html(
       'contracts',

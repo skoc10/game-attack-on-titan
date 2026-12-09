@@ -82,6 +82,9 @@ export const EDGE_FOREST = { inner: EDGE - 480, dense: EDGE - 160, outer: EDGE +
  * Dünyanın kenarını baştan sona saran sık orman. Kendi rastgele sayı akışını kullanır (öbür ağaçların,
  * köylerin ve evlerin yeri değişmez). `skip` doğruysa o noktaya ağaç konmaz (köyler gibi).
  */
+/** Sınırdaki dev ağaçların aralığı (m). */
+export const EDGE_GIANT_STEP = 58;
+
 export function edgeForest(skip: (x: number, z: number) => boolean): Tree[] {
   const rng = mulberry32(4242);
   const F = EDGE_FOREST;
@@ -100,10 +103,24 @@ export function edgeForest(skip: (x: number, z: number) => boolean): Tree[] {
       const k = r >= F.dense ? 1 : (r - F.inner) / (F.dense - F.inner);
       if (rng() > 0.15 + 0.85 * k * k) continue;
       if (inGiantForest(x, z, 30) || skip(x, z)) continue;
-      const tall = r > F.dense;
+      // Sık kuşak ve haritanın dışı dev ağaçlardan oluşur (aşağıda); iç kenarda olağan ağaçlar kalır.
+      if (r > F.dense) continue;
       const kind = rng() < 0.7 ? 0 : 1;
-      const h = (kind === 0 ? 32 + rng() * 22 : 26 + rng() * 16) * (tall ? 1.15 : 1);
+      const h = kind === 0 ? 32 + rng() * 22 : 26 + rng() * 16;
       trees.push({ x, z, y: heightAt(x, z) - 1, r: 1.3 + rng() * 1.1, h, kind });
+    }
+  }
+  // Dev ağaçlar: Kız Dev'in ormanındaki gibi 80–130 m'lik gövdeler, haritayı çepeçevre sarar.
+  const G = EDGE_GIANT_STEP;
+  for (let gx = -half; gx <= half; gx += G) {
+    for (let gz = -half; gz <= half; gz += G) {
+      const x = gx + (rng() - 0.5) * G * 0.55;
+      const z = gz + (rng() - 0.5) * G * 0.55;
+      const r = Math.hypot(x, z);
+      if (r <= F.dense || r > F.outer || Math.abs(x) > half || Math.abs(z) > half) continue;
+      if (inGiantForest(x, z, 60) || skip(x, z)) continue;
+      const h = 80 + rng() * 50;
+      trees.push({ x, z, y: heightAt(x, z) - 1.5, r: h * GIANT_TRUNK, h, kind: 2 });
     }
   }
   return trees;

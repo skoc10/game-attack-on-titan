@@ -36,22 +36,26 @@ describe('doğuş noktaları', () => {
 });
 
 describe('sınır ormanı', () => {
-  it('haritanın kenarını her yönden sarar ve sınıra doğru sıklaşır', () => {
+  it('haritayı her yönden sarar: iç kenarda olağan ağaçlar, sık kuşakta ve dışında dev ağaçlar', () => {
     const trees = edgeForest(() => false);
-    expect(trees.length).toBeGreaterThan(20000);
     for (const t of trees) expect(Math.hypot(t.x, t.z)).toBeGreaterThanOrEqual(EDGE_FOREST.inner);
-    // 36 dilimin her birinde, sınırın hemen içinde sık ağaç vardır.
+    const giant = trees.filter((t) => t.kind === 2);
+    const small = trees.filter((t) => t.kind !== 2);
+    expect(giant.length).toBeGreaterThan(1500);
+    expect(small.length).toBeGreaterThan(5000);
+    // Dev ağaçlar Kız Dev'in ormanındakiler gibi 80–130 m'dir ve yalnızca sık kuşaktan dışarıdadır.
+    for (const t of giant) {
+      expect(t.h).toBeGreaterThanOrEqual(80);
+      expect(t.h).toBeLessThanOrEqual(130);
+      expect(Math.hypot(t.x, t.z)).toBeGreaterThan(EDGE_FOREST.dense);
+    }
+    for (const t of small) expect(Math.hypot(t.x, t.z)).toBeLessThanOrEqual(EDGE_FOREST.dense);
+    // 36 dilimin (Dev Ağaçlar Ormanı'nın değdiği dışında) her birinde sınırın hemen içinde dev ağaç vardır.
     const slices = new Array(36).fill(0);
-    let inner = 0;
-    let dense = 0;
-    for (const t of trees) {
+    for (const t of giant) {
       const r = Math.hypot(t.x, t.z);
       if (r > EDGE - 160 && r < EDGE) slices[Math.floor(((Math.atan2(t.x, t.z) + Math.PI) / (2 * Math.PI)) * 36) % 36]++;
-      if (r < EDGE_FOREST.inner + 100) inner++;
-      else if (r > EDGE_FOREST.dense && r < EDGE_FOREST.dense + 100) dense++;
     }
-    // Dev Ağaçlar Ormanı'nın değdiği dilim dışında hepsi sık.
-    expect(slices.filter((n) => n > 150).length).toBeGreaterThanOrEqual(34);
-    expect(dense).toBeGreaterThan(inner * 2);
+    expect(slices.filter((n) => n >= 5).length).toBeGreaterThanOrEqual(34);
   });
 });

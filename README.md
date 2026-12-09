@@ -575,3 +575,31 @@ Oyunda `O` tuşuyla (dokunmatikte **⚔ BASKINLAR** düğmesiyle) Büyük Baskı
 - **Ağza alma:** Hücum Devi formunda `F` basılı tutulursa ağza sığan dev zarar görmeden dişlerin arasında taşınır; tuş bırakılınca fırlatılır.
 - **Canavar Dev:** kükreyince yakındaki dönüşebilen köylüler 60 saniyeliğine deve dönüşüp müttefik olur ve gösterilen deve saldırır. Sura dayanıp `Space` basılı tutulursa surun üstüne tırmanır.
 - **Koruyucu Dev'in muazzam formu:** Büyük Yürüyüş'te canı yarıya inince 64 m'lik muazzam forma bürünür: daha yavaş yürür, daha sert vurur, surları yıkabilir; kalan canı ve ense kesikleri bitince yürüyüş kazanılır.
+
+## Özellikler sayfası (`U`)
+
+Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. Rakamla ya da tıklayarak alınır/seçilir; alınan teknikler ekranın altındaki barda görünür. `Y` seçili tekniği kullanır, `L` sıradakine geçer.
+
+| # | Teknik | ◆ | Gaz | Kılıç | Ne yapar |
+|---|--------|---|-----|-------|----------|
+| 1 | İleri Kesiş | 300 | 14 | 2 | Bakılan yöne atılır, yoldaki devlerin ensesini ya da bacağını keser |
+| 2 | Sırt Kancası | 250 | 1 | 0 | Kanca devin sırtına saplanır ve tuş bırakılsa da kalır (`Space`: bırak) |
+| 3 | Çifte Kesik | 400 | 0 | 3 | Yakındaki enseye zırh delen çift kesik |
+| 4 | Gaz Fırlatması | 200 | 16 | 0 | Göğe doğru fırlatır |
+| 5 | Sessiz Süzülüş | 350 | 2 | 0 | 8 sn devler ancak dibindeyken fark eder |
+| 6 | Bıçak Fırlatma | 300 | 0 | 4 | Nişandaki devi kör eder |
+| 7 | Kasırga | 600 | 10 | 3 | Çevredeki devlerin bacağını keser, yere serer |
+| 8 | Yedek Tüp | 250 | 0 | 0 | Gazın üçte birini doldurur |
+
+- **Soğukkanlılık (`9`, ◆ 120):** devler yaklaştıkça yaya avcının ekranı titrer (yakın ve iri dev daha çok); alınınca titreme durur.
+- **Kostümler (`0` ya da tıkla):** Özgün, Gece Nöbeti, Kar Öncüsü, Orman İzcisi, Kızıl Sancak, Mor Şafak, Altın Kanat. Pelerin ve üstlük rengini değiştirir; alınan kostümler arasında ücretsiz geçilir.
+
+## Denge ve dünya ayarları
+
+- **Tüfek:** 24 mermi, atış aralığı 0,32 sn, menzil 230 m; tık basılı tutulursa seri ateş eder. Gövdeye isabet can götürür ve sersemletir; ense ve göz için nişan payı geniştir.
+- **Çift kanca (`G`):** iki halat da gerginken avcıyı bakılan yöne iter; en yüksek hız 1,4 katına çıkar.
+- **Dev boyları:** sıradan devler 3–15 m; iri doğanlar daha seyrek ve en çok 1,5 kat. Oyuncu dev formundayken doğan anormal devler 1,8 kat iridir.
+- **İri devlerin görüşü:** 12 m ve üstü sıradan devler uzağı %60 oranında görür; yaya avı gözünün önündeki açının dışındaysa ancak yakınındayken sezer.
+- **Koruyucu Dev'in ikinci formu:** 100 m boyunda, uzun ak saçlı.
+- **Evler** taban olarak %12, boy olarak %30 iridir. **Sınır ormanı** sık kuşağında ve haritanın dışında 80–130 m'lik dev ağaçlardan oluşur.
+
