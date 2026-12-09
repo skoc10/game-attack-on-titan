@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { CFG } from '../data/config';
+import { CALM_PRICE, SKINS, SKIN_IDS, TECHS, TECH_IDS, buyCalm, buyTech, dreadShake, nextTech, pickSkin, techBlock } from '../data/techniques';
+import { GIANT_TYPES } from '../enemies/giantTypes';
+import { HOUSE_SCALE } from '../world/ruins';
+import { newSave, sanitizeSave } from './progression';
+
+describe('özellikler sayfası', () => {
+  it('teknikler çeşitlidir: kimi çok gaz yakar, kimi hiç; kimi kılıç köreltir, kimi köreltmez', () => {
+    const all = TECH_IDS.map((id) => TECHS[id]);
+    expect(all.length).toBeGreaterThanOrEqual(8);
+    expect(all.some((t) => t.gas >= 10)).toBe(true);
+    expect(all.some((t) => t.gas > 0 && t.gas <= 2)).toBe(true);
+    expect(all.some((t) => t.gas === 0)).toBe(true);
+    expect(all.some((t) => t.blade >= 3)).toBe(true);
+    expect(all.some((t) => t.blade === 0)).toBe(true);
+    for (const t of all) expect(t.price).toBeGreaterThan(0);
+  });
+
+  it('teknik av puanıyla alınır, alınınca seçilir; L sırayla dolaşır', () => {
+    const s = newSave();
+    expect(buyTech(s, 'kesis')).toBe(false);
+    s.coins = 600;
+    expect(buyTech(s, 'kesis')).toBe(true);
+    expect(s.coins).toBe(300);
+    expect(s.tech).toBe('kesis');
+    expect(buyTech(s, 'kesis')).toBe(false);
+    expect(buyTech(s, 'sirt')).toBe(true);
+    expect(s.tech).toBe('sirt');
+    expect(nextTech(s)).toBe('kesis');
+    expect(nextTech(s)).toBe('sirt');
+    expect(nextTech(newSave())).toBeNull();
+  });
+
+  it('kullanım: bekleme, gaz ve kılıç yetmeli', () => {
+    expect(techBlock('kesis', { gas: 100, blades: 20, cd: 0 })).toBeNull();
+    expect(techBlock('kesis', { gas: 100, blades: 20, cd: 1 })).toBe('cd');
+    expect(techBlock('kesis', { gas: 5, blades: 20, cd: 0 })).toBe('gas');
+    expect(techBlock('kesis', { gas: 100, blades: 1, cd: 0 })).toBe('blade');
+    expect(techBlock('sessiz', { gas: 2, blades: 0, cd: 0 })).toBeNull();
+  });
+
+  it('yaklaşan dev ekranı titretir: yakın ve iri olan daha çok; soğukkanlılık av puanıyla alınır', () => {
+    expect(dreadShake(500, 15)).toBe(0);
+    expect(dreadShake(10, 15)).toBeGreaterThan(dreadShake(40, 15));
+    expect(dreadShake(10, 15)).toBeGreaterThan(dreadShake(10, 5));
+    const s = newSave();
+    expect(buyCalm(s)).toBe(false);
+    s.coins = CALM_PRICE;
+    expect(buyCalm(s)).toBe(true);
+    expect(s.calm).toBe(true);
+    expect(s.coins).toBe(0);
+    expect(buyCalm(s)).toBe(false);
+  });
+
+  it('kostüm: alınır, giyilir, sahip olunan ücretsiz değiştirilir', () => {
+    const s = newSave();
+    expect(s.skin).toBe('ozgun');
+    expect(pickSkin(s, 'gece')).toBe(false);
+    s.coins = SKINS.gece.price + 10;
+    expect(pickSkin(s, 'gece')).toBe(true);
+    expect(s.skin).toBe('gece');
+    expect(s.coins).toBe(10);
+    expect(pickSkin(s, 'ozgun')).toBe(true);
+    expect(pickSkin(s, 'gece')).toBe(true);
+    expect(s.coins).toBe(10);
+    for (const id of SKIN_IDS) if (id !== 'ozgun') expect(SKINS[id].cloak).toBeDefined();
+  });
+
+  it('kayıt: bilinmeyen teknik ve kostüm atılır, seçili olan sahip olunanlardan olur', () => {
+    const s = sanitizeSave({ techs: ['sirt', 'yok'], tech: 'kesis', calm: true, skins: ['kar', 'x'], skin: 'altin' });
+    expect(s.techs).toEqual(['sirt']);
+    expect(s.tech).toBe('sirt');
+    expect(s.calm).toBe(true);
+    expect(s.skins).toEqual(['ozgun', 'kar']);
+    expect(s.skin).toBe('ozgun');
+    expect(sanitizeSave({}).techs).toEqual([]);
+  });
+});
+
+describe('denge ayarları', () => {
+  it('tüfek seri ateş eder, çift kanca öne fırlatır', () => {
+    expect(CFG.rifle.cd).toBeLessThan(0.5);
+    expect(CFG.rifle.body).toBeGreaterThan(0);
+    expect(CFG.grapple.twinBoost).toBeGreaterThan(0);
+    expect(CFG.grapple.twinSpeed).toBeGreaterThan(1);
+  });
+
+  it('sıradan devler 3–15 m; iri doğanlar ölçülü; dev formundayken anormaller daha iri', () => {
+    expect(GIANT_TYPES.normal.minH).toBe(3);
+    expect(GIANT_TYPES.normal.maxH).toBe(15);
+    expect(CFG.giantPower.big[1]).toBeLessThanOrEqual(1.5);
+    expect(CFG.giantPower.abnormalTitan).toBeGreaterThan(1);
+  });
+
+  it('iri devler uzağı az görür; Koruyucu Dev’in ikinci formu surun iki katı; evler iri', () => {
+    expect(CFG.sight.far).toBeLessThan(1);
+    expect(CFG.sight.cone).toBeLessThan(Math.PI / 2);
+    expect(CFG.march.morphH).toBeGreaterThanOrEqual(CFG.world.wallH * 2);
+    expect(HOUSE_SCALE.plan).toBeGreaterThan(1);
+    expect(HOUSE_SCALE.height).toBeGreaterThan(1);
+  });
+});

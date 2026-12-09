@@ -7,6 +7,7 @@ import { NPC_IDS, NPCS, type NpcId } from '../data/npcs';
 import { newContractState, type ContractState } from './contracts';
 import { newInv, sanitizeInv, type InvState } from './inventory';
 import { clampProgress, type StoryProgress } from './storyRules';
+import { SKIN_IDS, TECH_IDS, type SkinId, type TechId } from '../data/techniques';
 import { newTrialSave, sanitizeTrials, type TrialSave } from './trialRules';
 
 export type GameMode = 'story' | 'free';
@@ -50,6 +51,12 @@ export interface SaveData {
   skillPts: number;
   /** Büyük Baskınlar: en iyi sonuçlar ve açılmamış sandıklar. */
   trials: TrialSave;
+  /** Özellikler sayfası: alınan teknikler ve seçili olan, soğukkanlılık, kostümler. */
+  techs: TechId[];
+  tech: TechId | null;
+  calm: boolean;
+  skins: SkinId[];
+  skin: SkinId;
 }
 
 export const MAX_UPGRADE = 5;
@@ -89,6 +96,11 @@ export function newSave(): SaveData {
     skills: [],
     skillPts: 0,
     trials: newTrialSave(),
+    techs: [],
+    tech: null,
+    calm: false,
+    skins: ['ozgun'],
+    skin: 'ozgun',
   };
 }
 
@@ -207,6 +219,13 @@ export function sanitizeSave(raw: unknown): SaveData {
   for (const id of SKILL_IDS) if (sk.includes(id) && (SKILLS[id].req === null || sk.includes(SKILLS[id].req!))) d.skills.push(id);
   d.skillPts = num(r.skillPts, 0, 0, 9999);
   d.trials = sanitizeTrials(r.trials);
+  const tk = Array.isArray(r.techs) ? r.techs : [];
+  d.techs = TECH_IDS.filter((id) => tk.includes(id));
+  d.tech = typeof r.tech === 'string' && d.techs.includes(r.tech as TechId) ? (r.tech as TechId) : (d.techs[0] ?? null);
+  d.calm = r.calm === true;
+  const sk2 = Array.isArray(r.skins) ? r.skins : [];
+  d.skins = SKIN_IDS.filter((id) => id === 'ozgun' || sk2.includes(id));
+  if (typeof r.skin === 'string' && d.skins.includes(r.skin as SkinId)) d.skin = r.skin as SkinId;
   const cp = sanitizeCamps(r.camps, r.camp, 100000);
   d.camps = cp.camps;
   d.camp = cp.camp;

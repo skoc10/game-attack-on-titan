@@ -50,10 +50,17 @@ export function roofY(b: Building, x: number, z: number) {
   return b.eave + b.roofH * Math.max(0, 1 - d / half);
 }
 
+/** Evlerin taban ve boy çarpanı. */
+export const HOUSE_SCALE = { plan: 1.12, height: 1.3 } as const;
+
 export function generateBuildings(rng: Rng) {
   const list: Building[] = [];
   const villages: Village[] = [];
   const add = (cx: number, cz: number, w: number, d: number, h: number, town: boolean, ruin: boolean) => {
+    // Evler biraz daha iri: tabanı ve boyu büyütülür.
+    w *= HOUSE_SCALE.plan;
+    d *= HOUSE_SCALE.plan;
+    h *= HOUSE_SCALE.height;
     const base = heightAt(cx, cz) - 1.5;
     const eave = base + 1.5 + h;
     const ridgeX = w >= d;

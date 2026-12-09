@@ -185,6 +185,8 @@ export class Giant {
       h *= lerp(P.big[0], P.big[1], r());
       this.big = true;
     }
+    // Oyuncu dev formundayken doğan anormaller çok daha iridir.
+    if (type.kind === 'abnormal' && game.player?.mode === 'titan') h *= P.abnormalTitan;
     this.h = h;
     if (form) {
       // Dönüşümcü: oyuncunun girebildiği formun gövdesi; ensesi işaretli.
@@ -195,7 +197,7 @@ export class Giant {
       const skin = new THREE.Color(type.skins[Math.floor(r() * type.skins.length)]).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.12, (r() - 0.5) * 0.08).getHex();
       const hairRoll = r();
       const bald = type.hairChance !== undefined ? hairRoll >= type.hairChance : hairRoll < 0.3;
-      const hairStyle: HairStyle = type.plating || type.fur || bald ? 'none' : (type.hairChance !== undefined ? hairRoll < type.hairChance * 0.5 : hairRoll < 0.75) ? 'short' : 'long';
+      const hairStyle: HairStyle = type.hair ? type.hair.style : type.plating || type.fur || bald ? 'none' : (type.hairChance !== undefined ? hairRoll < type.hairChance * 0.5 : hairRoll < 0.75) ? 'short' : 'long';
       const hairColors = [0x2a2220, 0x4a3524, 0x6b5a48, 0x8a8478];
       const fat = !type.armored && type.kind !== 'runner' && r() < 0.28;
       this.body = buildHumanoid(
@@ -204,7 +206,7 @@ export class Giant {
           skin,
           top: skin,
           legs: skin,
-          hair: hairStyle === 'none' ? undefined : hairColors[Math.floor(r() * hairColors.length)],
+          hair: type.hair ? type.hair.color : hairStyle === 'none' ? undefined : hairColors[Math.floor(r() * hairColors.length)],
           hairStyle,
           nape: 0xc2372f,
           eye: 0x1a1210,
@@ -485,6 +487,11 @@ export class Giant {
     return this.type.kind === 'boss' || this.form !== null;
   }
 
+  /** İri sıradan dev: uzağı iyi görmez, avını gözünün önünde arar (baskın ve bölüm sonu devleri hariç). */
+  get shortSighted() {
+    return this.h >= CFG.sight.bigH && !this.heavy && !this.raid && !this.ally;
+  }
+
   napeWorld(out: THREE.Vector3) {
     return this.body.nape.getWorldPosition(out);
   }
@@ -629,7 +636,7 @@ export class Giant {
     const reach = this.h * T.reach;
     if (dist > reach) return;
     const near = 1 - dist / reach;
-    game.shakeCam(Math.min(T.max, this.h / 40) * near);
+    if (!game.save.calm) game.shakeCam(Math.min(T.max, this.h / 40) * near);
     if (this.h < T.dust) return;
     this.footWorld(this.stepNo % 2, v);
     v.y = this.pos.y + 0.3;
@@ -667,7 +674,13 @@ export class Giant {
    * Diğer devler için hep doğrudur.
    */
   private eyesOn(dt: number, dx: number, dz: number) {
-    if (!this.type.colossal) return true;
+    if (!this.type.colossal) {
+      // İri devler ayağının dibindeki küçük avı ancak gözünün önünden geçerse görür.
+      const S = CFG.sight;
+      if (!this.shortSighted || this.game.player.mode === 'titan') return true;
+      if (Math.hypot(dx, dz) < this.h * S.near + 8) return true;
+      return Math.abs(angDiff(Math.atan2(dx, dz), this.yaw + this.lookYaw)) <= S.cone;
+    }
     const K = CFG.colossus;
     if (Math.abs(angDiff(Math.atan2(dx, dz), this.yaw)) > K.eyeCone) {
       this.seenT = Math.max(0, this.seenT - dt);
@@ -1217,7 +1230,7 @@ export class Giant {
         }
         // Kapşon giyen oyuncu ancak daha yakından fark edilir.
         // Kör dev avını ancak dibindeyken sezer.
-        const sight = blind ? this.blindSense : this.type.aggro * p.sightMult;
+        const sight = blind ? this.blindSense : this.type.aggro * p.sightMult * (this.shortSighted && p.mode !== 'titan' ? CFG.sight.far : 1);
         const aggro = this.home && !blind ? Math.hypot(p.pos.x - this.home.x, p.pos.z - this.home.z) < sight : dist < sight;
         if (targetable && ((aggro && this.eyesOn(dt, dx, dz)) || commanded)) {
           this.setState('chase');

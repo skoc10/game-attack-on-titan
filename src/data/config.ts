@@ -47,7 +47,10 @@ export const CFG = {
     // Çift kanca (G): bakış yönünün sağına ve soluna `twinAngle` radyan açıyla atılır; ikisi birlikteyken her biri `twinPull` kadar çeker.
     twinAngle: 0.62,
     twinLift: 0.22,
-    twinPull: 0.72,
+    twinPull: 0.9,
+    // İki halat da gerginken bakış yönüne ek itiş (m/sn²) ve en yüksek hızın çarpanı.
+    twinBoost: 40,
+    twinSpeed: 1.4,
   },
   // Kancayla savrulurken kamera ipin olduğu yana ve yanlamasına hıza göre yatar (radyan).
   camRoll: { max: 0.32, hook: 0.75, lateral: 45, rate: 4.5 },
@@ -65,7 +68,11 @@ export const CFG = {
   rally: { dur: 60 },
   // climb: Canavar Dev'in sura tırmanma hızı (m/sn).
   climb: { speed: 15 },
-  rifle: { ammo: 12, cd: 0.9, range: 170 },
+  // body: gövdeye isabetin hasarı, stun: sersemletme (sn), aim: ense ve göz için nişan toleransı çarpanı. Tık basılı tutulursa seri ateş eder.
+  rifle: { ammo: 24, cd: 0.32, range: 230, body: 45, stun: 1.1, aim: 1.7 },
+  // İri devlerin (`bigH` m ve üstü) görüşü: uzağı `far` oranında görür; avı gözünün önündeki `cone` radyanlık açının dışındaysa
+  // ancak boyunun `near` katı (+8 m) yakınındayken sezer.
+  sight: { bigH: 12, far: 0.6, cone: 1.05, near: 1.5 },
   cannon: { spacing: 110, districtSpacing: 70, speed: 110, gravity: 22, cooldown: 1.6, radius: 10, reach: 3.6, homing: 40, arc: 1.45, pivot: 2.5, lockAngle: 0.09 },
   // Billur koza: içindeyken hasar alınmaz, devler oyuncuyu göremez; süre dolunca kırılır ve çevreyi sersemletir.
   cocoon: { dur: 6, cooldown: 25, heal: 0.06, stunRadius: 16, stun: 2.5 },
@@ -113,7 +120,7 @@ export const CFG = {
   colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22, eyeCone: 0.55, notice: 1.6, footSteam: 12, steamMult: 2.5 },
   // Buz Âlemi ve Büyük Yürüyüş: dev formundan çıkınca âlemin açılma şansı, ilk açılış ve sonraki açılışlar için bekleme (sn);
   // yürüyüşün süresi (sn), Koruyucu Dev'ın doğduğu uzaklık (m), ardındaki dev sayısı ve aralarındaki mesafe; ödüller.
-  march: { morphAt: 0.5, morphSpeed: 0.7, morphDmg: 1.6, chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 520, walkers: 6, spacing: 95, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
+  march: { morphH: 100, morphAt: 0.5, morphSpeed: 0.7, morphDmg: 1.6, chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 520, walkers: 6, spacing: 95, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
   // Dev yıkıcıların görüşü ve buharı: avını yalnızca gözünün önündeki `eyeCone` radyanlık açıda ve `notice` sn baktıktan sonra fark eder;
   // buharı oyuncuyu yalnızca ayaklarının dibinde (gövde + `footSteam` m) yakar. Oyuncunun dev yıkıcı formunda buhar (R) `steamMult` kat güçlüdür.
   // Dönüşümcü yeme: dev formunda, yenilmiş bir dönüşümcünün gövdesi erimeden F ile yenir. Bar dolar, `dur` sn boyunca darbeler `buff` kat sert vurur;
@@ -140,7 +147,8 @@ export const CFG = {
   trample: { minH: 8, structuresH: 15 },
   giantPace: { walk: 1.4, chase: 1.35, turn: 1.4 },
   // Devlerin gücü: can ve vuruş çarpanları; bazı devler (bigChance) türünün boyunun big katı kadar iri doğar.
-  giantPower: { hp: 1.4, dmg: 1.3, bigChance: 0.24, big: [1.4, 2] as [number, number] },
+  // Oyuncu dev formundayken doğan anormal devler `abnormalTitan` kat iri olur.
+  giantPower: { hp: 1.4, dmg: 1.3, bigChance: 0.12, big: [1.2, 1.5] as [number, number], abnormalTitan: 1.8 },
   // Düşman dönüşümcüler: oyuncunun dönüşebildiği dev formlarına giren düşmanlar. İlki `first` sn sonra,
   // sonrakiler `every` aralığında, oyuncudan `dist` uzaklıkta, kendi güçleriyle saldırır.
   // Kız Dev: dev ağaçlar ormanına giren oyuncuyu kovalar. hp dev gücüne karşı can, respawn öldükten sonra yeniden doğma

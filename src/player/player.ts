@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import type { EyeResult, Giant, NapeResult } from '../enemies/giant';
 import type { SkillId } from '../data/skills';
+import { SKINS, TECH_CFG, TECHS, techBlock, type TechId } from '../data/techniques';
 import { CFG } from '../data/config';
 import { angDiff, clamp, lerp, turnToward } from '../core/rng';
 import { CHARACTERS, type CharDef } from '../data/characters';
@@ -201,7 +202,7 @@ export class Player {
 
   /** Devlerin fark etme mesafesinin çarpanı (kapşon). */
   get sightMult() {
-    return sightMult({ wearing: this.game.save.inv.wear, titan: this.mode === 'titan', revealed: this.revealT > 0 });
+    return sightMult({ wearing: this.game.save.inv.wear, titan: this.mode === 'titan', revealed: this.revealT > 0 }) * (this.stealthT > 0 && this.mode !== 'titan' ? TECH_CFG.stealth.sight : 1);
   }
 
   /** Saldırı kapşonun gizliliğini bir süre bozar. */
@@ -390,14 +391,23 @@ export class Player {
     this.game.scene.add(this.body.root);
   }
 
+  private skinOn = '';
+  /** Seçili kostüme göre gövdeyi yeniden kurar (pelerin ve üstlük rengi değişir). */
+  applySkin() {
+    const k = SKINS[this.game.save.skin];
+    this.skinOn = k.id;
+    this.buildBody(k.cloak !== undefined ? { ...this.char.look, cloak: k.cloak, top: k.top ?? this.char.look.top } : this.char.look);
+    this.syncHood();
+  }
+
   /** Sınıf ve yükseltmelere göre değerleri kurar ve doldurur. */
   applyLoadout() {
     const s = this.game.save;
     this.cls = CLASSES[s.cls];
     const ch = CHARACTERS[s.char];
-    if (ch !== this.char) {
+    if (ch !== this.char || s.skin !== this.skinOn) {
       this.char = ch;
-      this.buildBody(ch.look);
+      this.applySkin();
     }
     this.game.meter.setInnate(ch.titan);
     this.speedMul = this.cls.speed * ch.speed;
@@ -556,10 +566,13 @@ export class Player {
     if (inp.pressed('KeyN')) this.swapWeapon();
     if (inp.pressed('KeyZ')) this.girdap();
     if (inp.pressed('KeyX')) this.dash();
+    // Özellikler sayfasından alınan teknikler: L sıradakini seçer, Y seçili olanı kullanır.
+    if (inp.pressed('KeyL')) g.techPage.cycle();
+    if (inp.pressed('KeyY')) this.useTech();
     // G: iki yana birden kanca atar; basılı tuttukça iki halat da çeker.
     if (inp.pressed('KeyG')) this.fireTwin();
     // Sol tık: imlecin altında tutunacak yer varsa kanca atar; yakında dev varsa (ya da kanca atılamadıysa) kılıç savurur.
-    if (inp.mousePressed(0) && this.weapon === 'rifle' && this.shoot()) {
+    if (this.weapon === 'rifle' && (inp.mousePressed(0) || (inp.mouseDown(0) && this.rifleCd <= 0 && !this.grapple.active)) && this.shoot()) {
       // Tüfek: nişangâhta dev varsa ateş eder (kanca atılmaz).
     } else if (inp.mousePressed(0)) {
       let hooked = false;
@@ -568,6 +581,7 @@ export class Player {
         if (this.mode === 'mounted') this.dismount(true);
         if (this.twin) this.grapple.release();
         this.twin = false;
+        this.stickyHook = false;
         hooked = this.grapple.fire(g);
         if (hooked) this.moveTarget = null;
       } else if (this.gas <= 0 && this.gasToastT <= 0) {
@@ -581,7 +595,8 @@ export class Player {
         this.twin = false;
         this.grapple.release();
       }
-    } else if (!inp.mouseDown(0) && this.grapple.active) this.grapple.release();
+    } else if (!inp.mouseDown(0) && this.grapple.active && !this.stickyHook) this.grapple.release();
+    if (!this.grapple.active) this.stickyHook = false;
     if (inp.pressed('Space')) {
       if (this.mode === 'mounted') this.dismount(true);
       else if (this.grapple.active) {
@@ -1150,24 +1165,9 @@ export class Player {
     const R = CFG.rifle;
     const o = g.camera.position;
     const d = g.aimDir;
-    // Nişan hattına en yakın dev.
-    let best: Giant | null = null;
-    let bestT = Infinity;
-    for (const gi of g.giants) {
-      if (!gi.alive) continue;
-      tmp.set(gi.pos.x, gi.pos.y + gi.h * 0.5, gi.pos.z).sub(o);
-      const t = tmp.dot(d);
-      if (t < 2 || t > R.range + 30) continue;
-      // Gövde eksenine (dikey) en yakın geçiş: yatay sapma.
-      const px = o.x + d.x * t - gi.pos.x;
-      const pz = o.z + d.z * t - gi.pos.z;
-      const py = o.y + d.y * t - gi.pos.y;
-      if (Math.hypot(px, pz) > gi.radius * 1.5 + 1.2 || py < -2 || py > gi.h * 1.1) continue;
-      if (t < bestT) {
-        bestT = t;
-        best = gi;
-      }
-    }
+    const found = this.aimGiant(R.range);
+    const best = found?.gi ?? null;
+    const bestT = found?.t ?? 0;
     if (!best || Math.hypot(best.pos.x - this.pos.x, best.pos.z - this.pos.z) > R.range) return false;
     if (this.rifleCd > 0) return true;
     if (this.ammo <= 0) {
@@ -1192,22 +1192,244 @@ export class Player {
     const eyes = best.eyesWorld(new THREE.Vector3());
     const behind = !best.faces(this.pos.x, this.pos.z);
     let at = nape;
-    if (near(nape) < best.napeRadius * 1.25 + 0.4 && (behind || best.state === 'downed')) this.afterShot(best.hitNape(g, true), nape, best);
-    else if (near(eyes) < best.eyeRadius * 1.3 + 0.4 && !behind) {
+    if (near(nape) < best.napeRadius * R.aim + 0.5 && (behind || best.state === 'downed')) this.afterShot(best.hitNape(g, true), nape, best);
+    else if (near(eyes) < best.eyeRadius * R.aim + 0.5 && !behind) {
       at = eyes;
       const r = best.hitEyes(true);
       if (r === 'blind') g.hud.toast(`${best.type.name} kör oldu`);
       else if (r === 'blocked') g.audio.clang();
     } else {
       at = new THREE.Vector3(o.x + d.x * bestT, o.y + d.y * bestT, o.z + d.z * bestT);
-      best.stun(0.5);
+      // Gövdeye isabet: can götürür ve sersemletir.
+      best.titanHit(R.body, g, false, this.pos, true);
+      if (best.alive) best.stun(R.stun);
       g.audio.hit();
     }
     g.particles.burst(at, 16, 10, 0.5, 0xff5a4a, 0.8);
     // Merminin izi.
     for (let i = 1; i <= 8; i++) g.particles.emit(from.x + ((at.x - from.x) * i) / 8, from.y + ((at.y - from.y) * i) / 8, from.z + ((at.z - from.z) * i) / 8, 0, 0, 0, 0.25, 0xfff0c0, 0, 0.5, 0);
-    if (this.ammo === 3) g.hud.toast('Üç mermi kaldı');
+    if (this.ammo === 5) g.hud.toast('Beş mermi kaldı');
     return true;
+  }
+
+  /** Nişan hattındaki (`range` m içindeki) ilk dev ve hat üzerindeki uzaklığı. */
+  private aimGiant(range: number) {
+    const g = this.game;
+    const o = g.camera.position;
+    const d = g.aimDir;
+    let best: Giant | null = null;
+    let bestT = Infinity;
+    for (const gi of g.giants) {
+      if (!gi.alive || gi.ally) continue;
+      tmp.set(gi.pos.x, gi.pos.y + gi.h * 0.5, gi.pos.z).sub(o);
+      const t = tmp.dot(d);
+      if (t < 2 || t > range + 30) continue;
+      // Gövde eksenine (dikey) en yakın geçiş: yatay sapma.
+      const px = o.x + d.x * t - gi.pos.x;
+      const pz = o.z + d.z * t - gi.pos.z;
+      const py = o.y + d.y * t - gi.pos.y;
+      if (Math.hypot(px, pz) > gi.radius * 1.5 + 1.2 || py < -2 || py > gi.h * 1.1) continue;
+      if (t < bestT) {
+        bestT = t;
+        best = gi;
+      }
+    }
+    if (!best || Math.hypot(best.pos.x - this.pos.x, best.pos.z - this.pos.z) > range) return null;
+    return { gi: best, t: bestT };
+  }
+
+  // ---------------------------------------------------------------- teknikler
+  /** Tekniklerin bekleme süreleri, gizlilik süresi, atılım ve sırt kancası durumu. */
+  techCd: Partial<Record<TechId, number>> = {};
+  stealthT = 0;
+  private lungeT = 0;
+  private readonly lungeDir = new THREE.Vector3();
+  private readonly lungeHit = new Set<Giant>();
+  private stickyHook = false;
+
+  /** Y: seçili tekniği kullanır; gazı, kılıcı ve beklemesi yetmiyorsa nedenini söyler. */
+  private useTech() {
+    const g = this.game;
+    const id = g.save.tech;
+    if (!id) {
+      g.hud.toast('Hiç tekniğin yok — U ile Özellikler sayfasından al');
+      return;
+    }
+    const d = TECHS[id];
+    const why = techBlock(id, { gas: this.gas, blades: this.blades, cd: this.techCd[id] ?? 0 });
+    if (why === 'cd') return;
+    if (why) {
+      g.hud.toast(why === 'gas' ? `${d.name} için ${d.gas} gaz gerekli` : `${d.name} için ${d.blade} keskin kılıç gerekli`);
+      return;
+    }
+    if (this.mode === 'mounted') this.dismount(true);
+    if (!this.runTech(id)) return;
+    this.gas = Math.max(0, this.gas - d.gas);
+    this.blades = Math.max(0, this.blades - d.blade);
+    this.techCd[id] = d.cd;
+    g.hud.callout(d.name.toLocaleUpperCase('tr'));
+  }
+
+  /** Tekniği uygular; hedef bulunamadıysa false döner (bedel alınmaz). */
+  private runTech(id: TechId): boolean {
+    const g = this.game;
+    const K = TECH_CFG;
+    const d = g.aimDir;
+    const me = new THREE.Vector3(this.pos.x, this.pos.y + 1, this.pos.z);
+    const pt = new THREE.Vector3();
+    if (id === 'kesis') {
+      this.lungeDir.copy(d).normalize();
+      this.lungeT = K.lunge.time;
+      this.lungeHit.clear();
+      this.vel.copy(this.lungeDir).multiplyScalar(K.lunge.speed);
+      this.onGround = false;
+      this.invuln = Math.max(this.invuln, K.lunge.time + 0.15);
+      this.faceYaw = Math.atan2(d.x, d.z);
+      this.reveal();
+      g.audio.swing();
+      g.audio.slash(0.5);
+      g.slashes.spawn(me, this.lungeDir, 5, 0xfff0c0, 0, 0.45);
+      return true;
+    }
+    if (id === 'sirt') {
+      // Nişandaki dev, yoksa en yakındaki: kanca sırtına (ensenin biraz altına) saplanır.
+      let gi = g.aim?.giant ?? this.aimGiant(K.hookRange)?.gi ?? null;
+      if (!gi) {
+        let bd: number = K.hookRange;
+        for (const o of g.giants) {
+          const dd = Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
+          if (o.alive && !o.ally && dd < bd) {
+            bd = dd;
+            gi = o;
+          }
+        }
+      }
+      if (!gi || !gi.alive) {
+        g.hud.toast('Kanca atacak dev yok');
+        return false;
+      }
+      gi.napeWorld(pt);
+      pt.y -= gi.h * 0.1;
+      this.grapple.release();
+      this.grapple.attach(pt, gi);
+      this.twin = false;
+      this.stickyHook = true;
+      this.moveTarget = null;
+      this.onGround = false;
+      g.audio.hook();
+      g.hud.toast('Kanca devin sırtında — Space ile bırak');
+      return true;
+    }
+    if (id === 'cifte') {
+      let best: Giant | null = null;
+      let bd = Infinity;
+      for (const gi of g.giants) {
+        if (!gi.alive || gi.ally) continue;
+        const dd = gi.napeWorld(pt).distanceTo(me) - gi.napeRadius;
+        if (dd < K.cifteReach && dd < bd) {
+          bd = dd;
+          best = gi;
+        }
+      }
+      if (!best) {
+        g.hud.toast('Yakında ense yok — önce devin ensesine yaklaş');
+        return false;
+      }
+      best.napeWorld(pt);
+      this.reveal();
+      const res = best.hitNape(g, true, true);
+      g.audio.slash(0.7);
+      g.particles.burst(pt, 30, 14, 0.8, 0xff5a4a, 1.1);
+      g.slashes.spawn(pt, d, 4, 0xffe0c0, 0, 0.4);
+      if (res === 'hit') g.hud.toast(`${best.type.name}: çifte kesik — devam et!`);
+      return true;
+    }
+    if (id === 'firlat') {
+      this.grapple.release();
+      this.vel.y = Math.max(this.vel.y, 0) + K.launch.up;
+      this.vel.x += d.x * K.launch.forward;
+      this.vel.z += d.z * K.launch.forward;
+      this.onGround = false;
+      g.audio.hook(0.1);
+      for (let i = 0; i < 26; i++) g.particles.emit(this.pos.x, this.pos.y + 0.6, this.pos.z, (Math.random() - 0.5) * 8, -6 - Math.random() * 10, (Math.random() - 0.5) * 8, 0.7, 0xcfe4ee);
+      return true;
+    }
+    if (id === 'sessiz') {
+      this.stealthT = K.stealth.dur;
+      g.hud.toast(`Sessiz süzülüş: ${K.stealth.dur} sn devler seni ancak dibinde fark eder`);
+      return true;
+    }
+    if (id === 'bicak') {
+      const gi = g.aim?.giant ?? this.aimGiant(K.knifeRange)?.gi ?? null;
+      if (!gi || !gi.alive || Math.hypot(gi.pos.x - this.pos.x, gi.pos.z - this.pos.z) > K.knifeRange) {
+        g.hud.toast('Nişanda dev yok — nişangâhı devin yüzüne getir');
+        return false;
+      }
+      gi.eyesWorld(pt);
+      this.reveal();
+      this.faceYaw = Math.atan2(pt.x - this.pos.x, pt.z - this.pos.z);
+      const r = gi.hitEyes(true);
+      g.audio.swing();
+      for (let i = 1; i <= 10; i++) g.particles.emit(me.x + ((pt.x - me.x) * i) / 10, me.y + ((pt.y - me.y) * i) / 10, me.z + ((pt.z - me.z) * i) / 10, 0, 0, 0, 0.3, 0xdfe8f0, 0, 0.5, 0);
+      g.particles.burst(pt, 18, 10, 0.5, r === 'blocked' ? 0xfff0b0 : 0xff5a4a, 0.8);
+      if (r === 'blind') g.hud.toast(`${gi.type.name} kör oldu`);
+      else if (r === 'blocked') {
+        g.audio.clang();
+        g.hud.toast('Zırhlı yüz bıçakları tutmadı');
+      }
+      return true;
+    }
+    if (id === 'kasirga') {
+      this.spinT = K.storm.time;
+      this.reveal();
+      g.audio.swing();
+      g.audio.slash(0.8);
+      g.rings.spawn(this.pos.x, this.pos.y + 1, this.pos.z, K.storm.reach + 3, 0xbfe0ff, 0.5);
+      let n = 0;
+      for (const gi of g.giants) {
+        if (!gi.alive || gi.ally) continue;
+        if (Math.hypot(gi.pos.x - this.pos.x, gi.pos.z - this.pos.z) > K.storm.reach + gi.radius || this.pos.y > gi.pos.y + gi.h * 0.6) continue;
+        if (gi.hitLeg(true, true) !== 'none') n++;
+        g.particles.burst(pt.set(gi.pos.x, gi.pos.y + gi.h * 0.2, gi.pos.z), 16, 10, 0.6, 0xff5a4a, 0.9);
+      }
+      if (n > 0) g.audio.hit();
+      return true;
+    }
+    // Yedek tüp.
+    if (this.gas >= this.maxGas - 0.5) {
+      g.hud.toast('Gaz zaten dolu');
+      return false;
+    }
+    this.gas = Math.min(this.maxGas, this.gas + this.maxGas * K.refill);
+    g.audio.pickup();
+    g.hud.toast('Yedek tüp açıldı');
+    return true;
+  }
+
+  /** İleri Kesiş sürerken: hız korunur, yoldaki devlerin ensesi ya da bacağı kesilir. */
+  private stepLunge(dt: number) {
+    if (this.lungeT <= 0) return;
+    const g = this.game;
+    const K = TECH_CFG.lunge;
+    this.lungeT -= dt;
+    this.vel.copy(this.lungeDir).multiplyScalar(K.speed);
+    const me = tmp.set(this.pos.x, this.pos.y + 1, this.pos.z);
+    const pt = new THREE.Vector3();
+    for (const gi of g.giants) {
+      if (!gi.alive || gi.ally || this.lungeHit.has(gi)) continue;
+      if (gi.napeWorld(pt).distanceTo(me) < K.reach + gi.napeRadius) {
+        this.lungeHit.add(gi);
+        const res = gi.hitNape(g, true);
+        g.particles.burst(pt, 22, 12, 0.7, res === 'blocked' ? 0xfff0b0 : 0xff5a4a, 1);
+        if (res === 'blocked') g.audio.clang();
+        else g.audio.hit();
+      } else if (Math.hypot(gi.pos.x - this.pos.x, gi.pos.z - this.pos.z) < gi.radius + K.reach && this.pos.y < gi.pos.y + gi.h * 0.5) {
+        this.lungeHit.add(gi);
+        if (gi.hitLeg(true) !== 'none') g.audio.hit();
+        g.particles.burst(pt.set(gi.pos.x, this.pos.y + 1, gi.pos.z), 14, 10, 0.5, 0xff5a4a, 0.8);
+      }
+    }
+    if (this.lungeT <= 0) this.vel.multiplyScalar(0.4);
   }
 
   private afterShot(res: NapeResult, at: THREE.Vector3, gi: Giant) {
@@ -1260,6 +1482,11 @@ export class Player {
     if (this.invuln > 0) this.invuln -= dt;
     if (this.ridingT > 0) this.ridingT -= dt;
     if (this.rifleCd > 0) this.rifleCd -= dt;
+    if (this.stealthT > 0) this.stealthT -= dt;
+    for (const k in this.techCd) {
+      const id = k as TechId;
+      if ((this.techCd[id] ?? 0) > 0) this.techCd[id] = Math.max(0, (this.techCd[id] ?? 0) - dt);
+    }
     if (this.revealT > 0) this.revealT -= dt;
     if (this.attackCd > 0) this.attackCd -= dt;
     if (this.abilityCd > 0) this.abilityCd -= dt;
@@ -1383,8 +1610,16 @@ export class Player {
     const both = this.grapple.active && this.grapple2.active;
     this.grapple.apply(dt, this, both ? CFG.grapple.twinPull : 1);
     this.grapple2.apply(dt, this, both ? CFG.grapple.twinPull : 1);
+    // Çift kanca: iki halat da gerginken avcıyı baktığı yöne doğru fırlatır.
+    if (both && this.twin) {
+      look.copy(g.aimDir);
+      look.y = Math.max(look.y, 0) + 0.12;
+      look.normalize();
+      this.vel.addScaledVector(look, CFG.grapple.twinBoost * dt);
+    }
+    this.stepLunge(dt);
     const sp2 = this.vel.length();
-    const vmax = CFG.grapple.maxSpeed * g.blood.maxMul * this.nimble;
+    const vmax = this.lungeT > 0 ? TECH_CFG.lunge.speed : CFG.grapple.maxSpeed * g.blood.maxMul * this.nimble * (both && this.twin ? CFG.grapple.twinSpeed : 1);
     if (sp2 > vmax) this.vel.multiplyScalar(vmax / sp2);
 
     const px = this.pos.x;

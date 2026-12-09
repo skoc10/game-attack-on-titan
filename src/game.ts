@@ -24,6 +24,8 @@ import { Villagers } from './world/villagers';
 import { Footprints } from './world/footprints';
 import { Remains } from './world/remains';
 import { SkillTree } from './ui/skillTree';
+import { TechPage } from './ui/techPage';
+import { dreadShake } from './data/techniques';
 import { Trials } from './world/trials';
 import { skillPointsFor } from './data/skills';
 import { Demolition } from './world/demolish';
@@ -102,6 +104,7 @@ export class Game {
   readonly remains: Remains;
   /** Beceri ağacı paneli (K) ve işaret fişekleri (J). */
   readonly skillTree: SkillTree;
+  readonly techPage: TechPage;
   readonly flares: Flares;
   /** Kan soyu: Çelik Soyu uyanışı ve Taç Soyu'nun dost dönüşümcüleri. */
   readonly blood: Bloodline;
@@ -226,6 +229,7 @@ export class Game {
     this.camps = new Camps(this);
     this.blood = new Bloodline(this);
     this.skillTree = new SkillTree(this);
+    this.techPage = new TechPage(this);
     this.crystals = new Crystals(this);
     this.villagers = new Villagers(this);
     this.footprints = new Footprints(this);
@@ -1068,6 +1072,10 @@ export class Game {
       // Büyük Baskınlar sayfası: rakamlar baskını başlatır ya da sandık açar.
       this.inventory.setOpen(false);
       this.trials.keys();
+    } else if (this.techPage.open || inp.pressed('KeyU')) {
+      // Özellikler sayfası: rakamlar teknik alır ya da seçer; oyuncu yürümeye devam eder.
+      this.inventory.setOpen(false);
+      this.techPage.keys();
     } else if (this.skillTree.open || inp.pressed('KeyK')) {
       // Beceri ağacı açıkken rakamlar ve Esc ağaca gider; oyuncu yürümeye devam eder.
       this.inventory.setOpen(false);
@@ -1211,6 +1219,15 @@ export class Game {
     }
     const minY = this.world.heightAt(cam.position.x, cam.position.z) + 0.6;
     if (cam.position.y < minY) cam.position.y = minY;
+    // Yaklaşan dev yaya avcının ekranını titretir; Soğukkanlılık alınınca titremez.
+    if (p.mode !== 'titan' && !p.dead && !this.save.calm) {
+      let dread = 0;
+      for (const gi of this.giants) {
+        if (!gi.alive || gi.ally || gi.state === 'downed') continue;
+        dread = Math.max(dread, dreadShake(Math.hypot(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z), gi.h));
+      }
+      if (dread > 0) this.shakeCam(dread);
+    }
     if (this.shake > 0.001) {
       const s = this.shake * (p.mode === 'titan' ? 1.6 : 0.5);
       cam.position.x += (Math.random() - 0.5) * s;
