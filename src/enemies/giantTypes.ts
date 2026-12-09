@@ -57,7 +57,7 @@ export interface GiantType {
   /** Ek görünüş (kemik yüz, kaburgalar, kas gövde, iri ayak...). */
   look?: Partial<HumanoidOpts>;
   /** Saçı belli olan dev: rengi ve biçimi. */
-  hair?: { color: number; style: 'short' | 'long' };
+  hair?: { color: number; style: 'short' | 'long' | 'mane' };
   /** Saçlı doğma olasılığı (verilmezse olağan devlerdeki gibi). */
   hairChance?: number;
   /** Anormal: hızlı, sarsak ve düzensiz koşar; ani yön değiştirir, birden atılır. */

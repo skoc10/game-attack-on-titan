@@ -302,7 +302,7 @@ export class March {
     old.dispose(g.scene);
     const K = BOSSES.kemik;
     const Y = BOSSES.yikici;
-    const gi = new Giant({ ...Y, name: 'Koruyucu Dev', minH: M.morphH, maxH: M.morphH, hair: { color: 0xf2ead8, style: 'long' }, hpBase: hp / CFG.giantPower.hp, hpPerM: 0, speed: Y.speed * M.morphSpeed, dmg: Y.dmg * M.morphDmg, aggro: K.aggro, napeCuts: 4, colossal: K.colossal, xp: K.xp }, x, z, g);
+    const gi = new Giant({ ...Y, name: 'Koruyucu Dev', minH: M.morphH, maxH: M.morphH, hair: { color: 0x14110f, style: 'mane' }, hpBase: hp / CFG.giantPower.hp, hpPerM: 0, speed: Y.speed * M.morphSpeed, dmg: Y.dmg * M.morphDmg, aggro: K.aggro, napeCuts: 4, colossal: K.colossal, xp: K.xp }, x, z, g);
     g.giants.push(gi);
     this.enlist(gi);
     this.leader = gi;
@@ -317,7 +317,7 @@ export class March {
     g.audio.explosion(x, z);
     g.audio.roar();
     g.hud.flash('#fff4e0', 0.8, 0.9);
-    g.hud.banner('KORUYUCU DEV MUAZZAM FORMDA', 'Dağ gibi, uzun saçlı; yavaş yürüyor ama çok sert vuruyor; surları yıkabilir — ensesine dört temiz kesik gerek');
+    g.hud.banner('KORUYUCU DEV MUAZZAM FORMDA', 'Dağ gibi, beline inen kara saçlı; yavaş yürüyor ama çok sert vuruyor; surları yıkabilir — ensesine dört temiz kesik gerek');
   }
 
   private enlist(gi: Giant) {

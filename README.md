@@ -600,6 +600,6 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **Çift kanca (`G`):** iki halat da gerginken avcıyı bakılan yöne iter; en yüksek hız 1,4 katına çıkar.
 - **Dev boyları:** sıradan devler 3–15 m; iri doğanlar daha seyrek ve en çok 1,5 kat. Oyuncu dev formundayken doğan anormal devler 1,8 kat iridir.
 - **İri devlerin görüşü:** 12 m ve üstü sıradan devler uzağı %60 oranında görür; yaya avı gözünün önündeki açının dışındaysa ancak yakınındayken sezer.
-- **Koruyucu Dev'in ikinci formu:** 100 m boyunda, uzun ak saçlı.
+- **Koruyucu Dev'in ikinci formu:** 100 m boyunda, beline inen kara saçlı.
 - **Evler** taban olarak %12, boy olarak %30 iridir. **Sınır ormanı** sık kuşağında ve haritanın dışında 80–130 m'lik dev ağaçlardan oluşur.
 

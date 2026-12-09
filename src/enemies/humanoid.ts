@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lerp, mulberry32 } from '../core/rng';
 import { muscleTexture, skinTexture, toonGradient } from '../core/textures';
 
-export type HairStyle = 'none' | 'short' | 'spiky' | 'long' | 'ponytail' | 'bob' | 'wild' | 'neat';
+export type HairStyle = 'none' | 'short' | 'spiky' | 'long' | 'mane' | 'ponytail' | 'bob' | 'wild' | 'neat';
 export type BodyStyle = 'human' | 'giant' | 'titan';
 
 export interface Palette {
@@ -484,6 +484,30 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
       for (const s of [-1, 1]) {
         const lock = rig.part(hairRoot, GEO.cone, hairMat, 0.016, 0.09, 0.014, s * 0.066, 0.03, 0.03, false);
         lock.rotation.x = Math.PI;
+      }
+    } else if (hairStyle === 'mane') {
+      // Yele: ensede toplanıp sırtın dışından bele kadar dökülen çok uzun saç. Alt bölümü gövdeye bağlıdır,
+      // sırtın biraz gerisinde durur; baş eğilse de sırtın içine girmez.
+      rig.part(hairRoot, GEO.capsule, hairMat, 0.07, 0.04, 0.03, 0, 0.01, -0.066);
+      for (const s of [-1, 1]) {
+        const lock = rig.part(hairRoot, GEO.cone, hairMat, 0.017, 0.12, 0.015, s * 0.068, 0.015, 0.028, false);
+        lock.rotation.x = Math.PI;
+      }
+      const back = -(0.088 * B * S + 0.016);
+      const w = B * S;
+      const fall: [number, number, number, number][] = [
+        // genişlik, yarı boy, y, z — omuzda dar başlar, sırtta biraz açılır, bele doğru incelir.
+        [0.05, 0.05, 0.795, back * 0.72],
+        [0.058, 0.055, 0.7, back],
+        [0.056, 0.055, 0.61, back * 1.03],
+        [0.048, 0.055, 0.52, back * 1.02],
+        [0.038, 0.05, 0.44, back],
+      ];
+      fall.forEach(([fw, fh, fy, fz], i) => rig.part(tilt, GEO.capsule, hairMat, fw * w, fh, 0.02, 0, fy, fz, i === 0));
+      // Uçlar: kalçaya doğru incelen üç tutam.
+      for (const [tx, len] of [[-0.022, 0.09], [0, 0.13], [0.022, 0.09]] as const) {
+        const tip = rig.part(tilt, GEO.cone, hairMat, 0.018 * w, len, 0.014, tx * w, 0.4 - len / 2, back, false);
+        tip.rotation.x = Math.PI;
       }
     } else if (hairStyle === 'ponytail') {
       // At kuyruğu: tepede bağ, ondan sarkan ve uca doğru incelen iki boğum. Menteşeli: koşarken savrulur.
