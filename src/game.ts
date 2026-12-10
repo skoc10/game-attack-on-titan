@@ -26,6 +26,7 @@ import { Remains } from './world/remains';
 import { SkillTree } from './ui/skillTree';
 import { TechPage } from './ui/techPage';
 import { Cinema } from './world/cinema';
+import { Gates } from './world/gates';
 import { dreadShake } from './data/techniques';
 import { Trials } from './world/trials';
 import { skillPointsFor } from './data/skills';
@@ -45,7 +46,7 @@ import { Horse } from './player/horse';
 import type { AimHit } from './player/grapple';
 import type { Giant } from './enemies/giant';
 import { TitanMeter } from './systems/titanMeter';
-import { addXp, buyChar, classUnlocked, CLASS_UNLOCK, coinsFor, newSave, ownsChar, selectChar, streakMult, type ClassId, type GameMode, type SaveData } from './systems/progression';
+import { addXp, buyChar, freeUnlocked, classUnlocked, CLASS_UNLOCK, coinsFor, newSave, ownsChar, selectChar, streakMult, type ClassId, type GameMode, type SaveData } from './systems/progression';
 import { CHARACTERS, type CharId } from './data/characters';
 import { Story } from './systems/story';
 import type { StoryEvent } from './systems/storyRules';
@@ -107,6 +108,7 @@ export class Game {
   readonly skillTree: SkillTree;
   readonly techPage: TechPage;
   readonly cinema: Cinema;
+  readonly gates: Gates;
   readonly flares: Flares;
   /** Kan soyu: Çelik Soyu uyanışı ve Taç Soyu'nun dost dönüşümcüleri. */
   readonly blood: Bloodline;
@@ -233,6 +235,7 @@ export class Game {
     this.skillTree = new SkillTree(this);
     this.techPage = new TechPage(this);
     this.cinema = new Cinema(this);
+    this.gates = new Gates(this);
     this.crystals = new Crystals(this);
     this.villagers = new Villagers(this);
     this.footprints = new Footprints(this);
@@ -397,6 +400,8 @@ export class Game {
 
   setMode(mode: GameMode) {
     if (this.save.mode === mode) return;
+    // Talim bitmeden yalnızca hikâye oynanır.
+    if (mode !== 'story' && !freeUnlocked(this.save)) return;
     this.save.mode = mode;
     this.story.restart();
     storeSave(this.save);
@@ -429,6 +434,7 @@ export class Game {
 
   /** Menüden: seçilen baskını başlatır (oyuncu savunacağı yere taşınır). */
   startRaid(id: RaidId) {
+    if (!freeUnlocked(this.save)) return;
     this.start();
     this.raid.begin(id);
   }
@@ -1078,7 +1084,7 @@ export class Game {
       this.inventory.setOpen(false);
       if (this.march.talking) this.march.keys();
       else this.npcs.keys();
-    } else if (this.trials.open || inp.pressed('KeyO')) {
+    } else if (this.trials.open || (inp.pressed('KeyO') && freeUnlocked(this.save))) {
       // Büyük Baskınlar sayfası: rakamlar baskını başlatır ya da sandık açar.
       this.inventory.setOpen(false);
       this.trials.keys();
@@ -1160,6 +1166,7 @@ export class Game {
     this.boulders.update(sdt, this);
     this.cocoon.update(sdt, this);
     this.npcs.update(sdt);
+    this.gates.update(sdt);
     if (this.streakT > 0) {
       this.streakT -= dt;
       if (this.streakT <= 0) this.streak = 0;

@@ -2,7 +2,7 @@ import { RAIDS, RAID_TIERS, TIERS, tierRaid, waveSize, type RaidId, type RaidTie
 import type { Game } from '../game';
 import { storeSave } from '../core/save';
 import { CLASSES } from '../player/classes';
-import { buyUpgrade, canBuyChar, ownsChar, classUnlocked, CLASS_UNLOCK, MAX_UPGRADE, UPGRADES, type ClassId, type GameMode, type UpgradeId } from '../systems/progression';
+import { buyUpgrade, freeUnlocked, canBuyChar, ownsChar, classUnlocked, CLASS_UNLOCK, MAX_UPGRADE, UPGRADES, type ClassId, type GameMode, type UpgradeId } from '../systems/progression';
 import { CHAPTERS, missionCount } from '../data/story';
 import { CHARACTERS, CHAR_IDS, type CharId } from '../data/characters';
 import { FORMS, hex } from '../data/titans';
@@ -109,7 +109,7 @@ export class Menu {
       g.save.raidTier = arg as RaidTier;
       storeSave(g.save);
     }
-    if (act === 'raids') this.raidView = !this.raidView;
+    if (act === 'raids' && freeUnlocked(g.save)) this.raidView = !this.raidView;
     if (act === 'mode') {
       this.raidView = false;
       g.setMode(arg as GameMode);
@@ -246,8 +246,8 @@ export class Menu {
         </header>
         <div class="modes">
           <button class="${story && !this.raidView ? 'sel' : ''}" data-act="mode" data-arg="story">HİKÂYE MODU</button>
-          <button class="${story || this.raidView ? '' : 'sel'}" data-act="mode" data-arg="free">SERBEST AV</button>
-          <button class="raidBtn ${this.raidView ? 'sel' : ''}" data-act="raids">BASKINLAR</button>
+          <button class="${story || this.raidView ? '' : 'sel'}" data-act="mode" data-arg="free" ${freeUnlocked(g.save) ? '' : 'disabled title="Önce hikâyedeki talimi bitir"'}>${freeUnlocked(g.save) ? '' : '🔒 '}SERBEST AV</button>
+          <button class="raidBtn ${this.raidView ? 'sel' : ''}" data-act="raids" ${freeUnlocked(g.save) ? '' : 'disabled title="Önce hikâyedeki talimi bitir"'}>${freeUnlocked(g.save) ? '' : '🔒 '}BASKINLAR</button>
         </div>
         ${this.raidView ? raidBox : story ? storyBox : freeBox}
         <section class="roster">

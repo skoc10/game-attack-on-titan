@@ -31,6 +31,12 @@ export interface CharDef {
   drain: number;
   /** Kendi dev formu: karakterlere özgü bir form ya da iğnesi de bulunan bir form. */
   titan: FormId | null;
+  /** Kılıç ustalığı: gözlere inen kesik ense kesiği sayılır. */
+  eyeKill?: boolean;
+  /** Kızıl Atkı takılıyken hızlanır, kancası daha sert çeker ve gelen darbeden kendiliğinden kaçar. */
+  scarfArt?: boolean;
+  /** Dev formunda sıradan devleri iki yumrukta öldürür. */
+  twoHit?: boolean;
   /** Kan soyu: Çelik (uyanış) ya da Taç (kükreyince dost dönüşümcüler). */
   blood?: BloodId;
   look: { skin: number; hair: number; hairStyle: HairStyle; top: number; cloak: number; eye: number };
@@ -56,7 +62,9 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     name: 'Defne',
     title: 'Hat Öncüsü',
     bio: 'Sürünün önünde koşar, kimse yetişemez.',
-    perk: 'Hız +%8 · kanca çekişi +%12',
+    perk: 'Hız +%8 · kanca çekişi +%12 · Kızıl Atkı takılıyken daha hızlı, darbeden kendiliğinden kaçar · Çelik Soyu: B ile uyanış',
+    scarfArt: true,
+    blood: 'celik',
     price: 150,
     speed: 1.08,
     reel: 1.12,
@@ -90,7 +98,8 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     name: 'Kuzey',
     title: 'Kılıç Ustası',
     bio: 'Kılıcını her akşam biler, her sabah yeniden.',
-    perk: 'Kılıç erişimi +%15 · dayanımı +%50 · Çelik Soyu: B ile uyanış',
+    perk: 'Kılıç erişimi +%15 · dayanımı +%50 · göze inen kesiği ense kesiği sayılır · Çelik Soyu: B ile uyanış',
+    eyeKill: true,
     blood: 'celik',
     price: 650,
     reach: 1.15,
@@ -103,7 +112,8 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     name: 'Zeren',
     title: 'Gölge',
     bio: 'Surların dışında doğdu; devlerin arasında büyüdü.',
-    perk: 'Hız +%5 · kendi formu: Gölge Devi',
+    perk: 'Hız +%5 · kendi formu: Gölge Devi — çok çevik, sıradan devleri iki yumrukta öldürür',
+    twoHit: true,
     price: 900,
     speed: 1.05,
     titan: 'golge',

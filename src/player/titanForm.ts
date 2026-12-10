@@ -1206,6 +1206,11 @@ export class TitanForm {
           let floored = 0;
           for (const gi of g.giants) {
             if (!gi.alive || Math.hypot(gi.pos.x - cx, gi.pos.z - cz) > d.punch.range + gi.radius) continue;
+            // Çevik dönüşümcü: sıradan devler ikinci yumrukta ölür.
+            if (p.char.twoHit && gi.type.kind !== 'boss' && !gi.form && ++gi.punched >= CFG.perk.twoHit) {
+              gi.titanHit(1e7, g, true, p.pos);
+              continue;
+            }
             if ((this.finisher || Math.random() < CFG.knock.chance * (d.height >= gi.h ? 1 : 0.4)) && gi.knockDown(CFG.knock.down)) floored++;
           }
           if (floored > 0) g.hud.callout('YERE SERİLDİ');

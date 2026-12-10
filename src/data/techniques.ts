@@ -1,6 +1,6 @@
 /**
  * Özellikler sayfası (U): av puanıyla açılan teçhizat teknikleri, soğukkanlılık ve kostümler.
- * Teknikler alttaki barda görünür; L ile seçilir, Y ile kullanılır. Kimisi çok gaz yakar, kimisi neredeyse hiç;
+ * Teknikler alttaki barda görünür; E ile seçilir, Y ile kullanılır. Kimisi çok gaz yakar, kimisi neredeyse hiç;
  * kimisi kılıç köreltir, kimisi köreltmez.
  */
 export type TechId = 'kesis' | 'sirt' | 'cifte' | 'firlat' | 'sessiz' | 'bicak' | 'kasirga' | 'tup';

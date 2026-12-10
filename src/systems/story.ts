@@ -296,6 +296,21 @@ export class Story {
       return;
     }
     const kinds = grp.kinds ?? ['normal'];
+    if (grp.fixed) {
+      // Belirli noktalara konanlar (talim maketleri): şehrin içinde de durur, yüzü kapıya dönüktür.
+      for (let i = 0; i < n; i++) {
+        const [fx, fz] = grp.fixed[(offset + i) % grp.fixed.length];
+        const gi = g.spawner.spawn(kinds[(offset + i) % kinds.length], fx, fz, g);
+        gi.pos.x = fx;
+        gi.pos.z = fz;
+        gi.pos.y = g.world.heightAt(fx, fz);
+        gi.tag = grp.tag;
+        gi.townFree = true;
+        gi.persistent = true;
+        gi.yaw = 0;
+      }
+      return;
+    }
     const [ax, az] = grp.at ?? [p.x, p.z];
     // Oyuncu uzaktayken doğurma: uzaktaki devler zaten kaldırılır.
     if (Math.hypot(ax - p.x, az - p.z) > 380) return;

@@ -61,7 +61,7 @@ export class TechPage {
     storeSave(s);
     g.audio.levelUp();
     g.hud.callout(d.name.toLocaleUpperCase('tr'));
-    g.hud.toast(`${d.name} açıldı — Y ile kullan, L ile teknik değiştir`);
+    g.hud.toast(`${d.name} açıldı — Y ile kullan, E ile teknik değiştir`);
   }
 
   private calm() {

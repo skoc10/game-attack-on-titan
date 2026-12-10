@@ -2,7 +2,7 @@ import { CFG, type MeterKind } from '../data/config';
 import type { TitanDef } from '../data/titans';
 import type { HumanoidOpts } from './humanoid';
 
-export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'hulk' | 'glutton' | 'boss' | 'shifter' | 'abnormal';
+export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'dummy' | 'hulk' | 'glutton' | 'boss' | 'shifter' | 'abnormal';
 /** Kendiliğinden doğan sıradan türler (dönüşümcüler dev formlarından kurulur). */
 export type CommonKind = Exclude<GiantKind, 'shifter'>;
 
@@ -279,6 +279,30 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     skins: [0xc8b8a8, 0xbca898, 0xd2c2b0],
     downTime: 4,
     pack: 4,
+  },
+  // Talim maketi: tahtadan dev; kıpırdamaz, saldırmaz. Ensesi kesilince devrilir.
+  dummy: {
+    kind: 'dummy',
+    name: 'Talim Maketi',
+    minH: 8,
+    maxH: 9,
+    speed: 0,
+    turn: 0,
+    hpBase: 60,
+    hpPerM: 0,
+    legCuts: 1,
+    napeCuts: 1,
+    aggro: 0,
+    dmg: 0,
+    armored: false,
+    meter: 'normal',
+    xp: 5,
+    bulk: [1, 1],
+    head: [1, 1],
+    arm: 1,
+    skins: [0x9a7448],
+    downTime: 6,
+    hairChance: 0,
   },
   // Dağ gibi iri ve ağır: yavaş yürür, çok dayanır; yere sermek için bacağına iki kesik gerekir.
   hulk: {

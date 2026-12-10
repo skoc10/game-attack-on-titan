@@ -59,6 +59,11 @@ export interface SaveData {
   skin: SkinId;
 }
 
+/** Serbest av ve baskınlar, hikâyenin ilk görevi (talim) bitince açılır. */
+export function freeUnlocked(s: Pick<SaveData, 'story' | 'storyMax'>) {
+  return s.storyMax > 0 || s.story.chapter > 0 || s.story.mission > 0;
+}
+
 export const MAX_UPGRADE = 5;
 
 export const UPGRADES: Record<UpgradeId, { name: string; desc: string }> = {
@@ -229,6 +234,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   const cp = sanitizeCamps(r.camps, r.camp, 100000);
   d.camps = cp.camps;
   d.camp = cp.camp;
+  if (!freeUnlocked(d)) d.mode = 'story';
   if (typeof r.cls === 'string' && r.cls in CLASS_UNLOCK && classUnlocked(d, r.cls as ClassId)) d.cls = r.cls as ClassId;
   return d;
 }

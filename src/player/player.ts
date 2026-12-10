@@ -62,9 +62,14 @@ export class Player {
   private speedMul = 1;
   private reachMul = 1;
   reelMul = 1;
+  private dodgeCd = 0;
+  /** Atkı ustası atkısını takmış mı. */
+  get scarfOn() {
+    return !!this.char.scarfArt && this.game.save.inv.wearScarf;
+  }
   /** Kanca çekişinin ve gaz tüketiminin o anki katı (Çelik Soyu uyanışı, Derin Nefes). */
   get reelNow() {
-    return this.reelMul * this.game.blood.reelMul;
+    return this.reelMul * this.game.blood.reelMul * (this.scarfOn ? CFG.perk.scarfReel : 1);
   }
   get gasUse() {
     return this.game.blood.gasMul * (this.has('nefes') ? CFG.skills.nefes : 1);
@@ -428,6 +433,11 @@ export class Player {
       this.applySkin();
     }
     this.game.meter.setInnate(ch.titan);
+    // Atkı ustası atkısıyla doğar.
+    if (ch.scarfArt && !s.inv.scarf) {
+      s.inv.scarf = true;
+      s.inv.wearScarf = true;
+    }
     this.speedMul = this.cls.speed * ch.speed;
     this.reachMul = this.cls.reach * ch.reach;
     this.reelMul = this.cls.reel * ch.reel;
@@ -576,7 +586,8 @@ export class Player {
       return;
     }
     if (inp.pressed('KeyF')) g.horse.call(g);
-    if (inp.pressed('KeyE')) this.interact();
+    // E: önce etkileşim (kapı düğmesi, sandık, at…); etkileşecek bir şey yoksa sıradaki tekniği seçer.
+    if (inp.pressed('KeyE') && !this.interact()) g.techPage.cycle();
     if (inp.pressed('KeyR')) this.useAbility();
     if (inp.pressed('KeyQ') && g.spears.fire(g) !== false) this.reveal();
     // İşaret fişeği ve beceri ağacından alınan etkin beceriler.
@@ -584,8 +595,7 @@ export class Player {
     if (inp.pressed('KeyN')) this.swapWeapon();
     if (inp.pressed('KeyZ')) this.girdap();
     if (inp.pressed('KeyX')) this.dash();
-    // Özellikler sayfasından alınan teknikler: L sıradakini seçer, Y seçili olanı kullanır.
-    if (inp.pressed('KeyL')) g.techPage.cycle();
+    // Özellikler sayfasından alınan teknikler: E sıradakini seçer, Y seçili olanı kullanır.
     if (inp.pressed('KeyY')) this.useTech();
     // G: iki yana birden kanca atar; basılı tuttukça iki halat da çeker.
     if (inp.pressed('KeyG')) this.fireTwin();
@@ -752,25 +762,31 @@ export class Player {
     }
   }
 
-  private interact() {
+  /** E: yakındaki şeyle etkileşir; etkileşecek bir şey yoksa false döner. */
+  private interact(): boolean {
     const g = this.game;
     if (this.mode === 'mounted') {
       this.dismount(false);
-      return;
+      return true;
     }
-    if (g.march.tryTalk()) return;
-    if (g.npcs.tryOpen()) return;
+    if (g.march.tryTalk()) return true;
+    if (g.npcs.tryOpen()) return true;
+    if (g.gates.press(this.pos)) return true;
     const crate = g.crates.nearest(this.pos, CFG.crate.reach);
     if (crate) {
       g.crates.open(crate, g);
-      return;
+      return true;
     }
     const gun = g.cannons.nearest(this.pos);
     if (gun !== null) {
       g.cannons.man(gun, g);
-      return;
+      return true;
     }
-    if (this.pos.distanceTo(g.horse.pos) < 4.5) this.mount();
+    if (this.pos.distanceTo(g.horse.pos) < 4.5) {
+      this.mount();
+      return true;
+    }
+    return false;
   }
 
   /** HUD ipucu için: E tuşu şu an ne yapar? */
@@ -803,6 +819,8 @@ export class Player {
     const crate = this.game.crates.nearest(this.pos, CFG.crate.reach);
     if (crate) return `E — ${crateLabel(crate)}nı aç`;
     if (guns.nearest(this.pos) !== null) return 'E — Topun başına geç';
+    const door = this.game.gates.hint(this.pos);
+    if (door) return door;
     if (this.pos.distanceTo(this.game.horse.pos) < 4.5) return 'E — Ata bin';
     return '';
   }
@@ -1004,6 +1022,19 @@ export class Player {
     const g = this.game;
     // Sur gövdesinin ardındaki oyuncuya darbe ulaşmaz (surun üstünde ya da kapıdan geçen hatta ulaşır).
     if (wallBetween(from.x, from.z, this.pos.x, this.pos.z, this.pos.y + 1)) return;
+    // Atkı ustası: gelen darbeden kendiliğinden sıyrılır (bekleme süresi dolduysa).
+    if (this.mode !== 'titan' && this.scarfOn && this.dodgeCd <= 0) {
+      this.dodgeCd = CFG.perk.dodgeCd;
+      this.invuln = 0.6;
+      const ex = this.pos.x - from.x;
+      const ez = this.pos.z - from.z;
+      const el = Math.hypot(ex, ez) || 1;
+      this.vel.x = (ex / el) * 22;
+      this.vel.z = (ez / el) * 22;
+      this.vel.y = Math.max(this.vel.y, 9);
+      g.hud.callout('SIYRILDI');
+      return;
+    }
     if (this.mode === 'titan') {
       const blocked = this.titan.blockFrom(this, from, pierce);
       g.meter.hit(CFG.titan.hitDrain * ((dmg * (1 - blocked)) / 30) * this.titan.def.armor);
@@ -1084,7 +1115,9 @@ export class Player {
         const de = chest.distanceTo(eye);
         if (de < reach + gi.eyeRadius && de < chest.distanceTo(gi.napeWorld(tmp))) {
           this.swingHit.add(gi);
-          this.afterEyes(gi.hitEyes(sharp), eye, gi);
+          // Kılıç ustası: göze inen keskin kesik ense kesiği sayılır.
+          if (this.char.eyeKill && sharp) this.afterNape(gi.hitNape(g, true, pierce), eye, gi);
+          else this.afterEyes(gi.hitEyes(sharp), eye, gi);
           continue;
         }
       }
@@ -1510,6 +1543,7 @@ export class Player {
         this.vel.z = Math.cos(this.rollYaw) * CFG.roll.keep;
       }
     }
+    this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     for (const k in this.techCd) {
       const id = k as TechId;
       if ((this.techCd[id] ?? 0) > 0) this.techCd[id] = Math.max(0, (this.techCd[id] ?? 0) - dt);
@@ -1596,7 +1630,7 @@ export class Player {
     const hooked = this.grapple.active;
     const grounded = this.onGround && !hooked;
     if (grounded) {
-      const sp = (sprint ? P.sprint : P.walk) * this.speedMul * g.blood.moveMul * this.nimble;
+      const sp = (sprint ? P.sprint : P.walk) * this.speedMul * g.blood.moveMul * this.nimble * (this.scarfOn ? CFG.perk.scarfSpeed : 1);
       const cur = Math.hypot(this.vel.x, this.vel.z);
       const rate = (cur > sp + 2 ? P.friction : P.accelGround) * dt;
       const ddx = wish.x * sp - this.vel.x;
