@@ -64,6 +64,7 @@ export class Hud {
       <div class="streak" data-id="streak"><b data-id="streakN"></b><small data-id="streakM"></small><div class="bar"><i data-id="streakT"></i></div></div>
       <div class="banner" data-id="banner"><div data-id="bannerTitle"></div><small data-id="bannerSub"></small></div>
       <div class="chapter" data-id="chapter"><small data-id="chapterLabel"></small><div data-id="chapterTitle"></div><p data-id="chapterSub"></p></div>
+      <div class="cine" data-id="cine" data-key="Enter"><i></i><div class="cineTitle"><small data-id="cineLabel"></small><b data-id="cineTitle"></b></div><div class="cineFoot"><p data-id="cineText"></p><span data-id="cineKeys"></span></div></div>
       <div class="dialog" data-id="dialog" data-key="Enter"><b data-id="dialogWho"></b><span data-id="dialogText"></span><kbd>Enter</kbd><em class="tapNext">dokun ›</em></div>
       <div class="bl">
         <div class="row"><span class="label">CAN</span><div class="bar hp"><i data-id="hp"></i></div></div>
@@ -227,6 +228,17 @@ export class Hud {
         .map((r) => `<li class="${r.state}" data-key="Digit${r.key}"><kbd>${r.key}</kbd><div><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div><em>${esc(r.tag)}</em></li>`)
         .join('');
       this.html('trials', `<div class="npcHead"><b>BÜYÜK BASKINLAR</b><span>${esc(tv.head)}</span></div><ul>${rows}</ul><div class="npcNote">${esc(tv.note)}</div><div class="npcKeys" data-key="Escape"><kbd>O</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
+    }
+    // Ara sahne: üstte ve altta siyah şerit, altta anlatıcının yazısı; ilk çekimde sezon başlığı.
+    const cv = g.cinema.view();
+    this.el.cine.classList.toggle('show', cv !== null);
+    this.root.classList.toggle('cinema', cv !== null);
+    if (cv) {
+      this.text('cineText', cv.text);
+      this.text('cineLabel', cv.label);
+      this.text('cineTitle', cv.title);
+      this.el.cine.classList.toggle('first', cv.first);
+      this.html('cineKeys', `${cv.n}/${cv.of} · <kbd>Enter</kbd> sıradaki · <kbd>Esc</kbd> geç`);
     }
     // Özellikler sayfası: teknikler, soğukkanlılık ve kostümler.
     const kv = g.techPage.view();

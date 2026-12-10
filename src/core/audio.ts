@@ -540,9 +540,36 @@ export class GameAudio {
   }
 
   roar() {
-    this.vocal(92, { dur: 1.7, f: [[0, 1.2], [0.15, 1.5], [1, 0.6]], vol: 0.9, formants: [520, 1150], tremHz: 31, breath: 0.5 }, 0);
-    this.tone('sawtooth', 68, 38, 1.6, 0.6);
-    this.noise(1.5, 0.5, 800, 220, 0.6);
+    // Gür kükreme: iki katmanlı ses, altında gürleyen bas ve hışırtı.
+    this.vocal(92, { dur: 1.9, f: [[0, 1.2], [0.15, 1.5], [1, 0.6]], vol: 1, formants: [520, 1150], tremHz: 31, breath: 0.5 }, 0);
+    this.vocal(61, { dur: 2.1, f: [[0, 1.1], [0.2, 1.35], [1, 0.55]], vol: 0.8, formants: [380, 900], tremHz: 24, breath: 0.6 }, 0, 0.03);
+    this.tone('sawtooth', 68, 34, 1.9, 0.85);
+    this.tone('sine', 46, 28, 1.7, 0.9);
+    this.noise(1.8, 0.7, 900, 200, 0.6);
+  }
+
+  /**
+   * Bir devin kükreyişi: boy perdeyi, uzaklık şiddeti belirler. `deep` (Canavar Dev) çok daha gür ve uzundur:
+   * altına gök gürültüsü gibi bir bas ve uzaktan dönen yankılar eklenir.
+   */
+  giantRoar(h: number, x: number, z: number, deep = false) {
+    if (!this.ctx) return;
+    const sp = spatial(this.listener, x, z, (deep ? 140 : 60) + h * 4);
+    const vol = Math.min(1, sp.gain * (deep ? 1.6 : 1.15));
+    if (vol < 0.03) return;
+    const b = voicePitch(h) * (deep ? 0.72 : 0.9);
+    const dur = deep ? 2.8 : 1.8;
+    this.vocal(b, { dur, f: [[0, 1.1], [0.14, 1.5], [0.6, 1.3], [1, 0.55]], vol, formants: [500, 1100], tremHz: 28, breath: 0.55 }, sp.pan);
+    this.vocal(b * 0.6, { dur: dur * 1.1, f: [[0, 1], [0.2, 1.3], [1, 0.5]], vol: vol * 0.85, formants: [340, 820], tremHz: 21, breath: 0.6 }, sp.pan, 0.04);
+    this.tone('sawtooth', 62, 30, dur, 0.8 * vol);
+    this.noise(dur, 0.6 * vol, 900, 180, 0.6);
+    if (deep) {
+      this.tone('sine', 44, 24, dur * 1.2, vol);
+      this.vocal(b * 1.5, { dur: dur * 0.8, f: [[0, 1], [0.3, 1.25], [1, 0.7]], vol: vol * 0.45, formants: [760, 1700], tremHz: 36, breath: 0.7 }, sp.pan, 0.1);
+      for (const [d, pan, k] of [[0.7, -0.7, 0.32], [1.2, 0.7, 0.22], [1.8, -0.4, 0.14]]) {
+        this.vocal(b, { dur: 2, f: [[0, 1.4], [0.5, 1.25], [1, 0.6]], vol: vol * k, formants: [480, 1000], tremHz: 28, breath: 0.6 }, pan, d);
+      }
+    }
   }
 
   // ---------------------------------------------------------------- devler

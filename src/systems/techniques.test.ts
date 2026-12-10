@@ -3,6 +3,10 @@ import { CFG } from '../data/config';
 import { CALM_PRICE, SKINS, SKIN_IDS, TECHS, TECH_IDS, buyCalm, buyTech, dreadShake, nextTech, pickSkin, techBlock } from '../data/techniques';
 import { GIANT_TYPES } from '../enemies/giantTypes';
 import { HOUSE_SCALE } from '../world/ruins';
+import { CINEMA, sceneLength, shotAt } from '../data/cinema';
+import { CHAPTERS } from '../data/story';
+import { CHARACTERS } from '../data/characters';
+import { SPAWN_TABLES } from '../world/spawner';
 import { newSave, sanitizeSave } from './progression';
 
 describe('özellikler sayfası', () => {
@@ -99,5 +103,51 @@ describe('denge ayarları', () => {
     expect(CFG.march.morphH).toBeGreaterThanOrEqual(CFG.world.wallH * 2);
     expect(HOUSE_SCALE.plan).toBeGreaterThan(1);
     expect(HOUSE_SCALE.height).toBeGreaterThan(1);
+  });
+});
+
+describe('ara sahneler ve yeni devler', () => {
+  it('her sezonun bir ara sahnesi vardır: en az üç çekim, her çekimde yazı', () => {
+    for (const c of CHAPTERS) {
+      const s = CINEMA[c.id];
+      expect(s, c.id).toBeDefined();
+      expect(s.shots.length).toBeGreaterThanOrEqual(3);
+      for (const sh of s.shots) {
+        expect(sh.dur).toBeGreaterThan(2);
+        expect(sh.text.length).toBeGreaterThan(10);
+      }
+    }
+  });
+
+  it('çekimler sırayla oynar, süre dolunca sahne biter', () => {
+    const s = CINEMA.s1;
+    expect(shotAt(s, 0)).toEqual({ index: 0, u: 0 });
+    expect(shotAt(s, s.shots[0].dur + 0.01)?.index).toBe(1);
+    expect(shotAt(s, sceneLength(s) - 0.01)?.index).toBe(s.shots.length - 1);
+    expect(shotAt(s, sceneLength(s) + 1)).toBeNull();
+  });
+
+  it('yeni türler doğma tablolarındadır ve her tablonun toplamı 1 kalır', () => {
+    for (const t of Object.values(SPAWN_TABLES)) expect(t.reduce((n, x) => n + x[1], 0)).toBeCloseTo(1, 5);
+    expect(SPAWN_TABLES.outer.some((x) => x[0] === 'hulk')).toBe(true);
+    expect(SPAWN_TABLES.inner.some((x) => x[0] === 'glutton')).toBe(true);
+    expect(GIANT_TYPES.hulk.minH).toBeGreaterThan(GIANT_TYPES.normal.maxH);
+    expect(GIANT_TYPES.hulk.legCuts).toBe(2);
+  });
+
+  it('devlerin huyları: olasılıklar 1’i aşmaz, sinsi önce yürür sonra koşar, atak daha hızlı koşar', () => {
+    const G = CFG.gait;
+    expect(G.stalk + G.rush + G.slow + G.fast).toBeLessThan(1);
+    expect(G.stalkWalk).toBeLessThan(1);
+    expect(G.stalkRun).toBeGreaterThan(1);
+    expect(G.rushRun).toBeGreaterThan(G.stalkRun);
+    expect(G.slowMul).toBeLessThan(1);
+    expect(G.fastMul).toBeGreaterThan(1);
+    expect(G.sit).toBeGreaterThan(0);
+  });
+
+  it('takla hızı korur; İz Sürücü’nün yeni adı İdil', () => {
+    expect(CFG.roll.keep).toBeGreaterThan(CFG.player.walk);
+    expect(CHARACTERS.sena.name).toBe('İdil');
   });
 });

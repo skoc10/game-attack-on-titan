@@ -190,7 +190,7 @@ export const CHARACTERS: Record<CharId, CharDef> = {
   sena: {
     ...base,
     id: 'sena',
-    name: 'Sena',
+    name: 'İdil',
     title: 'İz Sürücü',
     bio: 'Dev ağaçlar ormanında büyüdü; avcıların izini rüzgârdan okur.',
     perk: 'Hız +%12 · gaz +%15 · kendi formu: Kız Dev · Çelik Soyu: B ile uyanış',
@@ -200,7 +200,7 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     speed: 1.12,
     gas: 1.15,
     titan: 'avci',
-    look: { skin: 0xc8946e, hair: 0x24140e, hairStyle: 'ponytail', top: 0x3a4a2a, cloak: 0x2a6a3a, eye: 0x7dff9a },
+    look: { skin: 0xe6c2a0, hair: 0xe2c468, hairStyle: 'ponytail', top: 0x3a4a2a, cloak: 0x2a6a3a, eye: 0x7dff9a },
   },
   alp: {
     ...base,

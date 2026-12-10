@@ -5,7 +5,7 @@ import { angDiff, lerp, turnToward } from '../core/rng';
 import type { Player } from '../player/player';
 import { rollVoice, type IdleVoice } from '../core/audioMath';
 import type { GiantSound } from '../core/audio';
-import { DISTRICTS, wallBetween, wallDist, wallPush } from '../world/layout';
+import { DISTRICTS, wallBetween, wallDist, wallPush, HALF_T } from '../world/layout';
 import type { Tether } from '../world/crystals';
 import { trunkR } from '../world/world';
 import type { Tree } from '../world/forest';
@@ -185,6 +185,14 @@ export class Giant {
       h *= lerp(P.big[0], P.big[1], r());
       this.big = true;
     }
+    // Sıradan devlerin huyu ve duruşu zarla belirlenir (bölüm sonu devleri, dönüşümcüler ve sürünenler hariç).
+    if (!form && type.kind !== 'boss' && !type.crawl && !type.climber) {
+      const G = CFG.gait;
+      const roll = r();
+      this.gait = roll < G.stalk ? 'stalk' : roll < G.stalk + G.rush ? 'rush' : roll < G.stalk + G.rush + G.slow ? 'slow' : roll < G.stalk + G.rush + G.slow + G.fast ? 'fast' : 'plain';
+      this.stalkT = lerp(G.stalkT[0], G.stalkT[1], r());
+      this.sitting = !type.pack && !type.erratic && type.kind !== 'runner' && r() < G.sit;
+    }
     // Oyuncu dev formundayken doğan anormaller çok daha iridir.
     if (type.kind === 'abnormal' && game.player?.mode === 'titan') h *= P.abnormalTitan;
     this.h = h;
@@ -198,7 +206,11 @@ export class Giant {
       const hairRoll = r();
       const bald = type.hairChance !== undefined ? hairRoll >= type.hairChance : hairRoll < 0.3;
       const hairStyle: HairStyle = type.hair ? type.hair.style : type.plating || type.fur || bald ? 'none' : (type.hairChance !== undefined ? hairRoll < type.hairChance * 0.5 : hairRoll < 0.75) ? 'short' : 'long';
-      const hairColors = [0x2a2220, 0x4a3524, 0x6b5a48, 0x8a8478];
+      // Saç renkleri: kara, kahve, kumral, kır ve sarı; sakal saçla aynı renktedir (kel devler de sakallı olabilir).
+      const hairColors = [0x2a2220, 0x4a3524, 0x6b5a48, 0x8a8478, 0xd9b860, 0xe6cc7a, 0xc9a04a];
+      const hairColor = hairColors[Math.floor(r() * hairColors.length)];
+      const beardRoll = r();
+      const bearded = !type.plating && !type.fur && !type.hair && type.kind !== 'boss' && beardRoll < (bald ? 0.4 : 0.25);
       const fat = !type.armored && type.kind !== 'runner' && r() < 0.28;
       this.body = buildHumanoid(
         this.h,
@@ -206,7 +218,7 @@ export class Giant {
           skin,
           top: skin,
           legs: skin,
-          hair: type.hair ? type.hair.color : hairStyle === 'none' ? undefined : hairColors[Math.floor(r() * hairColors.length)],
+          hair: type.hair ? type.hair.color : hairStyle === 'none' ? undefined : hairColor,
           hairStyle,
           nape: 0xc2372f,
           eye: 0x1a1210,
@@ -221,6 +233,7 @@ export class Giant {
           armor: type.armored && !type.plating,
           plating: type.plating,
           fur: type.fur,
+          beard: bearded ? { color: hairColor, long: beardRoll < 0.1 } : undefined,
           horns: type.horns,
           face: type.screamer ? 1 : Math.floor(r() * 4),
           belly: fat && !type.colossal ? 0.4 + r() * 0.6 : 0,
@@ -287,6 +300,7 @@ export class Giant {
   /** Kükreyişi başlatır: `t` sn sürer; gövde kükreme duruşuna geçer, ağızdan buhar ve ses halkaları yayılır. */
   roar(game: Game, t: number) {
     this.roarT = t;
+    game.audio.giantRoar(this.h, this.pos.x, this.pos.z, !!this.type.shepherd || this.form?.id === 'coban');
     this.roarRingT = 0;
     const d = Math.hypot(game.player.pos.x - this.pos.x, game.player.pos.z - this.pos.z);
     game.shakeCam(Math.max(0, 1 - d / (this.h * 12)));
@@ -485,6 +499,26 @@ export class Giant {
 
   get heavy() {
     return this.type.kind === 'boss' || this.form !== null;
+  }
+
+  /** Huy: sinsi önce yürür sonra koşar, atak doğrudan koşar, ağır hep yavaş, çevik hep hızlıdır. */
+  gait: 'plain' | 'stalk' | 'rush' | 'slow' | 'fast' = 'plain';
+  private stalkT = 0;
+  /** Oturarak bekleyen dev (avını fark edince kalkar). */
+  sitting = false;
+  private sitK = 0;
+  get sits() {
+    return this.sitting && this.state === 'wander' && !this.raid && this.tag === '' && !this.ally && this.lureT <= 0 && this.commandT <= 0;
+  }
+  /** Huyun yürüyüş hızına etkisi. */
+  private gaitMul(dist: number) {
+    const G = CFG.gait;
+    if (this.gait === 'slow') return G.slowMul;
+    if (this.gait === 'fast') return G.fastMul;
+    if (this.state !== 'chase') return 1;
+    if (this.gait === 'rush') return G.rushRun;
+    if (this.gait === 'stalk') return this.stateT < this.stalkT && dist > this.h * 2 + 10 ? G.stalkWalk : G.stalkRun;
+    return 1;
   }
 
   /** İri sıradan dev: uzağı iyi görmez, avını gözünün önünde arar (baskın ve bölüm sonu devleri hariç). */
@@ -1179,7 +1213,8 @@ export class Giant {
     // Başka bir devin elindeki oyuncuya saldırılmaz.
     const targetable = !p.dead && (!p.inTown || this.tag === 'trial') && !game.cocoon.active && (p.grabbedBy === null || p.grabbedBy === this);
     const slow = this.slowT > 0 ? 0.45 : 1;
-    const speed = this.type.speed * (0.8 + this.h / 40) * CFG.giantPace.walk * slow * (this.commandT > 0 ? 1.3 : 1);
+    const speed = this.type.speed * (0.8 + this.h / 40) * CFG.giantPace.walk * slow * (this.commandT > 0 ? 1.3 : 1) * this.gaitMul(dist);
+    if (this.state !== 'wander') this.sitting = false;
     const commanded = this.commandT > 0 && dist < 700;
     const blind = this.blindT > 0;
     let move = 0;
@@ -1532,6 +1567,8 @@ export class Giant {
       moveYaw += Math.sin(this.stateT * 5.3 + this.phase * 0.4) * 0.45 + (this.jinkT > 0.3 ? this.jinkSign * 0.7 : 0);
       move *= 1.2 + (this.burstT > 0 ? 0.9 : 0);
     }
+    // Oturan dev avını fark edene dek yerinden kalkmaz.
+    if (this.sits) move = 0;
     if (this.state !== 'leap') {
       if (this.avoidT > 0) {
         this.avoidT -= dt;
@@ -1583,7 +1620,8 @@ export class Giant {
     }
     // Devler şehre ve Taç Suru kasabalarına giremez; surlardan yalnızca kapılardan geçer.
     const r = Math.hypot(this.pos.x, this.pos.z);
-    const minR = CFG.world.walls[0].r + 40;
+    // Görünmez bir çizgide değil, surun dibinde dururlar: kapı kemerinin ağzına kadar gelirler.
+    const minR = CFG.world.walls[0].r + HALF_T + this.radius + 1;
     if (!this.townFree && r < minR && r > 0.01) {
       this.pos.x *= minR / r;
       this.pos.z *= minR / r;
@@ -1593,7 +1631,7 @@ export class Giant {
       const dx = this.pos.x - d.x;
       const dz = this.pos.z - d.z;
       const l = Math.hypot(dx, dz);
-      const min = d.r + 40;
+      const min = d.r + HALF_T + this.radius + 1;
       if (!this.townFree && l < min && l > 0.01) {
         this.pos.x = d.x + (dx / l) * min;
         this.pos.z = d.z + (dz / l) * min;
@@ -2298,6 +2336,14 @@ export class Giant {
         if (this.attackKind === 'bite') aR = -1.15; // ısırırken iki eli de yerde
       }
     }
+    // Oturan dev: bacaklar öne uzanır, eller dizlerde, gövde hafif öne eğik.
+    const sit = this.sits;
+    if (sit) {
+      lL = lR = -1.5;
+      aL = aR = -0.55;
+      tiltX = 0.12;
+    }
+    this.sitK = lerp(this.sitK, sit ? 1 : 0, 1 - Math.exp(-dt * 3));
     if (jawRate === 0) jawOpen = Math.max(jawOpen, b.jawRest);
     const k = 1 - Math.exp(-dt * (this.state === 'recover' ? 22 : 9));
     b.armL.rotation.x = lerp(b.armL.rotation.x, aL, k);
@@ -2314,6 +2360,7 @@ export class Giant {
     const walking = this.moving && !this.type.crawl && this.state !== 'downed';
     const heavyK = Math.min(1, this.h / 14);
     b.tilt.position.y = lerp(b.tilt.position.y, walking ? -Math.abs(Math.sin(this.phase)) * 0.014 * heavyK : 0, k);
+    if (this.sitK > 0.01) b.tilt.position.y = -0.44 * this.sitK;
     b.tilt.rotation.z = lerp(b.tilt.rotation.z, walking ? Math.sin(this.phase) * 0.05 * heavyK : 0, k);
     b.head.rotation.z = lerp(b.head.rotation.z, walking ? -Math.sin(this.phase) * 0.04 : 0, k);
     b.head.rotation.y = lerp(b.head.rotation.y, this.state === 'downed' || this.type.crawl ? 0 : this.lookYaw, 1 - Math.exp(-dt * 3));

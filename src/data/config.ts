@@ -68,6 +68,10 @@ export const CFG = {
   rally: { dur: 60 },
   // climb: Canavar Dev'in sura tırmanma hızı (m/sn).
   climb: { speed: 15 },
+  // Takla: en az `minAir` sn havada kalıp `minFall` m/sn'den hızlı düşen avcı yere değince `time` sn takla atar; hızı `keep` m/sn'nin altına inmez.
+  roll: { minAir: 0.7, minFall: 9, time: 0.55, keep: 9 },
+  // Devlerin huyu (sıradan devlerde zarla): sinsi önce yürür sonra koşar, atak doğrudan koşar, ağır hep yavaş, çevik hep hızlıdır; bazıları oturarak bekler.
+  gait: { stalk: 0.3, rush: 0.2, slow: 0.15, fast: 0.1, stalkWalk: 0.5, stalkRun: 1.15, rushRun: 1.3, slowMul: 0.62, fastMul: 1.3, stalkT: [3, 6] as [number, number], sit: 0.14 },
   // body: gövdeye isabetin hasarı, stun: sersemletme (sn), aim: ense ve göz için nişan toleransı çarpanı. Tık basılı tutulursa seri ateş eder.
   rifle: { ammo: 24, cd: 0.32, range: 230, body: 45, stun: 1.1, aim: 1.7 },
   // İri devlerin (`bigH` m ve üstü) görüşü: uzağı `far` oranında görür; avı gözünün önündeki `cone` radyanlık açının dışındaysa

@@ -45,6 +45,8 @@ export interface HumanoidOpts {
   plating?: { color: number; trim: number; glow: number };
   /** Kürk: omuzları, sırtı, kolları ve uylukları örten sarkık tutamlar ve uzun sakal (koyu kök, açık uç). */
   fur?: { color: number; tip: number };
+  /** Sakal (renk): çeneyi ve yanakları saran kıllar; `long` ise göğse sarkar. */
+  beard?: { color: number; long?: boolean };
   /** Kıvrık koç boynuzları (renk). */
   horns?: number;
   /** Yüzü örten kemik maske: alın, elmacık ve çene kemikleri (renk). */
@@ -350,6 +352,15 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
   const jaw = new THREE.Group();
   jaw.position.set(0, 0.05, 0);
   head.add(jaw);
+  if (o.beard) {
+    // Sakal: çeneyle birlikte oynar; yanaklarda favori, çenenin altında tutam.
+    const bm = rig.toon(o.beard.color);
+    rig.part(jaw, GEO.sphere, bm, 0.058, 0.03, 0.04, 0, -0.012, 0.036, false);
+    for (const sd of [-1, 1]) rig.part(jaw, GEO.box, bm, 0.012, 0.05, 0.03, sd * 0.064, 0.02, 0.024, false);
+    const tuft = rig.part(jaw, GEO.cone, bm, 0.04, o.beard.long ? 0.13 : 0.06, 0.03, 0, o.beard.long ? -0.09 : -0.055, 0.04, false);
+    tuft.rotation.x = Math.PI;
+    rig.part(jaw, GEO.box, bm, 0.04, 0.008, 0.012, 0, 0.028, 0.07, false); // bıyık
+  }
   const F = FACES[Math.max(0, Math.min(FACES.length - 1, Math.floor(o.face ?? 0)))];
   let jawRest = 0;
 

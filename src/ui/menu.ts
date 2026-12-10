@@ -276,6 +276,7 @@ export class Menu {
               <li><kbd>N</kbd> ile <b>tüfeğe</b> geç: arkadan enseye isabet öldürür, önden göze isabet kör eder. Mızrak devin üstüne saplanır ve ipi sende kalır; <kbd>Q</kbd>’ya yeniden basınca patlar.</li>
               <li>İri devler <b>üstüne kapaklanır</b>: öne doğru devrildiğini görünce yana kaç; yere serilince ensesi açıkta kalır.</li>
               <li>Dev formunda yumrukların devleri <b>yere serebilir</b>. <b>Canavar Dev</b> kükreyince yakındaki dönüşebilen köylüler deve dönüşüp buyruğuna girer; <kbd>Space</kbd> basılı tutarak sura tırmanır.</li>
+              <li>Havadan hızla inersen <b>takla atarak</b> yere inersin ve hızını korursun. Bazı devler <b>oturarak bekler</b>, bazıları önce yürür sonra koşar.</li>
               <li>Devler de <b>ısırır</b>: başını geri çekip çenesini açtığını görünce yana kaç.</li>
               <li><kbd>O</kbd> ile <b>Büyük Baskınlar</b> sayfasını aç: beş puanlı baskın var. Hızlı ve düşmeden bitirirsen daha yüksek derece, daha çok av puanı ve içinden eşya çıkan <b>sandık</b> kazanırsın.</li>
               <li>Her dev <b>av puanı</b> düşürür; puanla yeni karakter al. ★ işaretli karakterler bar <b>dolunca iğnesiz</b> kendi devine dönüşür.</li>
