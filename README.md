@@ -304,7 +304,7 @@ Hepsi hem haritada düşman olarak çıkar hem de yeni bir karakterin kendi form
 
 Bazı karakterlerin kanında özgün bir soy vardır (karakter kartında yazar):
 
-- **Çelik Soyu** (Kuzey, Sena): `B` ile **uyanış**. 12 saniye boyunca %30 hızlı koşarsın, gaz itişin %35, kanca çekişin %25 güçlenir, en yüksek hızın %20 artar ve gazın **%55 az** tükenir. Gövdenden kızıl kıvılcımlar savrulur. 40 saniyede bir kullanılır.
+- **Çelik Soyu** (Kuzey, İdil): `B` ile **uyanış**. 12 saniye boyunca %30 hızlı koşarsın, gaz itişin %35, kanca çekişin %25 güçlenir, en yüksek hızın %20 artar ve gazın **%55 az** tükenir. Gövdenden kızıl kıvılcımlar savrulur. 40 saniyede bir kullanılır.
 - **Taç Soyu** (Yiğit, Oğuz): dev formunda **kükreyince** %45 olasılıkla yanında iki **dost dönüşümcü** belirir (yıldırımla, buharın içinden yükselerek). 30 saniye boyunca en yakın düşman devlere yürüyüp onları yumruklarlar, sonra buhar olup kaybolurlar. Senin darbelerin, toplar ve mızraklar onlara değmez; mini haritada yeşil görünürler.
 
 ## Fare ve nişangâh
@@ -400,7 +400,7 @@ Her dev, XP'sinin yanında **av puanı** (◆) düşürür (XP'nin yarısı kada
 | Aybüke | Son Simyacı | 3200 | Bar %15 hızlı dolar, formda %15 yavaş biter | Şafak Devi (22 m): büyük, hızlı, barı en yavaş yakan form |
 | Nehir | Boğa Güreşçisi | 4000 · Sv 6 | Can +%15, kanca çekişi +%10 | Toslayan Devi (15 m): kalın omuzlu; zırh delen uzun tos, yer tepip sersemletme |
 | Kaan | Uzak Nişancı | 5200 · Sv 8 | Kılıç erişimi +%20, gaz +%10 | Uzunkol Devi (20 m): kolları dizini geçer; uzaktan savuruş, kapan (sersemletme), taş fırlatma |
-| Sena | İz Sürücü | 6800 · Sv 10 | Hız +%12, gaz +%15 | Kız Dev (22 m): derisiz, kasları dışarıda; en hızlı büyük form, av atılımı, kök sarsıntısı |
+| İdil | İz Sürücü | 6800 · Sv 10 | Hız +%12, gaz +%15 | Kız Dev (22 m): derisiz, kasları dışarıda; en hızlı büyük form, av atılımı, kök sarsıntısı |
 | Alp | Sur Demircisi | 8800 · Sv 12 | Can +%40, kılıç dayanımı +%30 | Zırhlı Dev (19 m): metal plakalı, darbelere en dayanıklı form; zırh delen yumruk, sur delen tos, kızgın plaka |
 | Yiğit | Vadi Haykırığı | 10000 · Sv 13 | Can +%10, keskin kılıç (dayanımı +%50), bar %15 hızlı dolar, formda %5 yavaş biter. Saçı düzgün, taranmış | Hücum Devi (18 m): dağınık saçlı; Hücum Ruhu ile yakın dövüşte en sert form, sertleşen yumruk, barı dolduran kükreyiş. Hücum İğnesi varsa yarım barla da dönüşür |
 | Oğuz | Dağ Çobanı | 11500 · Sv 14 | Bar %25 hızlı dolar, formda %10 yavaş biter | Canavar Dev (24 m): kürklü, boynuzlu; dev kaya fırlatma, geniş buyruk kükreyişi |
@@ -602,4 +602,14 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **İri devlerin görüşü:** 12 m ve üstü sıradan devler uzağı %60 oranında görür; yaya avı gözünün önündeki açının dışındaysa ancak yakınındayken sezer.
 - **Koruyucu Dev'in ikinci formu:** 100 m boyunda, beline inen kara saçlı.
 - **Evler** taban olarak %12, boy olarak %30 iridir. **Sınır ormanı** sık kuşağında ve haritanın dışında 80–130 m'lik dev ağaçlardan oluşur.
+
+## Ara sahneler, takla ve dev huyları
+
+- **Ara sahneler:** her sezon açılırken kısa bir "film" oynar: üstte ve altta siyah şerit, kamera surların ve ovanın üstünde süzülür, altta anlatıcının yazısı görünür. `Enter` sıradaki çekime geçer, `Esc` sahneyi atlar. Hepsi oyunun kendi hikâyesidir.
+- **Takla:** 0,7 saniyeden uzun havada kalıp hızla inen avcı yere değince takla atar ve hızını korur.
+- **Yeni türler:** Dağ Yarması (16–20 m, ağır ve dayanıklı; yere sermek için iki bacak kesiği) ve Obur (9–12 m, şiş göbekli).
+- **Görünüş:** devlerin saçı kara, kahve, kumral, kır ya da sarı olabilir; bir bölümü sakallıdır (kel ve sakallı olanlar da var).
+- **Huylar:** kimi dev önce yürüyerek gelir, yaklaşınca koşar; kimi doğrudan koşar; kimi hep ağır, kimi hep çeviktir. Bazıları oturarak bekler, avını fark edince kalkar.
+- **Kükreme:** dev kükreyişleri daha gür; Canavar Dev'inki en gür ve yankılı olanıdır.
+- **Kapılar:** devler artık Taç Suru'nun 40 m açığındaki görünmez çizgide durmaz; surun dibine, kapı kemerinin ağzına kadar gelir.
 

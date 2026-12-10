@@ -149,6 +149,24 @@ export class Player {
   private lastVy = 0;
   private landT = 0;
   private bobY = 0;
+  private airT = 0;
+  /** Takla: kalan süre ve yönü. */
+  rollT = 0;
+  private rollYaw = 0;
+
+  private startRoll() {
+    const g = this.game;
+    const R = CFG.roll;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    this.rollYaw = sp > 1 ? Math.atan2(this.vel.x, this.vel.z) : this.faceYaw;
+    this.faceYaw = this.rollYaw;
+    const keep = Math.max(sp, R.keep);
+    this.vel.x = Math.sin(this.rollYaw) * keep;
+    this.vel.z = Math.cos(this.rollYaw) * keep;
+    this.rollT = R.time;
+    g.audio.footstep(3, this.pos.x, this.pos.z);
+    for (let i = 0; i < 10; i++) g.particles.emit(this.pos.x, this.pos.y + 0.15, this.pos.z, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.5, 0xcbbfa6);
+  }
   invuln = 0;
   /** Bir dev yıkıcının üstünde durulduğu sürece (ve hemen sonrasında) sıfırdan büyük: devler zarar veremez, yakalayamaz. */
   ridingT = 0;
@@ -1483,6 +1501,15 @@ export class Player {
     if (this.ridingT > 0) this.ridingT -= dt;
     if (this.rifleCd > 0) this.rifleCd -= dt;
     if (this.stealthT > 0) this.stealthT -= dt;
+    if (this.rollT > 0) {
+      this.rollT -= dt;
+      // Takla sürerken hız düşmez.
+      const sp = Math.hypot(this.vel.x, this.vel.z);
+      if (this.onGround && sp < CFG.roll.keep) {
+        this.vel.x = Math.sin(this.rollYaw) * CFG.roll.keep;
+        this.vel.z = Math.cos(this.rollYaw) * CFG.roll.keep;
+      }
+    }
     for (const k in this.techCd) {
       const id = k as TechId;
       if ((this.techCd[id] ?? 0) > 0) this.techCd[id] = Math.max(0, (this.techCd[id] ?? 0) - dt);
@@ -1630,7 +1657,11 @@ export class Player {
       this.vel.z = (this.pos.z - pz) / dt;
     }
     const gy = g.world.groundAt(this.pos.x, this.pos.z, this.pos.y);
+    if (!this.onGround) this.airT += dt;
     if (this.pos.y <= gy) {
+      // Havadan hızla inen avcı takla atarak yere iner: hızını korur.
+      if (!this.onGround && this.airT > CFG.roll.minAir && this.vel.y < -CFG.roll.minFall && this.mode === 'foot' && !this.grapple.active) this.startRoll();
+      this.airT = 0;
       this.pos.y = gy;
       if (this.vel.y < 0) this.vel.y = 0;
       this.onGround = true;
@@ -1938,6 +1969,16 @@ export class Player {
     this.bobY = lerp(this.bobY, bob, k);
     b.root.position.y += this.bobY;
     b.root.rotation.y = this.faceYaw;
+    // Takla: gövde belinin çevresinde öne doğru tam bir tur döner.
+    b.root.rotation.order = 'YXZ';
+    if (this.rollT > 0 && this.mode === 'foot') {
+      const th = (1 - this.rollT / CFG.roll.time) * Math.PI * 2;
+      const C = 0.9;
+      b.root.rotation.x = th;
+      b.root.position.x -= Math.sin(this.faceYaw) * Math.sin(th) * C;
+      b.root.position.z -= Math.cos(this.faceYaw) * Math.sin(th) * C;
+      b.root.position.y += 0.55 - Math.cos(th) * C + 0.35;
+    } else b.root.rotation.x = 0;
     b.armL.rotation.x = lerp(b.armL.rotation.x, aL, k);
     b.armR.rotation.x = lerp(b.armR.rotation.x, aR, k);
     b.legL.rotation.x = lerp(b.legL.rotation.x, lL, k);

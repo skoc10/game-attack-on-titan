@@ -2,7 +2,7 @@ import { CFG, type MeterKind } from '../data/config';
 import type { TitanDef } from '../data/titans';
 import type { HumanoidOpts } from './humanoid';
 
-export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'boss' | 'shifter' | 'abnormal';
+export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'hulk' | 'glutton' | 'boss' | 'shifter' | 'abnormal';
 /** Kendiliğinden doğan sıradan türler (dönüşümcüler dev formlarından kurulur). */
 export type CommonKind = Exclude<GiantKind, 'shifter'>;
 
@@ -279,6 +279,55 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     skins: [0xc8b8a8, 0xbca898, 0xd2c2b0],
     downTime: 4,
     pack: 4,
+  },
+  // Dağ gibi iri ve ağır: yavaş yürür, çok dayanır; yere sermek için bacağına iki kesik gerekir.
+  hulk: {
+    kind: 'hulk',
+    name: 'Dağ Yarması',
+    minH: 16,
+    maxH: 20,
+    speed: 3.2,
+    turn: 1.2,
+    hpBase: 420,
+    hpPerM: 0,
+    legCuts: 2,
+    napeCuts: 1,
+    aggro: 150,
+    dmg: 34,
+    armored: false,
+    meter: 'elite',
+    xp: 90,
+    bulk: [1.3, 1.5],
+    head: [0.85, 1],
+    arm: 1.1,
+    skins: [0xb8927a, 0xa9826c],
+    downTime: 7,
+    hairChance: 0.5,
+  },
+  // Şiş göbekli, doymak bilmez: ağır aksak gelir ama eline geçirdiğini hemen ağzına götürür.
+  glutton: {
+    kind: 'glutton',
+    name: 'Obur',
+    minH: 9,
+    maxH: 12,
+    speed: 3.6,
+    turn: 1.6,
+    hpBase: 260,
+    hpPerM: 0,
+    legCuts: 1,
+    napeCuts: 1,
+    aggro: 170,
+    dmg: 24,
+    armored: false,
+    meter: 'elite',
+    xp: 55,
+    bulk: [1.4, 1.6],
+    head: [1.1, 1.3],
+    arm: 0.95,
+    skins: [0xd8b49c, 0xcfa890],
+    downTime: 6,
+    look: { belly: 1 },
+    hairChance: 0.3,
   },
   // Sırık gibi uzun, kolları dizlerini geçer: uzaktan yakalar, kancayla yaklaşanı havada kapar.
   longarm: {

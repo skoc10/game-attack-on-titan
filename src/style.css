@@ -2046,3 +2046,77 @@ body.touch #hud .markDir {
     display: none;
   }
 }
+
+/* Ara sahne: sinema şeritleri, altta yazı; o sırada HUD'un geri kalanı gizlenir. */
+#hud .cine {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: auto;
+}
+#hud .cine.show {
+  display: block;
+}
+#hud .cine > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 11vh;
+  background: #050505;
+}
+#hud .cine .cineFoot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 16vh;
+  background: #050505;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 24px;
+  text-align: center;
+}
+#hud .cine p {
+  margin: 0;
+  max-width: 860px;
+  font-size: clamp(15px, 2.1vw, 22px);
+  letter-spacing: 0.04em;
+  color: #efe8d8;
+}
+#hud .cine span {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+}
+#hud .cine .cineTitle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 30%;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1.2s;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+}
+#hud .cine.first .cineTitle {
+  opacity: 1;
+}
+#hud .cine .cineTitle small {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.5em;
+  color: var(--gold);
+}
+#hud .cine .cineTitle b {
+  display: block;
+  font-weight: normal;
+  font-size: clamp(40px, 8vw, 96px);
+  letter-spacing: 0.26em;
+}
+#hud.cinema > :not(.cine) {
+  visibility: hidden;
+}

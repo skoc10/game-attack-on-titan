@@ -25,6 +25,7 @@ import { Footprints } from './world/footprints';
 import { Remains } from './world/remains';
 import { SkillTree } from './ui/skillTree';
 import { TechPage } from './ui/techPage';
+import { Cinema } from './world/cinema';
 import { dreadShake } from './data/techniques';
 import { Trials } from './world/trials';
 import { skillPointsFor } from './data/skills';
@@ -105,6 +106,7 @@ export class Game {
   /** Beceri ağacı paneli (K) ve işaret fişekleri (J). */
   readonly skillTree: SkillTree;
   readonly techPage: TechPage;
+  readonly cinema: Cinema;
   readonly flares: Flares;
   /** Kan soyu: Çelik Soyu uyanışı ve Taç Soyu'nun dost dönüşümcüleri. */
   readonly blood: Bloodline;
@@ -230,6 +232,7 @@ export class Game {
     this.blood = new Bloodline(this);
     this.skillTree = new SkillTree(this);
     this.techPage = new TechPage(this);
+    this.cinema = new Cinema(this);
     this.crystals = new Crystals(this);
     this.villagers = new Villagers(this);
     this.footprints = new Footprints(this);
@@ -988,6 +991,13 @@ export class Game {
     const inp = this.input;
     this.frameNo += 1;
     this.frameDt = dt;
+    if (this.cinema.active) {
+      // Ara sahne: dünya durur, yalnızca kamera ve yazı ilerler.
+      this.cinema.update(dt);
+      this.hud.update(dt);
+      inp.endFrame();
+      return;
+    }
     if (this.bigmap.open) {
       // Harita açıkken dünya durur; tuşlar haritaya gider.
       this.bigmap.keys(dt);

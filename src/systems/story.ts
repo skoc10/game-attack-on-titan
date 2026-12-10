@@ -138,7 +138,10 @@ export class Story {
     this.phase = 'play';
     this.objective = 0;
     this.count = 0;
-    if (this.progress.mission === 0) g.hud.chapterCard(c.label, c.title, c.tagline);
+    // Sezon açılışı: ara sahnesi varsa o oynar, yoksa (ya da izlendiyse) başlık kartı gösterilir.
+    if (this.progress.mission === 0) {
+      if (!g.cinema.play(c.id, c.label, c.title)) g.hud.chapterCard(c.label, c.title, c.tagline);
+    }
     else g.hud.banner(m.title, `${c.label} · Bölüm ${this.progress.mission + 1}`);
     this.say(m.intro);
     this.enterObjective();
