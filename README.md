@@ -613,3 +613,12 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **Kükreme:** dev kükreyişleri daha gür; Canavar Dev'inki en gür ve yankılı olanıdır.
 - **Kapılar:** devler artık Taç Suru'nun 40 m açığındaki görünmez çizgide durmaz; surun dibine, kapı kemerinin ağzına kadar gelir.
 
+## Kapılar, talim ve yetenekler
+
+- **Kapı kanatları:** Taç Suru'nun dört kapısında ve kapı kasabalarının dış kapılarında demir kuşaklı kanat var. Yanındaki kırmızı düğmeye `E` ile basınca kalkar; uzaklaşınca kendiliğinden iner. Kapalı kanattan dev de geçemez. Sefer ve baskın sırasında kapılar açık tutulur.
+- **E tuşu:** yakında etkileşecek bir şey (düğme, sandık, at, top) yoksa sıradaki tekniği seçer. `L` artık kullanılmıyor.
+- **Talim:** hikâye, şehrin caddesine dikilmiş üç tahta dev maketiyle başlar. Talim bitene kadar Serbest Av ve Baskınlar (`O`) kilitlidir.
+- **Dev tavırları:** kimi dev uysaldır, dokunulmadıkça saldırmaz; kimi uzaktan yalnızca izler; oturanların bir bölümü sırtüstü yatar.
+- **Karakter yetenekleri:** Kuzey'in göze inen keskin kesiği ense kesiği sayılır. Defne Kızıl Atkı'yla doğar; atkı takılıyken daha hızlıdır, kancası daha sert çeker ve 5 saniyede bir gelen darbeden kendiliğinden sıyrılır; Çelik Soyu'ndandır. Zeren'in Gölge Devi sıradan devleri iki yumrukta öldürür.
+- **Uyanış:** Çelik Soyu uyanınca ekranın kenarları kararır, altta kalan süreyi gösteren bar belirir.
+

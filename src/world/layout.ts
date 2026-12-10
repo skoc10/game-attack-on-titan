@@ -80,6 +80,26 @@ export const ARCS: Arc[] = [
   ...DISTRICTS.map((d) => ({ cx: d.x, cz: d.z, r: d.r, mid: d.ang, half: districtHalf(d), gates: [d.ang] })),
 ];
 
+/** Taç Suru'nun kapı kanadı: yeri, kapının açısı, ne kadar açık olduğu (0 kapalı, 1 açık) ve istenen durum. */
+export interface Door {
+  arc: number;
+  g: number;
+  x: number;
+  z: number;
+  open: number;
+  want: boolean;
+}
+/** Kanatlı kapılar: Taç Suru'nun dört kapısı ve dört kapı kasabasının dış kapıları. */
+export const DOORS: Door[] = ARCS.flatMap((a, arc) =>
+  (arc === 0 || (arc >= W.walls.length && arc < W.walls.length + 4) ? a.gates : []).map((g) => ({ arc, g, x: a.cx + Math.sin(g) * a.r, z: a.cz + Math.cos(g) * a.r, open: 1, want: true })),
+);
+/** Bu yayın bu açıdaki kapısında kapalı (yeterince açılmamış) bir kanat var mı. */
+export function doorShut(a: Arc, g: number) {
+  const arc = ARCS.indexOf(a);
+  for (const d of DOORS) if (d.arc === arc && Math.abs(d.g - g) < 1e-6) return d.open < 0.75;
+  return false;
+}
+
 /** Surda açılmış gedik: hangi halka sur, gediğin açısı ve yarı açıklığı (radyan). */
 export interface Breach {
   ring: number;
@@ -230,7 +250,9 @@ export function wallPush(pos: { x: number; z: number }, radius: number, feetY: n
     const d = dist - a.r;
     if (Math.abs(d) >= HALF_T + radius || !onArc(a, dx, dz)) continue;
     const fits = tall > 0 ? feetY + tall < W.gateH - 0.5 : feetY < W.gateH - 2.5;
-    const gate = fits ? gateAt(a, dx, dz, dist) : null;
+    const found = fits ? gateAt(a, dx, dz, dist) : null;
+    // Kanadı kapalı kapı sur gibi geçit vermez.
+    const gate = found && !doorShut(a, found.g) ? found : null;
     if (gate) {
       // Kapı geçidinde: yalnızca kapının yan duvarlarına çarpılır.
       const lim = Math.max(0, W.gateHalfW - radius);

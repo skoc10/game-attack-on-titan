@@ -68,6 +68,12 @@ export const CFG = {
   rally: { dur: 60 },
   // climb: Canavar Dev'in sura tırmanma hızı (m/sn).
   climb: { speed: 15 },
+  // Kapı kanatları: açılma hızı (1/sn), avcı `stay` m'den uzaklaşınca `hold` sn sonra kendiliğinden kapanır.
+  gate: { speed: 0.7, hold: 12, stay: 45 },
+  // Devlerin tavrı (sıradan devlerde zarla): uysal saldırmaz, izleyen yalnızca bakar (çok yaklaşılırsa saldırır); dokunulunca ikisi de öfkelenir.
+  mood: { calm: 0.08, watch: 0.1, lie: 0.4 },
+  // Karakter yetenekleri: atkılı avcının kendiliğinden kaçışının beklemesi (sn) ve atkının hız/çekiş katkısı.
+  perk: { dodgeCd: 5, scarfSpeed: 1.1, scarfReel: 1.2, twoHit: 2 },
   // Takla: en az `minAir` sn havada kalıp `minFall` m/sn'den hızlı düşen avcı yere değince `time` sn takla atar; hızı `keep` m/sn'nin altına inmez.
   roll: { minAir: 0.7, minFall: 9, time: 0.55, keep: 9 },
   // Devlerin huyu (sıradan devlerde zarla): sinsi önce yürür sonra koşar, atak doğrudan koşar, ağır hep yavaş, çevik hep hızlıdır; bazıları oturarak bekler.

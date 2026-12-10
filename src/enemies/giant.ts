@@ -192,6 +192,9 @@ export class Giant {
       this.gait = roll < G.stalk ? 'stalk' : roll < G.stalk + G.rush ? 'rush' : roll < G.stalk + G.rush + G.slow ? 'slow' : roll < G.stalk + G.rush + G.slow + G.fast ? 'fast' : 'plain';
       this.stalkT = lerp(G.stalkT[0], G.stalkT[1], r());
       this.sitting = !type.pack && !type.erratic && type.kind !== 'runner' && r() < G.sit;
+      this.lyingDown = this.sitting && r() < CFG.mood.lie;
+      const mr = r();
+      if (!type.erratic && !type.screamer) this.mood = mr < CFG.mood.calm ? 'calm' : mr < CFG.mood.calm + CFG.mood.watch ? 'watch' : '';
     }
     // Oyuncu dev formundayken doğan anormaller çok daha iridir.
     if (type.kind === 'abnormal' && game.player?.mode === 'titan') h *= P.abnormalTitan;
@@ -210,7 +213,7 @@ export class Giant {
       const hairColors = [0x2a2220, 0x4a3524, 0x6b5a48, 0x8a8478, 0xd9b860, 0xe6cc7a, 0xc9a04a];
       const hairColor = hairColors[Math.floor(r() * hairColors.length)];
       const beardRoll = r();
-      const bearded = !type.plating && !type.fur && !type.hair && type.kind !== 'boss' && beardRoll < (bald ? 0.4 : 0.25);
+      const bearded = !type.plating && !type.fur && !type.hair && type.kind !== 'boss' && type.kind !== 'dummy' && beardRoll < (bald ? 0.4 : 0.25);
       const fat = !type.armored && type.kind !== 'runner' && r() < 0.28;
       this.body = buildHumanoid(
         this.h,
@@ -506,6 +509,18 @@ export class Giant {
   private stalkT = 0;
   /** Oturarak bekleyen dev (avını fark edince kalkar). */
   sitting = false;
+  /** Oturmak yerine sırtüstü yatar. */
+  lyingDown = false;
+  /** Tavır: uysal saldırmaz, izleyen yalnızca bakar; dokunulunca (`provoked`) ikisi de öfkelenir. */
+  mood: '' | 'calm' | 'watch' = '';
+  provoked = false;
+  /** İki yumrukta öldüren dönüşümcünün bu deve indirdiği yumruk sayısı. */
+  punched = 0;
+  /** Avını görse de kovalamaz mı (uysal ya da uzaktan izleyen). */
+  private holdsBack(dist: number) {
+    if (this.provoked || this.mood === '' || this.raid || this.tag !== '' || this.commandT > 0) return false;
+    return this.mood === 'calm' || dist > this.h * 2 + 12;
+  }
   private sitK = 0;
   get sits() {
     return this.sitting && this.state === 'wander' && !this.raid && this.tag === '' && !this.ally && this.lureT <= 0 && this.commandT <= 0;
@@ -803,6 +818,8 @@ export class Giant {
   /** Darbe aldı: gövde bir an parlar. */
   private flash(dur = 0.14) {
     this.flashT = dur;
+    // Dokunulan dev artık uysal kalmaz.
+    this.provoked = true;
   }
 
   private tickFlash(dt: number) {
@@ -1267,6 +1284,11 @@ export class Giant {
         // Kör dev avını ancak dibindeyken sezer.
         const sight = blind ? this.blindSense : this.type.aggro * p.sightMult * (this.shortSighted && p.mode !== 'titan' ? CFG.sight.far : 1);
         const aggro = this.home && !blind ? Math.hypot(p.pos.x - this.home.x, p.pos.z - this.home.z) < sight : dist < sight;
+        // Uysal ve izleyen devler avını görünce yalnızca ona döner.
+        if (targetable && aggro && this.holdsBack(dist) && !this.sits) {
+          move = 0;
+          moveYaw = Math.atan2(dx, dz);
+        } else
         if (targetable && ((aggro && this.eyesOn(dt, dx, dz)) || commanded)) {
           this.setState('chase');
           // Avını fark etti: hızlı türler çığlık atar, diğerleri kendi sesiyle seslenir.
@@ -2338,7 +2360,12 @@ export class Giant {
     }
     // Oturan dev: bacaklar öne uzanır, eller dizlerde, gövde hafif öne eğik.
     const sit = this.sits;
-    if (sit) {
+    if (sit && this.lyingDown) {
+      // Sırtüstü yatar: kollar iki yanda, bacaklar uzanmış.
+      lL = lR = 0.1;
+      aL = aR = 0.2;
+      tiltX = -1.5;
+    } else if (sit) {
       lL = lR = -1.5;
       aL = aR = -0.55;
       tiltX = 0.12;
@@ -2360,7 +2387,7 @@ export class Giant {
     const walking = this.moving && !this.type.crawl && this.state !== 'downed';
     const heavyK = Math.min(1, this.h / 14);
     b.tilt.position.y = lerp(b.tilt.position.y, walking ? -Math.abs(Math.sin(this.phase)) * 0.014 * heavyK : 0, k);
-    if (this.sitK > 0.01) b.tilt.position.y = -0.44 * this.sitK;
+    if (this.sitK > 0.01) b.tilt.position.y = (this.lyingDown ? -0.47 : -0.44) * this.sitK;
     b.tilt.rotation.z = lerp(b.tilt.rotation.z, walking ? Math.sin(this.phase) * 0.05 * heavyK : 0, k);
     b.head.rotation.z = lerp(b.head.rotation.z, walking ? -Math.sin(this.phase) * 0.04 : 0, k);
     b.head.rotation.y = lerp(b.head.rotation.y, this.state === 'downed' || this.type.crawl ? 0 : this.lookYaw, 1 - Math.exp(-dt * 3));

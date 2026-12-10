@@ -7,7 +7,8 @@ import { CINEMA, sceneLength, shotAt } from '../data/cinema';
 import { CHAPTERS } from '../data/story';
 import { CHARACTERS } from '../data/characters';
 import { SPAWN_TABLES } from '../world/spawner';
-import { newSave, sanitizeSave } from './progression';
+import { DOORS, wallPush } from '../world/layout';
+import { freeUnlocked, newSave, sanitizeSave } from './progression';
 
 describe('özellikler sayfası', () => {
   it('teknikler çeşitlidir: kimi çok gaz yakar, kimi hiç; kimi kılıç köreltir, kimi köreltmez', () => {
@@ -149,5 +150,42 @@ describe('ara sahneler ve yeni devler', () => {
   it('takla hızı korur; İz Sürücü’nün yeni adı İdil', () => {
     expect(CFG.roll.keep).toBeGreaterThan(CFG.player.walk);
     expect(CHARACTERS.sena.name).toBe('İdil');
+  });
+});
+
+describe('kapılar, talim ve yetenekler', () => {
+  it('kapalı kanat geçit vermez, açılınca verir', () => {
+    const d = DOORS[0];
+    const at = () => ({ x: d.x, z: d.z });
+    d.open = 1;
+    expect(wallPush(at(), 0.5, 0)).toBe(false);
+    d.open = 0;
+    expect(wallPush(at(), 0.5, 0)).toBe(true);
+    d.open = 1;
+    expect(DOORS.length).toBe(8);
+  });
+
+  it('yeni oyuncuya serbest av kapalıdır; talim bitince açılır', () => {
+    const s = newSave();
+    expect(freeUnlocked(s)).toBe(false);
+    s.story.mission = 1;
+    expect(freeUnlocked(s)).toBe(true);
+  });
+
+  it('hikâye talimle başlar: üç maket, kılıçla', () => {
+    const m = CHAPTERS[0].missions[0];
+    expect(m.id).toBe('s1m0');
+    expect(m.spawns?.[0].kinds).toContain('dummy');
+    expect(m.spawns?.[0].fixed?.length).toBe(3);
+    expect(GIANT_TYPES.dummy.speed).toBe(0);
+    expect(GIANT_TYPES.dummy.dmg).toBe(0);
+  });
+
+  it('karakter yetenekleri: kılıç ustası, atkı ustası, iki yumruk', () => {
+    expect(CHARACTERS.kuzey.eyeKill).toBe(true);
+    expect(CHARACTERS.defne.scarfArt).toBe(true);
+    expect(CHARACTERS.defne.blood).toBe('celik');
+    expect(CHARACTERS.zeren.twoHit).toBe(true);
+    expect(CFG.mood.calm + CFG.mood.watch).toBeLessThan(0.5);
   });
 });

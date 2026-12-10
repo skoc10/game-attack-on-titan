@@ -50,6 +50,8 @@ export interface SpawnGroup {
   boss?: BossId;
   /** Verilmezse oyuncunun çevresinde doğar. */
   at?: [number, number];
+  /** Tam bu noktalara, şehrin içine de konur (talim maketleri). */
+  fixed?: [number, number][];
 }
 
 export interface Mission {
@@ -96,6 +98,25 @@ export const CHAPTERS: Chapter[] = [
     bonus: 120,
     missions: [
       {
+        id: 's1m0',
+        title: 'Talim',
+        intro: [
+          ['sare', `${HERO}. Kapıdan çıkmadan önce talim alanında göreyim seni.`],
+          ['behram', 'Teçhizatı ben yaptım, dinle: sol tıkla kanca atarsın, basılı tuttukça çeker. Space bırakır, Shift gaz basar.'],
+          ['behram', 'Caddenin ilerisine üç tahta dev diktim. Kancayla ensesine çık, yaklaşınca sol tıkla kes.'],
+          ['sare', 'Dev yalnızca ensesinden ölür. Bunu unutan geri dönmez.'],
+        ],
+        outro: [
+          ['sare', 'Fena değil. Serbest av ve baskın defteri artık sana da açık.'],
+          ['behram', 'Kapının yanındaki kırmızı düğmeye bas, kanat kalkar. Çıkınca arkandan kapanır.'],
+        ],
+        objectives: [
+          { kind: 'kill', text: 'Üç talim maketinin ensesini kes (sol tık: kanca · yakında sol tık: kılıç)', count: 3, tag: 's1-maket', by: 'blade' },
+        ],
+        spawns: [{ on: 0, tag: 's1-maket', kinds: ['dummy', 'dummy', 'dummy'], fixed: [[-7, 118], [8, 88], [-6, 58]] }],
+        xp: 30,
+      },
+      {
         id: 's1m1',
         title: 'İlk Çıkış',
         intro: [
@@ -106,7 +127,7 @@ export const CHAPTERS: Chapter[] = [
         ],
         objectives: [
           { kind: 'mount', text: 'Atına bin (F ile çağır, E ile bin)' },
-          { kind: 'beyond', text: 'Taç Suru kapısından dışarı çık', r: IN_G + 20 },
+          { kind: 'beyond', text: 'Kapının yanındaki düğmeye E ile bas, Taç Suru kapısından dışarı çık', r: IN_G + 20 },
         ],
         xp: 40,
       },
