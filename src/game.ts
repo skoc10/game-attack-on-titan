@@ -302,13 +302,13 @@ export class Game {
     window.addEventListener('resize', () => this.resize());
     this.resize();
     canvas.addEventListener('mousedown', () => {
-      if (this.running && !this.input.locked && !this.inventory.open) this.input.requestLock();
+      if (this.running && !this.input.locked && !this.pageOpen) this.input.requestLock();
     });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
       this.aimOff.set(0, 0);
       // Esc fare kilidini açar: oyunu duraklat.
-      if (!locked && this.wasLocked && this.running && !this.bigmap.open && !this.inventory.open) this.pause();
+      if (!locked && this.wasLocked && this.running && !this.bigmap.open && !this.pageOpen) this.pause();
       this.wasLocked = locked;
     });
     // Tablette uygulama değiştirilince ya da ekran kilitlenince oyun duraklar.
@@ -402,6 +402,24 @@ export class Game {
   loadoutChanged() {
     this.loadoutDirty = true;
     storeSave(this.save);
+  }
+
+  /** Fareyle tıklanan bir sayfa (özellikler, baskınlar, beceriler, dev çarkı, çanta, konuşma) açık mı. */
+  get pageOpen() {
+    return this.inventory.open || this.techPage.open || this.trials.open || this.skillTree.open || this.wheel.open || this.npcs.open !== null || this.march.talking;
+  }
+
+  private pageWas = false;
+  /** Sayfa açılınca fare kilidi bırakılır ve imleç görünür; kapanınca yeniden kilitlenir. */
+  private syncCursor() {
+    const on = this.pageOpen;
+    if (on === this.pageWas) return;
+    this.pageWas = on;
+    document.body.classList.toggle('pageOpen', on);
+    if (this.input.touch) return;
+    if (on) {
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else if (this.running) this.input.requestLock();
   }
 
   setMode(mode: GameMode) {
@@ -1003,6 +1021,7 @@ export class Game {
     const inp = this.input;
     this.frameNo += 1;
     this.frameDt = dt;
+    this.syncCursor();
     if (this.cinema.active) {
       // Ara sahne: dünya durur, yalnızca kamera ve yazı ilerler.
       this.cinema.update(dt);
