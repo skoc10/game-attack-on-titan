@@ -406,6 +406,8 @@ export class TitanForm {
   /** Bir dairenin içindeki canlı devlere vurur; vurulan sayısını döner. */
   private hitArea(p: Player, x: number, z: number, radius: number, dmg: number, armorBreak: boolean, stun = 0, once?: Set<Giant>, hit: TitanHitOpts = {}) {
     const g = this.game;
+    // Ensene gelen karşı birlik avcıları da bu darbeyle savrulur.
+    if (hit.melee) g.hunters.swat(x, z, radius);
     let n = 0;
     for (const gi of g.giants) {
       if (!gi.alive || once?.has(gi)) continue;

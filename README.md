@@ -625,4 +625,6 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **Sırıtkan yüz:** sıradan devlerin bir bölümü kulaktan kulağa sırıtır.
 - **Teknik talimi:** talim, maketlerden önce dört tekniği sırayla öğretir (Gaz Fırlatması, Sessiz Süzülüş, İleri Kesiş, Kasırga). O adımda teknik ödünç verilir: `Y` bedelsiz ve beklemesiz çalışır.
 - **Dev çarkı:** `Tab` çarkı açar, oyun o sırada durur. Dönüşebileceğin her dev baş harfiyle çemberde durur; harfe tıklayınca ya da numarasına basınca seçilir, `T` seçili deve dönüştürür. Çark, elindeki dev sayısı arttıkça büyür.
+- **Avcılar:** Öncü Birliği'nden üç avcı yanında koşar; yakındaki devlerin ensesine manevra teçhizatıyla dalar, yarı yarıya keserler. Görev devlerine, bölüm sonu devlerine ve maketlere dokunmazlar.
+- **Karşı birlik:** dev formundayken ara sıra iki avcı ensene gelir, her biri dört kez vurup çekilir; yumruk ya da tekmeyle savrulurlar.
 

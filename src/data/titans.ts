@@ -483,7 +483,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     e: { kind: 'buff', name: 'Kızgın Plaka', cost: 22, cd: 18, dur: 10, mult: 2.2 },
     slam: { name: 'Ezme', cost: 10, radius: 16, dmg: 130 },
     weight: 0,
-    palette: { skin: 0x8a7a6c, top: 0x7e6e60, legs: 0x705f52, eye: 0xff9a3a, glow: 0xff9a3a },
+    palette: { skin: 0x8a7a6c, top: 0x7e6e60, legs: 0x705f52, hair: 0x9a958c, hairStyle: 'short', eye: 0xff9a3a, glow: 0xff9a3a },
     opts: { style: 'titan', outline: 0.0022, bulk: 1.3, head: 0.9, arm: 1.1, plating: { color: 0x5a636c, trim: 0xa8834a, glow: 0xff9a3a } },
   },
   // Canavar Dev'in formu: kürklü, boynuzlu; dev kaya fırlatır, kükreyişiyle çevreyi sindirir.

@@ -9,6 +9,7 @@ import { CHARACTERS } from '../data/characters';
 import { SPAWN_TABLES } from '../world/spawner';
 import { DOORS, wallPush } from '../world/layout';
 import { wheelLetters, wheelSize } from '../ui/formWheel';
+import { huntable } from '../world/hunters';
 import { progressFor } from './storyRules';
 import { freeUnlocked, newSave, sanitizeSave } from './progression';
 
@@ -222,5 +223,25 @@ describe('teknik talimi ve dev çarkı', () => {
     expect(wheelSize(6)).toBeGreaterThan(wheelSize(2));
     expect(wheelLetters(['Öfke Devi', 'Zırhlı Dev'])).toEqual(['Ö', 'Z']);
     expect(wheelLetters(['Kız Dev', 'Koruyucu Dev'])).toEqual(['Kı', 'Ko']);
+  });
+});
+
+describe('avcılar', () => {
+  it('avcılar görev devine, bölüm sonu devine, makete ve dost deve dokunmaz', () => {
+    const base = { alive: true, ally: false, tag: '', form: null, type: { kind: 'normal' } };
+    expect(huntable(base)).toBe(true);
+    expect(huntable({ ...base, tag: 's2-zirhli' })).toBe(false);
+    expect(huntable({ ...base, ally: true })).toBe(false);
+    expect(huntable({ ...base, type: { kind: 'boss' } })).toBe(false);
+    expect(huntable({ ...base, type: { kind: 'dummy' } })).toBe(false);
+    expect(huntable({ ...base, alive: false })).toBe(false);
+  });
+
+  it('karşı birlik seyrek gelir ve sınırlı sayıda saldırır', () => {
+    const C = CFG.hunters;
+    expect(C.hostileChance).toBeLessThan(1);
+    expect(C.hostileEvery).toBeGreaterThanOrEqual(20);
+    expect(C.passes * C.hostileN * C.hostileDmg).toBeLessThan(400);
+    expect(C.kill).toBeLessThan(1);
   });
 });
