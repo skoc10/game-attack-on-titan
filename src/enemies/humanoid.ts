@@ -61,6 +61,16 @@ export interface HumanoidOpts {
   skullBone?: number;
   /** Ağzın iki yanına uzanan beyaz çizgiler ve aralarında kızıllık. */
   stripes?: { color: number; accent: number };
+  /** Kostüm: iri sivri kulaklar (renk). */
+  ears?: number;
+  /** Kostüm: üst dudağın üstünde gür bıyık (renk). */
+  moustache?: number;
+  /** Kostüm: öne uzanan burun/ağız (kurt), ucu kara (renk). */
+  snout?: number;
+  /** Kostüm: takım elbise — gömlek yakası, kravat ve ceket yakaları. */
+  suit?: { shirt: number; tie: number };
+  /** Kostüm: fötr şapka (renk). */
+  hat?: number;
   /** Ayakların büyüklüğü (1 olağan). */
   feet?: number;
   /** İskelet: et yok, yalnızca kemik (renk). Kafatası, omurga, kaburga kafesi, leğen ve uzun kemikler eklemlere bağlıdır. */
@@ -359,6 +369,46 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
   const jaw = new THREE.Group();
   jaw.position.set(0, 0.05, 0);
   head.add(jaw);
+  if (o.ears !== undefined) {
+    const em = rig.surf(o.ears);
+    for (const s of [-1, 1]) {
+      const ear = rig.part(head, GEO.taper, em, 0.03, 0.09, 0.012, s * 0.095, 0.105, -0.004, false);
+      ear.rotation.z = s * -1.05;
+    }
+  }
+  if (o.moustache !== undefined) {
+    const mm = rig.toon(o.moustache);
+    for (const s of [-1, 1]) {
+      const m = rig.part(head, GEO.sphere, mm, 0.03, 0.011, 0.014, s * 0.026, 0.062, 0.076, false);
+      m.rotation.z = s * -0.35;
+      const tip = rig.part(head, GEO.sphere, mm, 0.014, 0.008, 0.01, s * 0.055, 0.052, 0.068, false);
+      tip.rotation.z = s * -0.9;
+    }
+  }
+  if (o.snout !== undefined) {
+    rig.part(head, GEO.box, rig.surf(o.snout), 0.05, 0.04, 0.07, 0, 0.056, 0.095, false);
+    rig.part(head, GEO.sphere, rig.surf(0x0c0c0c, 0.4), 0.016, 0.012, 0.012, 0, 0.074, 0.132, false);
+  }
+  if (o.hat !== undefined) {
+    const hm = rig.surf(o.hat);
+    rig.part(head, GEO.sphere, hm, 0.12, 0.008, 0.12, 0, 0.152, 0, false);
+    rig.part(head, GEO.taper, hm, 0.074, 0.06, 0.074, 0, 0.182, 0, false);
+    rig.part(head, GEO.box, rig.surf(0x8a2a2a), 0.15, 0.012, 0.15, 0, 0.162, 0, false);
+  }
+  if (o.suit) {
+    // Takım elbise: beyaz gömlek üçgeni, kravat, iki ceket yakası ve düğmeler.
+    const shirt = rig.surf(o.suit.shirt);
+    const tie = rig.surf(o.suit.tie);
+    const lapel = rig.surf(shade(pal.top, 0.7));
+    rig.part(tilt, GEO.box, shirt, 0.07 * B, 0.13, 0.012, 0, 0.73, 0.094 * B, false);
+    rig.part(tilt, GEO.box, tie, 0.022, 0.12, 0.008, 0, 0.72, 0.103 * B, false);
+    rig.part(tilt, GEO.box, tie, 0.03, 0.022, 0.012, 0, 0.79, 0.103 * B, false);
+    for (const s of [-1, 1]) {
+      const l = rig.part(tilt, GEO.box, lapel, 0.04 * B, 0.15, 0.012, s * 0.05 * B, 0.725, 0.099 * B, false);
+      l.rotation.z = s * 0.3;
+    }
+    for (const by of [0.63, 0.59]) rig.part(tilt, GEO.sphere, rig.surf(0x0c0c0c, 0.4), 0.008, 0.008, 0.006, 0, by, 0.1 * B, false);
+  }
   if (o.beard) {
     // Sakal: çeneyle birlikte oynar; yanaklarda favori, çenenin altında tutam.
     const bm = rig.toon(o.beard.color);

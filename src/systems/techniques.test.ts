@@ -10,6 +10,8 @@ import { SPAWN_TABLES } from '../world/spawner';
 import { DOORS, wallPush } from '../world/layout';
 import { wheelLetters, wheelSize } from '../ui/formWheel';
 import { huntable } from '../world/hunters';
+import { buyTitanPack, pickTitanSkin, skinFor, TITAN_PACK_PRICE, TITAN_SKINS } from '../data/titanSkins';
+import { FORMS } from '../data/titans';
 import { progressFor } from './storyRules';
 import { freeUnlocked, newSave, sanitizeSave } from './progression';
 
@@ -259,5 +261,41 @@ describe('sakatlanma ve iri devler', () => {
     expect(GIANT_TYPES.hulk.minH).toBeGreaterThanOrEqual(CFG.maim.noGrabH);
     expect(GIANT_TYPES.blind.minH).toBeGreaterThanOrEqual(CFG.maim.noGrabH);
     expect(CFG.maim.noGrabH).toBeGreaterThan(CFG.grab.minHeight);
+  });
+});
+
+describe('dev kostümleri', () => {
+  it('her kostüm var olan bir forma aittir, kimlikler tekildir', () => {
+    expect(new Set(TITAN_SKINS.map((x) => x.id)).size).toBe(TITAN_SKINS.length);
+    for (const d of TITAN_SKINS) {
+      expect(FORMS[d.form], d.id).toBeDefined();
+      expect(d.price).toBeGreaterThan(0);
+    }
+    expect(TITAN_SKINS.filter((x) => x.form === 'haykiran').length).toBe(2);
+  });
+
+  it('paket açılmadan kostüm alınmaz; alınan kostüm giyilir, yeniden seçilince çıkar', () => {
+    const s = newSave();
+    s.coins = TITAN_PACK_PRICE + 500;
+    expect(pickTitanSkin(s, 'goblin')).toBe('locked');
+    expect(buyTitanPack(s)).toBe(true);
+    expect(buyTitanPack(s)).toBe(false);
+    expect(pickTitanSkin(s, 'goblin')).toBe('bought');
+    expect(s.coins).toBe(0);
+    expect(skinFor(s, 'haykiran')?.id).toBe('goblin');
+    expect(pickTitanSkin(s, 'biyikli')).toBe('poor');
+    expect(pickTitanSkin(s, 'goblin')).toBe('off');
+    expect(skinFor(s, 'haykiran')).toBeNull();
+    expect(pickTitanSkin(s, 'goblin')).toBe('on');
+  });
+
+  it('kayıt temizlenirken paket ve giyilen kostümler korunur, uydurma kimlikler atılır', () => {
+    const s = newSave();
+    s.titanPack = true;
+    s.titanSkins = ['kurt', 'yok'];
+    s.titanSkin = { avci: 'kurt', koc: 'altin' };
+    const d = sanitizeSave(JSON.parse(JSON.stringify(s)));
+    expect(d.titanSkins).toEqual(['kurt']);
+    expect(d.titanSkin).toEqual({ avci: 'kurt' });
   });
 });

@@ -9,6 +9,8 @@ import { newInv, sanitizeInv, type InvState } from './inventory';
 import { clampProgress, type StoryProgress } from './storyRules';
 import { SKIN_IDS, TECH_IDS, type SkinId, type TechId } from '../data/techniques';
 import { newTrialSave, sanitizeTrials, type TrialSave } from './trialRules';
+import { TITAN_SKINS } from '../data/titanSkins';
+import type { FormId } from '../data/titans';
 
 export type GameMode = 'story' | 'free';
 export type ClassId = 'nefer' | 'as' | 'muhafiz' | 'taktisyen';
@@ -57,6 +59,10 @@ export interface SaveData {
   calm: boolean;
   skins: SkinId[];
   skin: SkinId;
+  /** Dev kostümleri: paket açık mı, alınan kostümler ve her formun giydiği kostüm. */
+  titanPack: boolean;
+  titanSkins: string[];
+  titanSkin: Partial<Record<FormId, string>>;
 }
 
 /** Serbest av ve baskınlar, hikâyenin ilk görevi (talim) bitince açılır. */
@@ -106,6 +112,9 @@ export function newSave(): SaveData {
     calm: false,
     skins: ['ozgun'],
     skin: 'ozgun',
+    titanPack: false,
+    titanSkins: [],
+    titanSkin: {},
   };
 }
 
@@ -231,6 +240,13 @@ export function sanitizeSave(raw: unknown): SaveData {
   const sk2 = Array.isArray(r.skins) ? r.skins : [];
   d.skins = SKIN_IDS.filter((id) => id === 'ozgun' || sk2.includes(id));
   if (typeof r.skin === 'string' && d.skins.includes(r.skin as SkinId)) d.skin = r.skin as SkinId;
+  d.titanPack = r.titanPack === true;
+  const ts = Array.isArray(r.titanSkins) ? r.titanSkins : [];
+  d.titanSkins = d.titanPack ? TITAN_SKINS.filter((x) => ts.includes(x.id)).map((x) => x.id) : [];
+  d.titanSkin = {};
+  if (r.titanSkin && typeof r.titanSkin === 'object') {
+    for (const x of TITAN_SKINS) if ((r.titanSkin as Record<string, unknown>)[x.form] === x.id && d.titanSkins.includes(x.id)) d.titanSkin[x.form] = x.id;
+  }
   const cp = sanitizeCamps(r.camps, r.camp, 100000);
   d.camps = cp.camps;
   d.camp = cp.camp;

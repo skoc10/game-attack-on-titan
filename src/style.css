@@ -2254,3 +2254,14 @@ body.touch #hud .markDir {
 #hud .blind.show {
   opacity: 1;
 }
+
+/* Dev kostümü kartında formun adı. */
+#hud .tech .skin small {
+  display: block;
+  font-size: 9px;
+  color: var(--dim);
+}
+#hud .tech {
+  max-height: 92vh;
+  overflow-y: auto;
+}

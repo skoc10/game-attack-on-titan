@@ -632,3 +632,19 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **İri devler:** 16 m ve üstü devler avcıyı eline alıp havada tutmaz.
 - **Dev yetenek satırı:** dev formunda ekranın altında ortalı ve tamamı görünür durur.
 
+## Dev kostümleri
+
+Özellikler sayfasının (`U`) en altında. Önce **Dev Kostüm Paketi** (◆ 600) açılır; sonra kostümler tek tek alınır. Kostüm yalnızca görünüşü değiştirir; karta yeniden tıklamak çıkarır. Değişiklik bir sonraki dönüşümde görünür.
+
+| Form | Kostüm |
+|---|---|
+| Hücum Devi | Goblin, Bıyıklı |
+| Kız Dev | Kurt |
+| Muazzam Dev | İş Adamı |
+| Dağ Devi | Patron |
+| Öfke Devi | Şövalye |
+| Zırhlı Dev | Altın Zırh |
+| Canavar Dev | Kar Canavarı |
+| Kaya Devi | İskelet |
+| Buz Devi | Gece |
+
