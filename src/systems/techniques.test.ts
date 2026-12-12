@@ -245,3 +245,19 @@ describe('avcılar', () => {
     expect(C.kill).toBeLessThan(1);
   });
 });
+
+describe('sakatlanma ve iri devler', () => {
+  it('kopan ayak bir dakikada çıkar, körlük kısa sürer; olasılıklar düşüktür', () => {
+    const M = CFG.maim;
+    expect(M.regrow).toBeGreaterThanOrEqual(60);
+    expect(M.blind).toBeLessThan(M.regrow);
+    expect(M.foot + M.eye).toBeLessThan(0.5);
+    expect(M.slow).toBeLessThan(1);
+  });
+
+  it('iri devler yakalamaz: Dağ Yarması ve Gözsüz eşiğin üstündedir', () => {
+    expect(GIANT_TYPES.hulk.minH).toBeGreaterThanOrEqual(CFG.maim.noGrabH);
+    expect(GIANT_TYPES.blind.minH).toBeGreaterThanOrEqual(CFG.maim.noGrabH);
+    expect(CFG.maim.noGrabH).toBeGreaterThan(CFG.grab.minHeight);
+  });
+});

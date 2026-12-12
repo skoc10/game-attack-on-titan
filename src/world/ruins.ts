@@ -51,7 +51,7 @@ export function roofY(b: Building, x: number, z: number) {
 }
 
 /** Evlerin taban ve boy çarpanı. */
-export const HOUSE_SCALE = { plan: 1.12, height: 1.3 } as const;
+export const HOUSE_SCALE = { plan: 1.28, height: 1.55 } as const;
 
 export function generateBuildings(rng: Rng) {
   const list: Building[] = [];

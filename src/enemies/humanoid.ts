@@ -752,9 +752,24 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
       rig.part(l.shin, GEO.sphere, plate, 0.046 * sb, 0.026, 0.078 * sb, 0, -Ls - 0.01, 0.026);
     }
     // Baş: miğfer, tepesinde sırt; yüzü kapatan siper ve göz yarıkları.
-    rig.part(head, GEO.sphere, plate, 0.078, 0.06, 0.084, 0, 0.11, -0.004);
-    rig.part(head, GEO.box, trim, 0.01, 0.03, 0.15, 0, 0.165, -0.004, false);
-    rig.part(head, GEO.box, plate, 0.13, 0.085, 0.03, 0, 0.06, 0.07);
+    // Tepesi açık miğfer: alın bandı, şakak ve ense plakaları; saç tepeden görünür.
+    rig.part(head, GEO.box, plate, 0.15, 0.03, 0.03, 0, 0.118, 0.066);
+    rig.part(head, GEO.box, trim, 0.154, 0.007, 0.034, 0, 0.134, 0.066, false);
+    for (const s of [-1, 1]) {
+      const side = rig.part(head, GEO.box, plate, 0.022, 0.1, 0.12, s * 0.073, 0.085, 0);
+      side.rotation.z = s * -0.08;
+      rig.part(head, GEO.box, trim, 0.024, 0.007, 0.124, s * 0.076, 0.134, 0, false);
+      // Perçinler ve yanak koruyucusu.
+      for (const pz of [-0.04, 0, 0.04]) rig.part(head, GEO.sphere, trim, 0.006, 0.006, 0.006, s * 0.086, 0.1, pz, false);
+      const cheek = rig.part(head, GEO.box, plate, 0.03, 0.05, 0.03, s * 0.055, 0.038, 0.062);
+      cheek.rotation.y = s * 0.5;
+    }
+    rig.part(head, GEO.box, plate, 0.14, 0.11, 0.022, 0, 0.08, -0.074);
+    rig.part(head, GEO.box, trim, 0.144, 0.007, 0.026, 0, 0.134, -0.074, false);
+    // Yüz siperi ve çene plakası; aralarında nefes yarıkları.
+    rig.part(head, GEO.box, plate, 0.13, 0.062, 0.03, 0, 0.068, 0.07);
+    rig.part(head, GEO.taper, plate, 0.062, 0.03, 0.05, 0, 0.022, 0.04);
+    for (const vx of [-0.03, -0.01, 0.01, 0.03]) rig.part(head, GEO.box, seam, 0.004, 0.022, 0.006, vx, 0.05, 0.087, false);
     for (const s of [-1, 1]) rig.part(head, GEO.box, seam, 0.034, 0.008, 0.01, s * 0.03, 0.09, 0.087, false);
   }
 

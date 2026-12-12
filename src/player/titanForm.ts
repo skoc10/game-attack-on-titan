@@ -5,7 +5,7 @@ import type { Player } from './player';
 import type { Tether } from '../world/crystals';
 import { angDiff, lerp } from '../core/rng';
 import { CFG } from '../data/config';
-import { FORMS, TITAN_IDS, type Ability, type FormId, type TitanDef, type TitanId } from '../data/titans';
+import { FORMS, TITAN_IDS, type Ability, type FormId, type TitanDef, type TitanId, TITANS } from '../data/titans';
 import { autoBend, buildHumanoid, type Humanoid } from '../enemies/humanoid';
 import { buildHaulerGear, recoilGun, type HaulerGear } from './haulerGear';
 import type { Tree } from '../world/forest';
@@ -407,7 +407,11 @@ export class TitanForm {
   private hitArea(p: Player, x: number, z: number, radius: number, dmg: number, armorBreak: boolean, stun = 0, once?: Set<Giant>, hit: TitanHitOpts = {}) {
     const g = this.game;
     // Ensene gelen karşı birlik avcıları da bu darbeyle savrulur.
-    if (hit.melee) g.hunters.swat(x, z, radius);
+    if (hit.melee) {
+      g.hunters.swat(x, z, radius);
+      // Dev yumruğu insanları da ezer; gizli dönüşümcü o anda deve dönüşür.
+      if (g.villagers.crush(x, z, radius * 0.7) > 0) g.hud.toast('İnsanları ezdin');
+    }
     let n = 0;
     for (const gi of g.giants) {
       if (!gi.alive || once?.has(gi)) continue;
@@ -553,6 +557,20 @@ export class TitanForm {
     const corpse = this.corpseNear(p);
     if (corpse) {
       this.devour(p, corpse);
+      return;
+    }
+    // Yakında insan varsa onu kapıp yer: bar dolar; dönüşümcüyse gücü (iğnesi) sana geçer.
+    const man = this.game.villagers.devour(p.pos, this.def.punch.reach + 5);
+    if (man) {
+      const gm = this.game;
+      this.biteCd = 1.2;
+      gm.meter.value = Math.min(gm.meter.max, gm.meter.value + CFG.maim.eatGain);
+      gm.audio.hit();
+      if (man.shifter) {
+        gm.meter.addNeedle(man.shifter);
+        gm.hud.callout('GÜÇ SENDE');
+        gm.hud.toast(`Yediğin insan bir dönüşümcüydü — ${TITANS[man.shifter].name} iğnesi kazandın`);
+      } else gm.hud.toast('Bir insanı yedin — dev barı doldu');
       return;
     }
     const gi = this.biteTarget(p);
@@ -1521,6 +1539,8 @@ export class TitanForm {
     b.armR.rotation.x = lerp(b.armR.rotation.x, aR, k);
     b.legL.rotation.x = lerp(b.legL.rotation.x, lL, k);
     b.legR.rotation.x = lerp(b.legR.rotation.x, lR, k);
+    // Kopan ayak: sağ baldır ve ayak yeniden çıkana dek görünmez.
+    b.shinR.scale.setScalar(p.footOffT > 0 ? 0.001 : 1);
     b.tilt.rotation.x = lerp(b.tilt.rotation.x, tilt, 1 - Math.exp(-dt * tiltRate));
     b.head.rotation.x = lerp(b.head.rotation.x, headX, k);
     b.jaw.rotation.x = lerp(b.jaw.rotation.x, jaw, 1 - Math.exp(-dt * 26));

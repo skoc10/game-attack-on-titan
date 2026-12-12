@@ -182,6 +182,9 @@ export const CFG = {
   // Devlerin ısırığı: yerdeki ava eğilip dişler. Yumruktan sert vurur, öncesinde başını geri çeker.
   bite: { chance: 0.3, titanChance: 0.4, dmgMult: 1.4, windup: 0.75, lunge: 0.45, knock: 8 },
   // Yakalama: devler oyuncuyu eliyle tutup ağzına götürür; oyuncu kurtulma barını doldurarak sıyrılır.
+  // Dev formunda sakatlanma: alınan darbede `foot` olasılıkla ayak kopar (`regrow` sn sonra yeniden çıkar, o sürede hız `slow` katı, koşu ve sıçrama yok),
+  // `eye` olasılıkla gözler vurulur (`blind` sn ekranın bölümleri kararır). Dev formunda yenen insan barı `eatGain` doldurur.
+  maim: { foot: 0.1, eye: 0.12, regrow: 60, slow: 0.55, blind: 10, eatGain: 8, noGrabH: 16 },
   grab: {
     minHeight: 7,
     eatBase: 2.9,
