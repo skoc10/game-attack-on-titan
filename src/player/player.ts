@@ -573,14 +573,8 @@ export class Player {
       if (inp.pressed('KeyT')) this.revert();
       return;
     }
-    if (inp.pressed('Tab')) {
-      // Eldeki iğneler arasında geçiş: hangi deve dönüşüleceğini seçer.
-      const before = g.meter.selected;
-      const id = g.meter.cycle();
-      const via = FORMS[id].needle || 'kendi formun';
-      if (!g.meter.has(id)) g.hud.toast('Hiç iğnen yok');
-      else g.hud.toast(id === before ? `Tek seçeneğin: ${FORMS[id].name}` : `Seçili: ${via} → ${FORMS[id].name}`);
-    }
+    // Tab: dev çarkını açar; hangi deve dönüşüleceği oradan seçilir.
+    if (inp.pressed('Tab')) g.wheel.show();
     if (inp.pressed('KeyT')) {
       this.tryTransform();
       return;
@@ -1301,23 +1295,31 @@ export class Player {
   /** Y: seçili tekniği kullanır; gazı, kılıcı ve beklemesi yetmiyorsa nedenini söyler. */
   private useTech() {
     const g = this.game;
-    const id = g.save.tech;
+    // Talimde öğretilen teknik ödünç verilir: bedeli ve beklemesi yoktur.
+    const lesson = g.save.mode === 'story' ? g.story.lesson : null;
+    const id = lesson ?? g.save.tech;
     if (!id) {
       g.hud.toast('Hiç tekniğin yok — U ile Özellikler sayfasından al');
       return;
     }
     const d = TECHS[id];
-    const why = techBlock(id, { gas: this.gas, blades: this.blades, cd: this.techCd[id] ?? 0 });
+    const why = lesson ? null : techBlock(id, { gas: this.gas, blades: this.blades, cd: this.techCd[id] ?? 0 });
     if (why === 'cd') return;
     if (why) {
       g.hud.toast(why === 'gas' ? `${d.name} için ${d.gas} gaz gerekli` : `${d.name} için ${d.blade} keskin kılıç gerekli`);
       return;
     }
     if (this.mode === 'mounted') this.dismount(true);
-    if (!this.runTech(id)) return;
-    this.gas = Math.max(0, this.gas - d.gas);
-    this.blades = Math.max(0, this.blades - d.blade);
-    this.techCd[id] = d.cd;
+    if (!this.runTech(id)) {
+      if (lesson) g.hud.toast(`${d.name}: bir maketin yakınına git ve ona bak`);
+      return;
+    }
+    if (lesson) g.story.emit({ type: 'tech', id });
+    else {
+      this.gas = Math.max(0, this.gas - d.gas);
+      this.blades = Math.max(0, this.blades - d.blade);
+      this.techCd[id] = d.cd;
+    }
     g.hud.callout(d.name.toLocaleUpperCase('tr'));
   }
 

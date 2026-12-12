@@ -35,7 +35,7 @@ const CONTROLS: [string, string][] = [
   ['C', 'Billur koza: 6 sn dokunulmaz ol'],
   ['I', 'Çanta: kapşon, gözlük ve atkıyı tak/çıkar, sargı kullan (tıklayarak ya da rakamla)'],
   ['H', 'Sargı sar (canın %60’ı)'],
-  ['Tab', 'Dönüşülecek devi seç (iğne türü)'],
+  ['Tab', 'Dev çarkı: dönüşülecek devi harfine tıklayarak seç (T ile dönüş)'],
   ['T', 'Deve dönüş (bar yarı + iğne)'],
   ['W A S D', 'Klavyeyle hareket (isteğe bağlı)'],
   ['E (surda)', 'Sur topunun başına geç · tıkla: ateş · E: ayrıl'],

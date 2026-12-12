@@ -27,6 +27,7 @@ import { SkillTree } from './ui/skillTree';
 import { TechPage } from './ui/techPage';
 import { Cinema } from './world/cinema';
 import { Gates } from './world/gates';
+import { FormWheel } from './ui/formWheel';
 import { dreadShake } from './data/techniques';
 import { Trials } from './world/trials';
 import { skillPointsFor } from './data/skills';
@@ -109,6 +110,7 @@ export class Game {
   readonly techPage: TechPage;
   readonly cinema: Cinema;
   readonly gates: Gates;
+  readonly wheel: FormWheel;
   readonly flares: Flares;
   /** Kan soyu: Çelik Soyu uyanışı ve Taç Soyu'nun dost dönüşümcüleri. */
   readonly blood: Bloodline;
@@ -236,6 +238,7 @@ export class Game {
     this.techPage = new TechPage(this);
     this.cinema = new Cinema(this);
     this.gates = new Gates(this);
+    this.wheel = new FormWheel(this);
     this.crystals = new Crystals(this);
     this.villagers = new Villagers(this);
     this.footprints = new Footprints(this);
@@ -1088,6 +1091,12 @@ export class Game {
       // Büyük Baskınlar sayfası: rakamlar baskını başlatır ya da sandık açar.
       this.inventory.setOpen(false);
       this.trials.keys();
+    } else if (this.wheel.open) {
+      // Dev çarkı açıkken oyun durur.
+      this.wheel.keys();
+      this.hud.update(dt);
+      inp.endFrame();
+      return;
     } else if (this.techPage.open || inp.pressed('KeyU')) {
       // Özellikler sayfası: rakamlar teknik alır ya da seçer; oyuncu yürümeye devam eder.
       this.inventory.setOpen(false);

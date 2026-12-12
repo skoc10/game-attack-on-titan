@@ -623,4 +623,6 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **Uyanış:** Çelik Soyu uyanınca ekranın kenarları kararır, altta kalan süreyi gösteren bar belirir.
 - **Gözsüz:** 18–23 m boyunda, göz çukurlarını deri örtmüş dev. Göremez; yalnızca dibine gireni sezer, gözleri kesilemez. Orta ve dış halkada, hikâyenin üçüncü, dördüncü ve final sezonu görevlerinde çıkar.
 - **Sırıtkan yüz:** sıradan devlerin bir bölümü kulaktan kulağa sırıtır.
+- **Teknik talimi:** talim, maketlerden önce dört tekniği sırayla öğretir (Gaz Fırlatması, Sessiz Süzülüş, İleri Kesiş, Kasırga). O adımda teknik ödünç verilir: `Y` bedelsiz ve beklemesiz çalışır.
+- **Dev çarkı:** `Tab` çarkı açar, oyun o sırada durur. Dönüşebileceğin her dev baş harfiyle çemberde durur; harfe tıklayınca ya da numarasına basınca seçilir, `T` seçili deve dönüştürür. Çark, elindeki dev sayısı arttıkça büyür.
 

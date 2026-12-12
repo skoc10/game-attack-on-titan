@@ -56,6 +56,18 @@ export class TitanMeter {
     if (!this.has(this.selected)) this.selected = id;
   }
 
+  /** Dönüşülebilecek formlar: eldeki iğneler, sonra karakterin kendi formu. */
+  options(): FormId[] {
+    const order: FormId[] = this.innate && !TITAN_IDS.includes(this.innate as TitanId) ? [...TITAN_IDS, this.innate] : TITAN_IDS;
+    return order.filter((id) => this.has(id));
+  }
+
+  /** Çarktan seçim: dönüşülebilecek bir formu seçili yapar. */
+  pick(id: FormId) {
+    if (this.has(id)) this.selected = id;
+    return this.selected;
+  }
+
   /** Dönüşülebilecek bir sonraki forma (eldeki iğneler, sonra kendi formu) geçer; seçili formu döner. */
   cycle() {
     const order: FormId[] = this.innate && !TITAN_IDS.includes(this.innate as TitanId) ? [...TITAN_IDS, this.innate] : TITAN_IDS;
