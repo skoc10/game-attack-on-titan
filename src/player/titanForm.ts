@@ -10,6 +10,7 @@ import { autoBend, buildHumanoid, type Humanoid } from '../enemies/humanoid';
 import { buildHaulerGear, recoilGun, type HaulerGear } from './haulerGear';
 import type { Tree } from '../world/forest';
 import { animateCollapse, newCollapse, resetPose, type Collapse } from '../enemies/collapse';
+import { skinFor } from '../data/titanSkins';
 
 const v = new THREE.Vector3();
 const look = new THREE.Vector3();
@@ -111,7 +112,8 @@ export class TitanForm {
   private recoilT = 0;
   private phase = 0;
   private warnT = 0;
-  private readonly bodies = new Map<FormId, Body>();
+  /** Kurulmuş gövdeler: form ve giydiği kostüme göre saklanır. */
+  private readonly bodies = new Map<string, Body>();
   private readonly armStone = new THREE.Color(0xb9d3e6);
   /** Terk edilen dev gövdesi: oyuncu çıktıktan sonra yıkılır ve buharlaşır. */
   private husk: { body: Body; t: number; fall: Collapse; height: number; boned: boolean } | null = null;
@@ -132,10 +134,13 @@ export class TitanForm {
 
   /** Formun modeli ilk dönüşümde kurulur, sonra saklanır. */
   private ensureBody(id: FormId) {
-    let b = this.bodies.get(id);
+    const skin = skinFor(this.game.save, id);
+    const key = `${id}:${skin?.id ?? ''}`;
+    let b = this.bodies.get(key);
     if (!b) {
       const d = FORMS[id];
-      const model = buildHumanoid(d.height, d.palette, d.opts);
+      // Kostüm yalnızca görünüşü değiştirir: formun renklerinin ve gövde seçeneklerinin üstüne yazar.
+      const model = buildHumanoid(d.height, { ...d.palette, ...skin?.palette }, { ...d.opts, ...skin?.opts });
       model.root.visible = false;
       this.game.scene.add(model.root);
       b = { model, armBase: model.armMat.color.clone() };
@@ -143,7 +148,7 @@ export class TitanForm {
         b.gear = buildHaulerGear(d.hauler.wood);
         model.tilt.add(b.gear.root);
       }
-      this.bodies.set(id, b);
+      this.bodies.set(key, b);
     }
     return b;
   }

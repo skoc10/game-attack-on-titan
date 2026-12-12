@@ -1,6 +1,8 @@
 import type { Game } from '../game';
 import { storeSave } from '../core/save';
 import { CALM_PRICE, SKIN_IDS, SKINS, TECH_IDS, TECHS, buyCalm, buyTech, nextTech, pickSkin, type SkinId, type TechId } from '../data/techniques';
+import { buyTitanPack, pickTitanSkin, TITAN_PACK_PRICE, TITAN_SKINS, TITAN_SKIN_BY_ID } from '../data/titanSkins';
+import { FORMS } from '../data/titans';
 
 export interface TechRow {
   /** Tuş kodu (tıklama da bunu yollar) ve satırda görünen tuş adı. */
@@ -42,6 +44,35 @@ export class TechPage {
       this.skin(SKIN_IDS[(SKIN_IDS.indexOf(s.skin) + 1) % SKIN_IDS.length]);
     }
     for (const id of SKIN_IDS) if (inp.pressed(`Skin_${id}`)) this.skin(id);
+    if (inp.pressed('TPack')) this.titanPack();
+    for (const d of TITAN_SKINS) if (inp.pressed(`TSkin_${d.id}`)) this.titanSkin(d.id);
+  }
+
+  private titanPack() {
+    const g = this.game;
+    if (!buyTitanPack(g.save)) {
+      g.hud.toast(`Dev Kostüm Paketi için ◆ ${TITAN_PACK_PRICE} av puanı gerekli`);
+      return;
+    }
+    storeSave(g.save);
+    g.audio.levelUp();
+    g.hud.callout('DEV KOSTÜM PAKETİ');
+    g.hud.toast('Paket açıldı — dev kostümlerini tek tek alabilirsin');
+  }
+
+  private titanSkin(id: string) {
+    const g = this.game;
+    const d = TITAN_SKIN_BY_ID[id];
+    const form = FORMS[d.form].name;
+    const r = pickTitanSkin(g.save, id);
+    if (r === 'locked') return;
+    if (r === 'poor') {
+      g.hud.toast(`${form} · ${d.name} için ◆ ${d.price} av puanı gerekli`);
+      return;
+    }
+    storeSave(g.save);
+    g.audio.pickup();
+    g.hud.toast(r === 'off' ? `${form} kendi görünüşüne döndü` : `${form} artık ${d.name} kostümüyle dönüşür${g.player.mode === 'titan' ? ' (bir sonraki dönüşümde)' : ''}`);
   }
 
   private tech(id: TechId) {
@@ -108,7 +139,7 @@ export class TechPage {
     g.hud.toast(`Teknik: ${TECHS[id].name}`);
   }
 
-  view(): { coins: number; techs: TechRow[]; calm: TechRow; skins: TechRow[] } | null {
+  view(): { coins: number; techs: TechRow[]; calm: TechRow; skins: TechRow[]; pack: boolean; titanSkins: TechRow[] } | null {
     if (!this.open) return null;
     const s = this.game.save;
     const techs = TECH_IDS.map((id, i): TechRow => {
@@ -144,6 +175,14 @@ export class TechPage {
         color: d.cloak !== undefined ? `#${d.cloak.toString(16).padStart(6, '0')}` : undefined,
       };
     });
-    return { coins: s.coins, techs, calm, skins };
+    // Dev kostümleri: paket kapalıyken tek kart (paketi aç); açıkken her kostüm formunun adıyla.
+    const titanSkins: TechRow[] = s.titanPack
+      ? TITAN_SKINS.map((d): TechRow => {
+          const have = s.titanSkins.includes(d.id);
+          const on = s.titanSkin[d.form] === d.id;
+          return { code: `TSkin_${d.id}`, key: '', name: d.name, sub: FORMS[d.form].name, tag: on ? 'GİYİLİ' : have ? 'GİY' : `◆ ${d.price}`, state: on ? 'sel' : have ? 'have' : s.coins >= d.price ? 'can' : 'poor', color: d.color };
+        })
+      : [{ code: 'TPack', key: '', name: 'Dev Kostüm Paketi', sub: `${TITAN_SKINS.length} dev kostümünün kilidini açar`, tag: `◆ ${TITAN_PACK_PRICE}`, state: s.coins >= TITAN_PACK_PRICE ? 'can' : 'poor', color: 'linear-gradient(135deg,#6e9a4a,#d0a030)' }];
+    return { coins: s.coins, techs, calm, skins, pack: s.titanPack, titanSkins };
   }
 }
