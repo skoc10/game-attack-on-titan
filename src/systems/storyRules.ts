@@ -12,6 +12,7 @@ export type StoryEvent =
   | { type: 'kill'; giant: GiantKind; by: 'blade' | 'titan'; form: FormId | null; tag: string }
   | { type: 'needle'; form: TitanId }
   | { type: 'transform'; form: FormId }
+  | { type: 'tech'; id: string }
   | { type: 'mount' }
   | { type: 'station' }
   | { type: 'pos'; x: number; z: number };
@@ -36,6 +37,8 @@ export function progressFor(o: Objective, e: StoryEvent): number {
       return e.type === 'needle' && e.form === o.form ? 1 : 0;
     case 'transform':
       return e.type === 'transform' && (!o.form || o.form === e.form) ? 1 : 0;
+    case 'tech':
+      return e.type === 'tech' && e.id === o.tech ? 1 : 0;
     case 'mount':
       return e.type === 'mount' ? 1 : 0;
     case 'station':

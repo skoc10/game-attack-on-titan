@@ -1,6 +1,7 @@
 import { CFG } from './config';
 import type { TitanId } from './titans';
 import type { BossId, CommonKind, GiantKind } from '../enemies/giantTypes';
+import type { TechId } from './techniques';
 
 /** Hikâye metinlerinde baş kahramanın adının yerini tutar; oynanan karakterin adıyla değiştirilir. */
 export const HERO = '{kahraman}';
@@ -29,6 +30,8 @@ export type Objective =
   | { kind: 'beyond'; text: string; r: number }
   /** Bir gaz ikmal noktasına var. */
   | { kind: 'station'; text: string }
+  /** Talim: gösterilen tekniği bir kez kullan (teknik o adımda ödünç verilir). */
+  | { kind: 'tech'; text: string; tech: TechId }
   /** Ata bin. */
   | { kind: 'mount'; text: string }
   /** Belirli türde bir dev iğnesi bul. */
@@ -104,6 +107,7 @@ export const CHAPTERS: Chapter[] = [
           ['sare', `${HERO}. Kapıdan çıkmadan önce talim alanında göreyim seni.`],
           ['behram', 'Teçhizatı ben yaptım, dinle: sol tıkla kanca atarsın, basılı tuttukça çeker. Space bırakır, Shift gaz basar.'],
           ['behram', 'Caddenin ilerisine üç tahta dev diktim. Kancayla ensesine çık, yaklaşınca sol tıkla kes.'],
+          ['behram', 'Önce teknikleri göstereceğim. Talimde hepsi bedava; sonra av puanıyla U sayfasından alırsın, E ile seçer, Y ile kullanırsın.'],
           ['sare', 'Dev yalnızca ensesinden ölür. Bunu unutan geri dönmez.'],
         ],
         outro: [
@@ -111,6 +115,10 @@ export const CHAPTERS: Chapter[] = [
           ['behram', 'Kapının yanındaki kırmızı düğmeye bas, kanat kalkar. Çıkınca arkandan kapanır.'],
         ],
         objectives: [
+          { kind: 'tech', text: 'Gaz Fırlatması: Y’ye bas, göğe fırla', tech: 'firlat' },
+          { kind: 'tech', text: 'Sessiz Süzülüş: Y’ye bas, devler seni ancak dibindeyken fark eder', tech: 'sessiz' },
+          { kind: 'tech', text: 'İleri Kesiş: maketlere doğru bak, Y’ye bas', tech: 'kesis' },
+          { kind: 'tech', text: 'Kasırga: bir maketin dibine gir, Y’ye bas — bacaklarını keser', tech: 'kasirga' },
           { kind: 'kill', text: 'Üç talim maketinin ensesini kes (sol tık: kanca · yakında sol tık: kılıç)', count: 3, tag: 's1-maket', by: 'blade' },
         ],
         spawns: [{ on: 0, tag: 's1-maket', kinds: ['dummy', 'dummy', 'dummy'], fixed: [[-7, 118], [8, 88], [-6, 58]] }],

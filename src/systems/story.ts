@@ -65,6 +65,12 @@ export class Story {
     return `${c.label} · ${this.progress.mission + 1}/${c.missions.length} — ${m.title}`;
   }
 
+  /** Talimde o an öğretilen teknik (yoksa null): Y bu tekniği bedelsiz kullanır. */
+  get lesson() {
+    const o = this.phase === 'play' ? this.mission?.objectives[this.objective] : undefined;
+    return o?.kind === 'tech' ? o.tech : null;
+  }
+
   get objectives(): ObjectiveView[] {
     const m = this.mission;
     if (!m) return [];
@@ -110,6 +116,8 @@ export class Story {
   emit(e: StoryEvent) {
     let o = this.current;
     if (!o) return;
+    // Talimde teknik adımı sürerken devrilen maket adım atlatmaz (yerine yenisi dikilir).
+    if (e.type === 'kill' && o.kind === 'tech') return;
     if (e.type === 'kill' && e.tag && progressFor(o, e) <= 0) {
       // Görev devi, ona giden adımlar (ör. "kapıya yaklaş") bitmeden öldürüldüyse o adımlar atlanır.
       const list = this.mission?.objectives ?? [];

@@ -8,6 +8,8 @@ import { CHAPTERS } from '../data/story';
 import { CHARACTERS } from '../data/characters';
 import { SPAWN_TABLES } from '../world/spawner';
 import { DOORS, wallPush } from '../world/layout';
+import { wheelLetters, wheelSize } from '../ui/formWheel';
+import { progressFor } from './storyRules';
 import { freeUnlocked, newSave, sanitizeSave } from './progression';
 
 describe('özellikler sayfası', () => {
@@ -202,5 +204,23 @@ describe('gözsüz dev ve sırıtkan yüz', () => {
   it('Gözsüz hikâye görevlerinde karşımıza çıkar', () => {
     const withBlind = CHAPTERS.flatMap((c) => c.missions).filter((m) => m.spawns?.some((s) => s.kinds?.includes('blind')));
     expect(withBlind.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('teknik talimi ve dev çarkı', () => {
+  it('talim dört tekniği sırayla öğretir, sonra maketleri kestirir', () => {
+    const o = CHAPTERS[0].missions[0].objectives;
+    const techs = o.filter((x) => x.kind === 'tech');
+    expect(techs.length).toBe(4);
+    expect(o[o.length - 1].kind).toBe('kill');
+    for (const t of techs) if (t.kind === 'tech') expect(TECHS[t.tech]).toBeDefined();
+    expect(progressFor(techs[0], { type: 'tech', id: 'firlat' })).toBe(1);
+    expect(progressFor(techs[0], { type: 'tech', id: 'kesis' })).toBe(0);
+  });
+
+  it('çark dev sayısıyla büyür; aynı harfle başlayanlar iki harfle ayrılır', () => {
+    expect(wheelSize(6)).toBeGreaterThan(wheelSize(2));
+    expect(wheelLetters(['Öfke Devi', 'Zırhlı Dev'])).toEqual(['Ö', 'Z']);
+    expect(wheelLetters(['Kız Dev', 'Koruyucu Dev'])).toEqual(['Kı', 'Ko']);
   });
 });
