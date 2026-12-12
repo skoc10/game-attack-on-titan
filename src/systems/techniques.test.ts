@@ -247,9 +247,9 @@ describe('avcılar', () => {
 });
 
 describe('sakatlanma ve iri devler', () => {
-  it('kopan ayak bir dakikada çıkar, körlük kısa sürer; olasılıklar düşüktür', () => {
+  it('kopan ayak yarım dakikada çıkar, körlük kısa sürer; olasılıklar düşüktür', () => {
     const M = CFG.maim;
-    expect(M.regrow).toBeGreaterThanOrEqual(60);
+    expect(M.regrow).toBe(30);
     expect(M.blind).toBeLessThan(M.regrow);
     expect(M.foot + M.eye).toBeLessThan(0.5);
     expect(M.slow).toBeLessThan(1);
