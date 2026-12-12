@@ -272,6 +272,8 @@ describe('dev kostümleri', () => {
       expect(d.price).toBeGreaterThan(0);
     }
     expect(TITAN_SKINS.filter((x) => x.form === 'haykiran').length).toBe(2);
+    // Her formun en az bir kostümü vardır.
+    for (const id of Object.keys(FORMS)) expect(TITAN_SKINS.some((x) => x.form === id), id).toBe(true);
   });
 
   it('paket açılmadan kostüm alınmaz; alınan kostüm giyilir, yeniden seçilince çıkar', () => {

@@ -634,7 +634,7 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 
 ## Dev kostümleri
 
-Özellikler sayfasının (`U`) en altında. Önce **Dev Kostüm Paketi** (◆ 600) açılır; sonra kostümler tek tek alınır. Kostüm yalnızca görünüşü değiştirir; karta yeniden tıklamak çıkarır. Değişiklik bir sonraki dönüşümde görünür.
+Özellikler sayfasının (`U`) en altında. Önce **Dev Kostüm Paketi** (◆ 600) açılır (sayfa açıkken `P` ya da karta tıkla); sonra kostümler tek tek alınır. Kostüm yalnızca görünüşü değiştirir; karta yeniden tıklamak çıkarır. Değişiklik bir sonraki dönüşümde görünür.
 
 | Form | Kostüm |
 |---|---|
@@ -647,4 +647,18 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 | Canavar Dev | Kar Canavarı |
 | Kaya Devi | İskelet |
 | Buz Devi | Gece |
+| Fırtına Devi | Korsan |
+| Zirve Devi | Yeti |
+| Işın Devi | Güneş |
+| Gölge Devi | Ninja |
+| Örs Devi | Kor Zırh |
+| Şimşek Devi | Kedi |
+| Mancınık Devi | Oduncu |
+| Şafak Devi | Sabah Yıldızı |
+| Toslayan Devi | Boğa |
+| Uzunkol Devi | Palyaço |
+| Anormal Dev | Zombi |
+| Pençe Devi | Kaplan |
+| Kristal Dev | Yakut |
+| Taşıyıcı Dev | Postacı |
 
