@@ -2,7 +2,7 @@ import { CFG, type MeterKind } from '../data/config';
 import type { TitanDef } from '../data/titans';
 import type { HumanoidOpts } from './humanoid';
 
-export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'dummy' | 'hulk' | 'glutton' | 'boss' | 'shifter' | 'abnormal';
+export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'blind' | 'dummy' | 'hulk' | 'glutton' | 'boss' | 'shifter' | 'abnormal';
 /** Kendiliğinden doğan sıradan türler (dönüşümcüler dev formlarından kurulur). */
 export type CommonKind = Exclude<GiantKind, 'shifter'>;
 
@@ -35,6 +35,10 @@ export interface GiantType {
   thrower?: boolean;
   /** Avını görünce çığlık atıp başka devleri çağırır. */
   screamer?: boolean;
+  /** Gözü yoktur: avını göremez, yalnızca dibine gelince sezer. */
+  sightless?: boolean;
+  /** Sabit yüz tipi (verilmezse zarla seçilir). */
+  face?: number;
   /** Koşucu gibi öne eğilip kolları geride koşar; attaki oyuncuya yetişmek için hızlanır (Kız Dev). */
   sprinter?: boolean;
   /** Dev ağaçlara tırmanır: dalda ya da yaprakların üstünde duran avına gövdeden çıkıp atılır. */
@@ -279,6 +283,32 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     skins: [0xc8b8a8, 0xbca898, 0xd2c2b0],
     downTime: 4,
     pack: 4,
+  },
+  // Gözsüz: sırık gibi uzun, göz çukurlarını deri örtmüş. Göremez; ancak dibine gelen avı sezer, sezince de hızlıdır.
+  blind: {
+    kind: 'blind',
+    name: 'Gözsüz',
+    minH: 18,
+    maxH: 23,
+    speed: 5.2,
+    turn: 1.3,
+    hpBase: 200,
+    hpPerM: 0,
+    legCuts: 1,
+    napeCuts: 1,
+    aggro: 150,
+    dmg: 28,
+    armored: false,
+    meter: 'elite',
+    xp: 70,
+    bulk: [0.7, 0.8],
+    head: [0.8, 0.9],
+    arm: 1.25,
+    skins: [0xc9bdb2, 0xbfb2a8],
+    downTime: 6,
+    sightless: true,
+    face: 5,
+    hairChance: 0,
   },
   // Talim maketi: tahtadan dev; kıpırdamaz, saldırmaz. Ensesi kesilince devrilir.
   dummy: {

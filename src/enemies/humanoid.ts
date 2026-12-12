@@ -241,7 +241,14 @@ const FACES = [
   { eye: 1.2, mouth: 0.9, lid: 0, brow: -0.16, jaw: 0.5 },
   { eye: 1.45, mouth: 0.55, lid: 0, brow: 0, jaw: 0 },
   { eye: 0.9, mouth: 1.12, lid: 0.7, brow: -0.22, jaw: 0.12 },
-];
+  // Sırıtkan: kulaktan kulağa dişler, kısık gözler, kalkık kaşlar.
+  { eye: 0.95, mouth: 1.5, lid: 0.55, brow: 0.34, jaw: 0.16 },
+  // Gözsüz: göz çukurlarını deri örtmüş.
+  { eye: 1.1, mouth: 0.8, lid: 0, brow: 0, jaw: 0.3, blind: true },
+] as { eye: number; mouth: number; lid: number; brow: number; jaw: number; blind?: boolean }[];
+/** Rastgele seçilen yüz sayısı (gözsüz yüz yalnızca kendi türüne verilir). */
+export const FACE_COUNT = 5;
+export const FACE_BLIND = 5;
 const dirBuf = new THREE.Vector3();
 
 /**
@@ -381,6 +388,11 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     jawRest = F.jaw;
     for (const s of [-1, 1]) {
       rig.part(head, GEO.sphere, inkMat, 0.026 * F.eye, 0.025 * F.eye, 0.008, s * 0.031, 0.09, 0.063, false); // göz çukuru
+      if (F.blind) {
+        // Göz yok: çukurun üstünü gergin, soluk bir deri kapatır.
+        rig.part(head, GEO.sphere, skinMat, 0.022 * F.eye, 0.02 * F.eye, 0.007, s * 0.031, 0.09, 0.066, false);
+        continue;
+      }
       rig.part(head, GEO.sphere, whiteMat, 0.02 * F.eye, 0.02 * F.eye, 0.008, s * 0.031, 0.09, 0.065, false);
       rig.part(head, GEO.sphere, darkMat, 0.0065, 0.0065, 0.005, s * 0.031, 0.09, 0.0715, false);
       if (F.lid > 0) rig.part(head, GEO.sphere, skinMat, 0.023 * F.eye, 0.02 * F.eye * F.lid, 0.011, s * 0.031, 0.09 + 0.02 * F.eye * (1 - F.lid * 0.6), 0.066, false);

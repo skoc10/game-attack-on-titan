@@ -621,4 +621,6 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **Dev tavırları:** kimi dev uysaldır, dokunulmadıkça saldırmaz; kimi uzaktan yalnızca izler; oturanların bir bölümü sırtüstü yatar.
 - **Karakter yetenekleri:** Kuzey'in göze inen keskin kesiği ense kesiği sayılır. Defne Kızıl Atkı'yla doğar; atkı takılıyken daha hızlıdır, kancası daha sert çeker ve 5 saniyede bir gelen darbeden kendiliğinden sıyrılır; Çelik Soyu'ndandır. Zeren'in Gölge Devi sıradan devleri iki yumrukta öldürür.
 - **Uyanış:** Çelik Soyu uyanınca ekranın kenarları kararır, altta kalan süreyi gösteren bar belirir.
+- **Gözsüz:** 18–23 m boyunda, göz çukurlarını deri örtmüş dev. Göremez; yalnızca dibine gireni sezer, gözleri kesilemez. Orta ve dış halkada, hikâyenin üçüncü, dördüncü ve final sezonu görevlerinde çıkar.
+- **Sırıtkan yüz:** sıradan devlerin bir bölümü kulaktan kulağa sırıtır.
 

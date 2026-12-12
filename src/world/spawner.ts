@@ -12,8 +12,8 @@ const S = CFG.spawn;
 /** Bölgelere göre dev türlerinin doğma olasılıkları (her tabloda toplam 1). */
 export const SPAWN_TABLES: Record<'inner' | 'middle' | 'outer' | 'forest', [CommonKind, number][]> = {
   inner: [['normal', 0.53], ['glutton', 0.04], ['abnormal', 0.03], ['runner', 0.09], ['leaper', 0.07], ['crawler', 0.06], ['screamer', 0.05], ['thrower', 0.04], ['pack', 0.06], ['longarm', 0.03]],
-  middle: [['normal', 0.22], ['glutton', 0.03], ['hulk', 0.03], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.1], ['armored', 0.11], ['crawler', 0.07], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.06], ['brute', 0.05], ['longarm', 0.04], ['climber', 0.02]],
-  outer: [['normal', 0.09], ['glutton', 0.03], ['hulk', 0.04], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.11], ['armored', 0.15], ['crawler', 0.07], ['thrower', 0.08], ['screamer', 0.05], ['pack', 0.07], ['brute', 0.07], ['longarm', 0.06], ['climber', 0.03]],
+  middle: [['normal', 0.2], ['blind', 0.02], ['glutton', 0.03], ['hulk', 0.03], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.1], ['armored', 0.11], ['crawler', 0.07], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.06], ['brute', 0.05], ['longarm', 0.04], ['climber', 0.02]],
+  outer: [['normal', 0.05], ['blind', 0.04], ['glutton', 0.03], ['hulk', 0.04], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.11], ['armored', 0.15], ['crawler', 0.07], ['thrower', 0.08], ['screamer', 0.05], ['pack', 0.07], ['brute', 0.07], ['longarm', 0.06], ['climber', 0.03]],
   // Dev ağaçlar ormanı: gövdelere tırmananlar çoğunlukta.
   forest: [['climber', 0.34], ['pack', 0.14], ['normal', 0.14], ['runner', 0.1], ['leaper', 0.1], ['longarm', 0.1], ['brute', 0.08]],
 };

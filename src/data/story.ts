@@ -332,7 +332,7 @@ export const CHAPTERS: Chapter[] = [
           { kind: 'kill', text: 'Karakolu kuşatan sürüyü dağıt', count: 8, tag: 's3-kusatma' },
         ],
         spawns: [
-          { on: 2, tag: 's3-kusatma', kinds: [...rep('normal', 4), ...rep('runner', 2), ...rep('leaper', 2)], at: [0, MID_G + 150] },
+          { on: 2, tag: 's3-kusatma', kinds: [...rep('normal', 4), ...rep('runner', 2), ...rep('leaper', 2), 'blind'], at: [0, MID_G + 150] },
         ],
         outro: [
           ['sare', 'Karakol ayakta. Artık iki surumuz var.'],
@@ -380,7 +380,7 @@ export const CHAPTERS: Chapter[] = [
           { kind: 'reach', text: 'Düzlüğü geç', at: [0, OUT - 330], radius: 70 },
           { kind: 'kill', text: 'Düzlüğü tutan seçkin devleri öldür', count: 6, tag: 's4-duzluk' },
         ],
-        spawns: [{ on: 1, tag: 's4-duzluk', kinds: [...rep('armored', 2), ...rep('runner', 2), ...rep('leaper', 2)] }],
+        spawns: [{ on: 1, tag: 's4-duzluk', kinds: [...rep('armored', 2), ...rep('runner', 2), ...rep('leaper', 2), ...rep('blind', 2)] }],
         xp: 240,
       },
       {
@@ -435,7 +435,7 @@ export const CHAPTERS: Chapter[] = [
           { kind: 'kill', text: 'Kuleyi saran sürüyü dev formunda dağıt', count: 8, tag: 's5-kule', by: 'titan' },
         ],
         spawns: [
-          { on: 1, tag: 's5-kule', kinds: [...rep('normal', 3), ...rep('armored', 2), ...rep('runner', 2), 'leaper'], at: BEACON },
+          { on: 1, tag: 's5-kule', kinds: [...rep('normal', 3), ...rep('armored', 2), ...rep('runner', 2), 'leaper', 'blind'], at: BEACON },
         ],
         outro: [
           ['yel', 'Kulenin dibinde bir şey kıpırdıyor. Tepe sandığım şey... tepe değil.'],

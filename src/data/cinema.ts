@@ -71,11 +71,11 @@ export const CINEMA: Record<string, Scene> = {
     giants: [
       ['armored', -50, OUT - 380],
       ['thrower', 60, OUT - 460],
-      ['hulk', 0, OUT - 520],
+      ['blind', 0, OUT - 520],
     ],
     shots: [
       { from: [0, 150, OUT - 1100], to: [0, 100, OUT - 850], look: [0, 30, OUT - 300], dur: 6, text: 'Düzlük açık ve uzun. Saklanacak yer yok.' },
-      { from: [130, 44, OUT - 600], to: [70, 30, OUT - 540], look: [0, 16, OUT - 470], dur: 6, text: 'Buradaki devler içeridekilere benzemez: daha iri, daha zırhlı.' },
+      { from: [130, 44, OUT - 600], to: [70, 30, OUT - 540], look: [0, 16, OUT - 470], dur: 6, text: 'Buradaki devler içeridekilere benzemez: zırhlısı var, gözsüzü var. Gözsüz görmez, ama dibine gireni sezer.' },
       { from: [0, 230, OUT - 700], to: [0, 160, OUT - 420], look: [0, 45, OUT], dur: 6, text: 'Kalkan Suru. Son sur. Onun ötesini gören kimse kalmadı.' },
     ],
   },

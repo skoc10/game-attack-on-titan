@@ -189,3 +189,18 @@ describe('kapılar, talim ve yetenekler', () => {
     expect(CFG.mood.calm + CFG.mood.watch).toBeLessThan(0.5);
   });
 });
+
+describe('gözsüz dev ve sırıtkan yüz', () => {
+  it('Gözsüz uzundur, göremez ve dış halkada doğar', () => {
+    const t = GIANT_TYPES.blind;
+    expect(t.sightless).toBe(true);
+    expect(t.minH).toBeGreaterThan(GIANT_TYPES.normal.maxH);
+    expect(SPAWN_TABLES.outer.some((x) => x[0] === 'blind')).toBe(true);
+    for (const tb of Object.values(SPAWN_TABLES)) expect(tb.reduce((n, x) => n + x[1], 0)).toBeCloseTo(1, 5);
+  });
+
+  it('Gözsüz hikâye görevlerinde karşımıza çıkar', () => {
+    const withBlind = CHAPTERS.flatMap((c) => c.missions).filter((m) => m.spawns?.some((s) => s.kinds?.includes('blind')));
+    expect(withBlind.length).toBeGreaterThanOrEqual(3);
+  });
+});
