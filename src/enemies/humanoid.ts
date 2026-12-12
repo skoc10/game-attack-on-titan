@@ -242,10 +242,10 @@ const FACES = [
   { eye: 1.45, mouth: 0.55, lid: 0, brow: 0, jaw: 0 },
   { eye: 0.9, mouth: 1.12, lid: 0.7, brow: -0.22, jaw: 0.12 },
   // Sırıtkan: kulaktan kulağa dişler, kısık gözler, kalkık kaşlar.
-  { eye: 0.95, mouth: 1.5, lid: 0.55, brow: 0.34, jaw: 0.16 },
+  { eye: 0.85, mouth: 1.62, lid: 0.62, brow: 0.42, jaw: 0.1, grin: true },
   // Gözsüz: göz çukurlarını deri örtmüş.
   { eye: 1.1, mouth: 0.8, lid: 0, brow: 0, jaw: 0.3, blind: true },
-] as { eye: number; mouth: number; lid: number; brow: number; jaw: number; blind?: boolean }[];
+] as { eye: number; mouth: number; lid: number; brow: number; jaw: number; blind?: boolean; grin?: boolean }[];
 /** Rastgele seçilen yüz sayısı (gözsüz yüz yalnızca kendi türüne verilir). */
 export const FACE_COUNT = 5;
 export const FACE_BLIND = 5;
@@ -403,6 +403,19 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     rig.part(head, GEO.sphere, skinMat, 0.013, 0.017, 0.013, 0, 0.07, 0.074, false); // burun
     rig.part(head, GEO.box, inkMat, 0.016, 0.003, 0.004, 0, 0.0605, 0.0775, false);
     teeth(F.mouth);
+    if (F.grin) {
+      // Abartılı sırıtış: iki sıra iri diş, yanaklara doğru kıvrılan ağız köşeleri, şişkin yanaklar.
+      rig.part(head, GEO.box, whiteMat, 0.082 * F.mouth, 0.02, 0.012, 0, 0.049, 0.067, false);
+      rig.part(head, GEO.box, darkMat, 0.084 * F.mouth, 0.0022, 0.004, 0, 0.0475, 0.0735, false);
+      for (let i = -4; i <= 4; i++) rig.part(head, GEO.box, darkMat, 0.0018, 0.02, 0.004, i * 0.0145, 0.049, 0.0735, false);
+      for (const s of [-1, 1]) {
+        const corner = rig.part(head, GEO.box, darkMat, 0.026, 0.02, 0.016, s * 0.07, 0.058, 0.052, false);
+        corner.rotation.z = s * 0.75;
+        const lip = rig.part(head, GEO.box, lipMat, 0.03, 0.006, 0.016, s * 0.073, 0.07, 0.052, false);
+        lip.rotation.z = s * 0.75;
+        rig.part(head, GEO.sphere, skinMat, 0.024, 0.02, 0.016, s * 0.052, 0.078, 0.056, false);
+      }
+    }
   } else {
     rig.part(head, GEO.sphere, skinMat, 0.05, 0.04, 0.055, 0, 0.032, 0.012, false); // çene
     // Burun: kemer, uç ve altındaki gölge.
