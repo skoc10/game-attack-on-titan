@@ -184,7 +184,7 @@ export const CFG = {
   // Yakalama: devler oyuncuyu eliyle tutup ağzına götürür; oyuncu kurtulma barını doldurarak sıyrılır.
   // Dev formunda sakatlanma: alınan darbede `foot` olasılıkla ayak kopar (`regrow` sn sonra yeniden çıkar, o sürede hız `slow` katı, koşu ve sıçrama yok),
   // `eye` olasılıkla gözler vurulur (`blind` sn ekranın bölümleri kararır). Dev formunda yenen insan barı `eatGain` doldurur.
-  maim: { foot: 0.1, eye: 0.12, regrow: 60, slow: 0.55, blind: 10, eatGain: 8, noGrabH: 16 },
+  maim: { foot: 0.1, eye: 0.12, regrow: 30, slow: 0.55, blind: 10, eatGain: 8, noGrabH: 16 },
   grab: {
     minHeight: 7,
     eatBase: 2.9,

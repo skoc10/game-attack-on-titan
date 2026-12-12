@@ -628,7 +628,7 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **Avcılar:** Öncü Birliği'nden üç avcı yanında koşar; yakındaki devlerin ensesine manevra teçhizatıyla dalar, yarı yarıya keserler. Görev devlerine, bölüm sonu devlerine ve maketlere dokunmazlar.
 - **Karşı birlik:** dev formundayken ara sıra iki avcı ensene gelir, her biri dört kez vurup çekilir; yumruk ya da tekmeyle savrulurlar.
 - **Dev formunda insanlar:** dev yumruğu köylüleri ezer; gizli dönüşümcü o anda deve dönüşür. `F` yakındaki insanı yer: dev barı dolar, yenen dönüşümcüyse iğnesi sana geçer.
-- **Sakatlanma:** dev formunda alınan darbe ayağını koparabilir (60 sn sonra yeniden çıkar; o sürede koşu ve sıçrama yok) ya da gözlerini vurabilir (10 sn ekranın bölümleri kararır). Bacağı kesilen devin ayağı da kopar, kalkarken yeniden çıkar.
+- **Sakatlanma:** dev formunda alınan darbe ayağını koparabilir (30 sn sonra yeniden çıkar; o sürede koşu ve sıçrama yok) ya da gözlerini vurabilir (10 sn ekranın bölümleri kararır). Bacağı kesilen devin ayağı da kopar, kalkarken yeniden çıkar.
 - **İri devler:** 16 m ve üstü devler avcıyı eline alıp havada tutmaz.
 - **Dev yetenek satırı:** dev formunda ekranın altında ortalı ve tamamı görünür durur.
 
