@@ -2265,3 +2265,20 @@ body.touch #hud .markDir {
   max-height: 92vh;
   overflow-y: auto;
 }
+
+/* Sayfa açıkken imleç görünür ve satırlar fareyle tıklanır. */
+body.pageOpen #game.playing {
+  cursor: default;
+}
+body.pageOpen #hud .tech,
+body.pageOpen #hud .wheel,
+body.pageOpen #hud [data-key] {
+  pointer-events: auto;
+}
+body.pageOpen #hud [data-key] {
+  cursor: pointer;
+}
+/* Açık sayfa öbür göstergelerin üstünde durur. */
+body.pageOpen #hud .tech {
+  z-index: 50;
+}

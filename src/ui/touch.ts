@@ -91,7 +91,8 @@ export class TouchControls {
     // HUD'daki seçilebilir satırlar (konuşma, çanta, telsiz): dokununca o tuşa basılmış sayılır.
     hud.addEventListener('pointerdown', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-key]');
-      if (!t || !this.game.input.touch) return;
+      // Dokunmatikte her zaman; fareyle yalnızca bir sayfa açıkken (imleç o zaman görünür).
+      if (!t || !(this.game.input.touch || this.game.pageOpen)) return;
       e.preventDefault();
       this.game.input.simulatePress(t.dataset.key!);
     });

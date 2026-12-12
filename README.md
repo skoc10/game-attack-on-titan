@@ -662,3 +662,7 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 | Kristal Dev | Yakut |
 | Taşıyıcı Dev | Postacı |
 
+## Fareyle alışveriş
+
+Özellikler (`U`), Baskınlar (`O`), Beceriler (`K`), dev çarkı (`Tab`), çanta ve konuşma sayfaları açılınca fare kilidi bırakılır ve imleç görünür: satırlara ve kartlara tıklayarak alınır, fare tekerleğiyle kaydırılır. Sayfa kapanınca fare yeniden oyuna kilitlenir.
+
