@@ -12,6 +12,7 @@ import type { Tree } from '../world/forest';
 import { animateCollapse, newCollapse, type Collapse } from './collapse';
 import { pickMelee } from './attacks';
 import { autoBend, buildHumanoid, disposeHumanoid, type HairStyle, type Humanoid } from './humanoid';
+import { FACE_COUNT } from './humanoid';
 import type { GiantType } from './giantTypes';
 import type { Ability, TitanDef } from '../data/titans';
 
@@ -213,7 +214,7 @@ export class Giant {
       const hairColors = [0x2a2220, 0x4a3524, 0x6b5a48, 0x8a8478, 0xd9b860, 0xe6cc7a, 0xc9a04a];
       const hairColor = hairColors[Math.floor(r() * hairColors.length)];
       const beardRoll = r();
-      const bearded = !type.plating && !type.fur && !type.hair && type.kind !== 'boss' && type.kind !== 'dummy' && beardRoll < (bald ? 0.4 : 0.25);
+      const bearded = !type.plating && !type.fur && !type.hair && type.kind !== 'boss' && type.kind !== 'dummy' && !type.sightless && beardRoll < (bald ? 0.4 : 0.25);
       const fat = !type.armored && type.kind !== 'runner' && r() < 0.28;
       this.body = buildHumanoid(
         this.h,
@@ -238,7 +239,7 @@ export class Giant {
           fur: type.fur,
           beard: bearded ? { color: hairColor, long: beardRoll < 0.1 } : undefined,
           horns: type.horns,
-          face: type.screamer ? 1 : Math.floor(r() * 4),
+          face: type.face ?? (type.screamer ? 1 : Math.floor(r() * FACE_COUNT)),
           belly: fat && !type.colossal ? 0.4 + r() * 0.6 : 0,
           ...type.look,
         },
@@ -864,7 +865,7 @@ export class Giant {
    * Zırhlı devlerin yüzü kapalıdır; kör dev yeniden kör edilemez.
    */
   hitEyes(bladeOk: boolean): EyeResult {
-    if (!this.alive || this.immune || this.blindT > 0) return 'none';
+    if (!this.alive || this.immune || this.blindT > 0 || this.type.sightless) return 'none';
     if (this.type.armored) return 'blocked';
     if (!bladeOk) return 'dull';
     const E = CFG.eyes;
@@ -1233,7 +1234,7 @@ export class Giant {
     const speed = this.type.speed * (0.8 + this.h / 40) * CFG.giantPace.walk * slow * (this.commandT > 0 ? 1.3 : 1) * this.gaitMul(dist);
     if (this.state !== 'wander') this.sitting = false;
     const commanded = this.commandT > 0 && dist < 700;
-    const blind = this.blindT > 0;
+    const blind = this.blindT > 0 || !!this.type.sightless;
     let move = 0;
     let moveYaw = this.yaw;
     this.moving = false;
