@@ -64,6 +64,7 @@ export class Hud {
       <div class="streak" data-id="streak"><b data-id="streakN"></b><small data-id="streakM"></small><div class="bar"><i data-id="streakT"></i></div></div>
       <div class="banner" data-id="banner"><div data-id="bannerTitle"></div><small data-id="bannerSub"></small></div>
       <div class="chapter" data-id="chapter"><small data-id="chapterLabel"></small><div data-id="chapterTitle"></div><p data-id="chapterSub"></p></div>
+      <div class="blind" data-id="blind"></div>
       <div class="wheel" data-id="wheel"></div>
       <div class="awakeVig" data-id="awakeVig"></div><div class="awakeBar" data-id="awakeBar"><i data-id="awakeFill"></i></div>
       <div class="cine" data-id="cine" data-key="Enter"><i></i><div class="cineTitle"><small data-id="cineLabel"></small><b data-id="cineTitle"></b></div><div class="cineFoot"><p data-id="cineText"></p><span data-id="cineKeys"></span></div></div>
@@ -231,6 +232,9 @@ export class Hud {
         .join('');
       this.html('trials', `<div class="npcHead"><b>BÜYÜK BASKINLAR</b><span>${esc(tv.head)}</span></div><ul>${rows}</ul><div class="npcNote">${esc(tv.note)}</div><div class="npcKeys" data-key="Escape"><kbd>O</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
     }
+    // Dev formu: yetenek satırı ekranın altında ortalanır; vurulan gözler ekranın bölümlerini karartır.
+    this.root.classList.toggle('titanOn', p.mode === 'titan');
+    this.el.blind.classList.toggle('show', p.blindT > 0);
     // Dev çarkı: her dev baş harfiyle çemberde durur; dev sayısı arttıkça çark büyür.
     const wv = g.wheel.view();
     this.el.wheel.classList.toggle('show', wv !== null);
@@ -381,6 +385,8 @@ export class Hud {
           pw('Space', d.slam.name, d.slam.cost) +
           (t.berserk ? '<span><b style="color:#ff5a3a">ÇILDIRMA</b></span>' : d.berserk ? `<span>Çıldırma: bar %${Math.round(d.berserk.at * 100)}</span>` : '') +
           (d.onslaught ? `<span>Hücum Ruhu${t.heat > 0 ? ` <b>×${t.heat} · +%${Math.round(t.heat * d.onslaught.chain * 100)}</b>` : ''}</span>` : '') +
+          (p.footOffT > 0 ? `<span><b style="color:#ff5a3a">AYAK KOPUK ${Math.ceil(p.footOffT)}</b></span>` : '') +
+          (p.blindT > 0 ? `<span><b style="color:#ff5a3a">KÖR ${Math.ceil(p.blindT)}</b></span>` : '') +
           '<span><kbd>T</kbd> Çık</span>',
       );
     } else if (m.canTransform()) {

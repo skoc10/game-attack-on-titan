@@ -258,7 +258,7 @@ export class Giant {
     this.napeCuts = type.napeCuts;
     this.eatTime = CFG.grab.eatBase + CFG.grab.eatPerM * this.h;
     // Büyük devler daha sık yakalar; bölüm sonu devi yakalamaz.
-    this.grabChance = type.kind === 'boss' || form || type.crawl || this.h < CFG.grab.minHeight ? 0 : Math.min(0.85, 0.3 + (this.h - CFG.grab.minHeight) * 0.07);
+    this.grabChance = type.kind === 'boss' || form || type.crawl || this.h < CFG.grab.minHeight || this.h >= CFG.maim.noGrabH ? 0 : Math.min(0.85, 0.3 + (this.h - CFG.grab.minHeight) * 0.07);
     // Gard: sürünenler alamaz; ağır devler ve zırhlılar sık, çevikler seyrek alır.
     const GG = CFG.giantGuard;
     const k = type.kind;
@@ -885,6 +885,8 @@ export class Giant {
     this.flash();
     this.legCuts -= armorBreak ? 99 : 1;
     if (this.legCuts <= 0) {
+      // Ayağı kopar: kalkarken yeniden çıkar.
+      this.body.shinR.scale.setScalar(0.001);
       this.setState('downed');
       this.say('pain', 1.3);
       return 'down';
@@ -1540,6 +1542,7 @@ export class Giant {
       case 'rising':
         if (this.stateT > 1) {
           this.legCuts = this.type.legCuts;
+          this.body.shinR.scale.setScalar(1);
           this.downFor = 0;
           this.setState('chase');
         }

@@ -2214,3 +2214,43 @@ body.touch #hud .markDir {
   color: #d8d0c0;
   text-shadow: 0 1px 4px #000;
 }
+
+/* Dev formu: yetenek satırı geniş, ortalı ve ekranın içinde kalır; teknik barı gizlenir. */
+#hud.titanOn .bc {
+  left: 50%;
+  right: auto;
+  margin: 0;
+  transform: translateX(-50%);
+  width: min(940px, 94vw);
+  max-width: 94vw;
+  bottom: 14px;
+}
+#hud.titanOn .titanInfo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 2px;
+  padding: 6px 10px;
+  background: rgba(8, 8, 8, 0.6);
+  border-radius: 6px;
+  line-height: 1.5;
+}
+#hud.titanOn .techBar {
+  display: none;
+}
+/* Vurulan gözler: ekranın bölümleri kararır, aralardan görülür. */
+#hud .blind {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+  background:
+    radial-gradient(ellipse 34% 40% at 22% 30%, #000 62%, transparent 100%),
+    radial-gradient(ellipse 30% 36% at 78% 26%, #000 60%, transparent 100%),
+    radial-gradient(ellipse 36% 34% at 68% 78%, #000 62%, transparent 100%),
+    radial-gradient(ellipse 28% 34% at 20% 80%, #000 60%, transparent 100%);
+}
+#hud .blind.show {
+  opacity: 1;
+}

@@ -236,6 +236,44 @@ export class Villagers {
     return false;
   }
 
+  /** Dev formundaki oyuncunun darbesi: alandaki köylüler ölür; gizli dönüşümcü o anda deve dönüşür. Kaç kişiye değdiğini döner. */
+  crush(x: number, z: number, radius: number) {
+    const g = this.game;
+    let n = 0;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const c = this.list[i];
+      const pos = c.h.root.position;
+      if (c.eater || Math.hypot(pos.x - x, pos.z - z) > radius + 1) continue;
+      g.particles.burst(v.set(pos.x, pos.y + 1, pos.z), 14, 5, 0.5, 0xb0201a, 0.35);
+      if (c.shifter) this.transform(c);
+      else this.remove(c);
+      this.list.splice(i, 1);
+      n++;
+    }
+    return n;
+  }
+
+  /** Dev formunda yeme: `reach` içindeki en yakın köylü yenir. Yenen gizli dönüşümcüyse iğnesinin türü döner. */
+  devour(at: THREE.Vector3, reach: number): { shifter: TitanId | null } | null {
+    let best = -1;
+    let bd = reach;
+    this.list.forEach((c, i) => {
+      const pos = c.h.root.position;
+      const dd = Math.hypot(pos.x - at.x, pos.z - at.z);
+      if (!c.eater && dd < bd) {
+        bd = dd;
+        best = i;
+      }
+    });
+    if (best < 0) return null;
+    const c = this.list[best];
+    const pos = c.h.root.position;
+    this.game.particles.burst(v.set(pos.x, pos.y + 1, pos.z), 10, 4, 0.4, 0xb0201a, 0.3);
+    this.remove(c);
+    this.list.splice(best, 1);
+    return { shifter: c.shifter };
+  }
+
   /** Vurulan gizli dönüşümcü yıldırımla deve dönüşür; ensesini kesersen iğnesi senin. */
   private transform(c: Villager) {
     const g = this.game;

@@ -63,6 +63,9 @@ export class Player {
   private reachMul = 1;
   reelMul = 1;
   private dodgeCd = 0;
+  /** Dev formunda kopan ayağın yeniden çıkmasına ve vurulan gözlerin açılmasına kalan süre (sn). */
+  footOffT = 0;
+  blindT = 0;
   /** Atkı ustası atkısını takmış mı. */
   get scarfOn() {
     return !!this.char.scarfArt && this.game.save.inv.wearScarf;
@@ -562,7 +565,7 @@ export class Player {
       if (inp.pressed('KeyF')) this.titan.bite(this);
       if (inp.pressed('KeyR')) this.titan.steam(this);
       if (inp.pressed('Space') && this.onGround) {
-        if (this.titan.def.jump > 0) {
+        if (this.titan.def.jump > 0 && this.footOffT <= 0) {
           this.vel.y = this.titan.def.jump;
           this.onGround = false;
           this.titan.jumped = true;
@@ -993,6 +996,8 @@ export class Player {
     if (this.mode !== 'titan') return;
     const g = this.game;
     this.mode = 'foot';
+    this.footOffT = 0;
+    this.blindT = 0;
     this.titanResting = false;
     this.titan.exit();
     this.body.root.visible = true;
@@ -1032,6 +1037,19 @@ export class Player {
     if (this.mode === 'titan') {
       const blocked = this.titan.blockFrom(this, from, pierce);
       g.meter.hit(CFG.titan.hitDrain * ((dmg * (1 - blocked)) / 30) * this.titan.def.armor);
+      // Engellenmeyen darbe sakatlayabilir: ayak kopar ya da gözler vurulur.
+      if (blocked < 0.5 && dmg > 0) {
+        const M = CFG.maim;
+        const roll = Math.random();
+        if (this.footOffT <= 0 && roll < M.foot) {
+          this.footOffT = M.regrow;
+          g.hud.callout('AYAĞIN KOPTU');
+          g.hud.toast(`Ayağın ${M.regrow} sn sonra yeniden çıkacak — o zamana dek koşamaz, sıçrayamazsın`);
+        } else if (this.blindT <= 0 && roll > 1 - M.eye) {
+          this.blindT = M.blind;
+          g.hud.callout('GÖZLERİN VURULDU');
+        }
+      }
       if (g.meter.value <= 0) this.revert();
       this.invuln = blocked > 0 ? 0.35 : 0.5;
       // Ağır darbe dev gövdesini de biraz geri iter (gardda daha az).
@@ -1546,6 +1564,11 @@ export class Player {
       }
     }
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
+    if (this.footOffT > 0) {
+      this.footOffT -= dt;
+      if (this.footOffT <= 0) this.game.hud.toast('Ayağın yeniden çıktı');
+    }
+    this.blindT = Math.max(0, this.blindT - dt);
     for (const k in this.techCd) {
       const id = k as TechId;
       if ((this.techCd[id] ?? 0) > 0) this.techCd[id] = Math.max(0, (this.techCd[id] ?? 0) - dt);
@@ -1731,7 +1754,8 @@ export class Player {
       return;
     }
     const guard = this.titan.guarding;
-    const sp = (guard ? T.speed * CFG.guard.slow : sprint ? T.sprint : T.speed) * this.titan.moveMul;
+    const lame = this.footOffT > 0;
+    const sp = (guard ? T.speed * CFG.guard.slow : sprint && !lame ? T.sprint : T.speed) * this.titan.moveMul * (lame ? CFG.maim.slow : 1);
     const rate = (this.onGround ? 46 : 10) * dt;
     const ddx = wish.x * sp - this.vel.x;
     const ddz = wish.z * sp - this.vel.z;
