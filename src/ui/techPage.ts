@@ -44,7 +44,8 @@ export class TechPage {
       this.skin(SKIN_IDS[(SKIN_IDS.indexOf(s.skin) + 1) % SKIN_IDS.length]);
     }
     for (const id of SKIN_IDS) if (inp.pressed(`Skin_${id}`)) this.skin(id);
-    if (inp.pressed('TPack')) this.titanPack();
+    // P: Dev Kostüm Paketi'ni açar (karta tıklamak da olur).
+    if (inp.pressed('TPack') || (inp.pressed('KeyP') && !g.save.titanPack)) this.titanPack();
     for (const d of TITAN_SKINS) if (inp.pressed(`TSkin_${d.id}`)) this.titanSkin(d.id);
   }
 
@@ -182,7 +183,7 @@ export class TechPage {
           const on = s.titanSkin[d.form] === d.id;
           return { code: `TSkin_${d.id}`, key: '', name: d.name, sub: FORMS[d.form].name, tag: on ? 'GİYİLİ' : have ? 'GİY' : `◆ ${d.price}`, state: on ? 'sel' : have ? 'have' : s.coins >= d.price ? 'can' : 'poor', color: d.color };
         })
-      : [{ code: 'TPack', key: '', name: 'Dev Kostüm Paketi', sub: `${TITAN_SKINS.length} dev kostümünün kilidini açar`, tag: `◆ ${TITAN_PACK_PRICE}`, state: s.coins >= TITAN_PACK_PRICE ? 'can' : 'poor', color: 'linear-gradient(135deg,#6e9a4a,#d0a030)' }];
+      : [{ code: 'TPack', key: 'P', name: 'Dev Kostüm Paketi', sub: `P ya da tıkla · ${TITAN_SKINS.length} dev kostümünün kilidini açar`, tag: `◆ ${TITAN_PACK_PRICE}`, state: s.coins >= TITAN_PACK_PRICE ? 'can' : 'poor', color: 'linear-gradient(135deg,#6e9a4a,#d0a030)' }];
     return { coins: s.coins, techs, calm, skins, pack: s.titanPack, titanSkins };
   }
 }
