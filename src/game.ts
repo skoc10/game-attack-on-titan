@@ -28,6 +28,7 @@ import { TechPage } from './ui/techPage';
 import { Cinema } from './world/cinema';
 import { Gates } from './world/gates';
 import { FormWheel } from './ui/formWheel';
+import { Hunters } from './world/hunters';
 import { dreadShake } from './data/techniques';
 import { Trials } from './world/trials';
 import { skillPointsFor } from './data/skills';
@@ -111,6 +112,7 @@ export class Game {
   readonly cinema: Cinema;
   readonly gates: Gates;
   readonly wheel: FormWheel;
+  readonly hunters: Hunters;
   readonly flares: Flares;
   /** Kan soyu: Çelik Soyu uyanışı ve Taç Soyu'nun dost dönüşümcüleri. */
   readonly blood: Bloodline;
@@ -239,6 +241,7 @@ export class Game {
     this.cinema = new Cinema(this);
     this.gates = new Gates(this);
     this.wheel = new FormWheel(this);
+    this.hunters = new Hunters(this);
     this.crystals = new Crystals(this);
     this.villagers = new Villagers(this);
     this.footprints = new Footprints(this);
@@ -1152,6 +1155,7 @@ export class Game {
     this.flares.update(sdt);
     this.crystals.update(sdt);
     if (!frozen) this.villagers.update(sdt);
+    if (!frozen) this.hunters.update(sdt);
     this.footprints.update(sdt);
     this.remains.update(sdt);
     this.demolition.update(sdt);

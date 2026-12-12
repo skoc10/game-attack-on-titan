@@ -68,6 +68,9 @@ export const CFG = {
   rally: { dur: 60 },
   // climb: Canavar Dev'in sura tırmanma hızı (m/sn).
   climb: { speed: 15 },
+  // Öncü Birliği avcıları: oyuncunun yanında `count` avcı; `seek` m içindeki deve dalar, `kill` olasılıkla ensesini keser, sonra `rest` sn dinlenir.
+  // Karşı birlik: dev formundayken her `hostileEvery` sn'de `hostileChance` olasılıkla `hostileN` avcı gelir, her biri `passes` kez `hostileDmg` vurur.
+  hunters: { count: 3, seek: 130, leash: 170, follow: 14, speed: 30, kill: 0.5, rest: [7, 13], hostileEvery: 28, hostileChance: 0.45, hostileN: 2, hostileFrom: 75, hostileDmg: 40, passes: 4 },
   // Kapı kanatları: açılma hızı (1/sn), avcı `stay` m'den uzaklaşınca `hold` sn sonra kendiliğinden kapanır.
   gate: { speed: 0.7, hold: 12, stay: 45 },
   // Devlerin tavrı (sıradan devlerde zarla): uysal saldırmaz, izleyen yalnızca bakar (çok yaklaşılırsa saldırır); dokunulunca ikisi de öfkelenir.

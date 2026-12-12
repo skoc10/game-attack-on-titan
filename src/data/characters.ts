@@ -224,7 +224,7 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     hp: 1.4,
     blades: 1.3,
     titan: 'koc',
-    look: { skin: 0xb98a66, hair: 0x1a1412, hairStyle: 'short', top: 0x3c444c, cloak: 0x8a6a34, eye: 0xff9a3a },
+    look: { skin: 0xb98a66, hair: 0xdcbc5e, hairStyle: 'short', top: 0x3c444c, cloak: 0x8a6a34, eye: 0xff9a3a },
   },
   yigit: {
     ...base,
