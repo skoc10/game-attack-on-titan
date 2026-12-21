@@ -666,3 +666,7 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 
 Özellikler (`U`), Baskınlar (`O`), Beceriler (`K`), dev çarkı (`Tab`), çanta ve konuşma sayfaları açılınca fare kilidi bırakılır ve imleç görünür: satırlara ve kartlara tıklayarak alınır, fare tekerleğiyle kaydırılır. Sayfa kapanınca fare yeniden oyuna kilitlenir.
 
+## Dev formuna saldırı kuralı
+
+Devler yalnızca **Hücum Devi**'ne kendiliğinden saldırır. Başka bir forma dönüştüğünde sıradan devler sana dokunmaz; ama vurduğun dev karşılık verir, bölüm sonu devleri, görev devleri ve baskın devleri de her forma saldırır.
+
