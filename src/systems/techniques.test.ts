@@ -10,6 +10,7 @@ import { SPAWN_TABLES } from '../world/spawner';
 import { DOORS, wallPush } from '../world/layout';
 import { wheelLetters, wheelSize } from '../ui/formWheel';
 import { huntable } from '../world/hunters';
+import { HATED_FORM, ignoresTitan } from '../enemies/giantTypes';
 import { buyTitanPack, pickTitanSkin, skinFor, TITAN_PACK_PRICE, TITAN_SKINS } from '../data/titanSkins';
 import { FORMS } from '../data/titans';
 import { progressFor } from './storyRules';
@@ -299,5 +300,20 @@ describe('dev kostümleri', () => {
     const d = sanitizeSave(JSON.parse(JSON.stringify(s)));
     expect(d.titanSkins).toEqual(['kurt']);
     expect(d.titanSkin).toEqual({ avci: 'kurt' });
+  });
+});
+
+describe('dev formuna saldırı kuralı', () => {
+  const calm = { provoked: false, boss: false, tagged: false, raid: false };
+  it('devler yalnızca Hücum Devi’ne kendiliğinden saldırır', () => {
+    expect(HATED_FORM).toBe('haykiran');
+    expect(ignoresTitan('haykiran', calm)).toBe(false);
+    for (const f of ['ofke', 'koc', 'avci', 'muazzam']) expect(ignoresTitan(f, calm)).toBe(true);
+  });
+  it('vurulan dev, bölüm sonu devi, görev devi ve baskın devi her forma saldırır', () => {
+    expect(ignoresTitan('koc', { ...calm, provoked: true })).toBe(false);
+    expect(ignoresTitan('koc', { ...calm, boss: true })).toBe(false);
+    expect(ignoresTitan('koc', { ...calm, tagged: true })).toBe(false);
+    expect(ignoresTitan('koc', { ...calm, raid: true })).toBe(false);
   });
 });

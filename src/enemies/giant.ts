@@ -15,6 +15,7 @@ import { autoBend, buildHumanoid, disposeHumanoid, type HairStyle, type Humanoid
 import { FACE_COUNT } from './humanoid';
 import type { GiantType } from './giantTypes';
 import type { Ability, TitanDef } from '../data/titans';
+import { ignoresTitan } from './giantTypes';
 
 export type GiantState = 'wander' | 'chase' | 'windup' | 'recover' | 'stunned' | 'downed' | 'rising' | 'leap' | 'grab' | 'rush' | 'guard' | 'climb' | 'held' | 'dead';
 /** Dev formundaki oyuncunun vuruşunun nitelikleri: yakın dövüş mü (gard yalnızca buna işler), gardı kırar mı, ne kadar iter. */
@@ -1231,7 +1232,9 @@ export class Giant {
     const dy = p.pos.y - this.pos.y;
     const titan = p.mode === 'titan';
     // Başka bir devin elindeki oyuncuya saldırılmaz.
-    const targetable = !p.dead && (!p.inTown || this.tag === 'trial') && !game.cocoon.active && (p.grabbedBy === null || p.grabbedBy === this);
+    // Dev formunda: devler yalnızca Hücum Devi'ne kendiliğinden saldırır (vurulan, görevli ve bölüm sonu devleri hariç).
+    const spared = titan && ignoresTitan(p.titan.def.id, { provoked: this.provoked, boss: this.type.kind === 'boss', tagged: this.tag !== '', raid: !!this.raid });
+    const targetable = !spared && !p.dead && (!p.inTown || this.tag === 'trial') && !game.cocoon.active && (p.grabbedBy === null || p.grabbedBy === this);
     const slow = this.slowT > 0 ? 0.45 : 1;
     const speed = this.type.speed * (0.8 + this.h / 40) * CFG.giantPace.walk * slow * (this.commandT > 0 ? 1.3 : 1) * this.gaitMul(dist);
     if (this.state !== 'wander') this.sitting = false;

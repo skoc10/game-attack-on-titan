@@ -6,6 +6,17 @@ export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' |
 /** Kendiliğinden doğan sıradan türler (dönüşümcüler dev formlarından kurulur). */
 export type CommonKind = Exclude<GiantKind, 'shifter'>;
 
+/** Devlerin görür görmez saldırdığı tek dev formu. */
+export const HATED_FORM = 'haykiran';
+
+/**
+ * Dev formundaki oyuncuyu bu dev görmezden gelir mi: yalnızca Hücum Devi'ne kendiliğinden saldırırlar.
+ * Öbür formlara dokunmazlar; ama vurulan dev, bölüm sonu devleri, görev devleri ve baskın devleri yine saldırır.
+ */
+export function ignoresTitan(form: string, gi: { provoked: boolean; boss: boolean; tagged: boolean; raid: boolean }) {
+  return form !== HATED_FORM && !gi.provoked && !gi.boss && !gi.tagged && !gi.raid;
+}
+
 export interface GiantType {
   kind: GiantKind;
   name: string;
