@@ -1,7 +1,7 @@
 import type { CommonKind } from '../enemies/giantTypes';
 import type { TitanId } from './titans';
 
-export type RaidId = 'degirmen' | 'kuzgun' | 'yikici';
+export type RaidId = 'degirmen' | 'kuzgun' | 'yikici' | 'tas';
 
 /** Bir dalgada gelen devler: [tür, sayı]; `shifter` o dalgaya bir dönüşümcü ekler, `big` sayısı iri doğacakları belirtir. */
 export interface RaidWave {
@@ -17,7 +17,9 @@ export interface RaidDef {
   place: string;
   desc: string;
   /** village: devler köye girip evleri yıkar. wall: dev bir yıkıcı suru döver. */
-  kind: 'village' | 'wall';
+  kind: 'village' | 'wall' | 'purge';
+  /** Sur dövülürken sağlamlığın düşme hızının çarpanı (yoksa 1). */
+  siegeMul?: number;
   /** Köy baskınlarında hangi sur bölgesindeki köy; sur baskınında hangi sur (0: Taç, 1: Demir, 2: Kalkan). */
   zone: number;
   /** Köyün ya da sur parçasının yaklaşık yönü (merkezden açı). */
@@ -82,6 +84,20 @@ export const RAIDS: RaidDef[] = [
     escortEvery: 22,
     escortCount: 5,
     reward: { coins: 1400, xp: 1200 },
+  },
+  {
+    id: 'tas',
+    name: 'Taş Sur Baskını',
+    place: 'Demir Suru’nun içi',
+    desc: 'Delik deşik yıkık evlerin arasında 2 anormal, 8 sıradan dev var; askerlerinle temizle. Sonra aranızdan biri Muazzam Dev’e dönüşüp sura yürür: topla göğsünden vur, canı yarıya inince gözüne ateş et, ardından ayaklarının dibinde yumrukla bitir.',
+    kind: 'purge',
+    zone: 1,
+    angle: Math.PI * 0.62,
+    prep: 10,
+    rest: 6,
+    waves: [{ giants: [['normal', 8], ['abnormal', 2]] }, { giants: [] }],
+    siegeMul: 0.4,
+    reward: { coins: 1600, xp: 1400 },
   },
 ];
 

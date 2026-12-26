@@ -3,6 +3,7 @@ import type { Game } from '../game';
 import type { Giant } from '../enemies/giant';
 import { CFG } from '../data/config';
 import { buildHumanoid, disposeHumanoid, type Humanoid } from '../enemies/humanoid';
+import { TITANS, rollTitan, type TitanId } from '../data/titans';
 
 interface Hunter {
   h: Humanoid;
@@ -17,6 +18,8 @@ interface Hunter {
   passes: number;
   phase: number;
   slot: number;
+  /** Gizli dev gücü: dev formundaki oyuncu vurursa o deve dönüşür. */
+  shifter: TitanId | null;
 }
 
 const HAIR = [0x2a1a10, 0x5a3a22, 0xd9b85a, 0x8a6a3a];
@@ -37,9 +40,31 @@ export function huntable(gi: { alive: boolean; ally: boolean; tag: string; form:
 export class Hunters {
   private readonly list: Hunter[] = [];
   private hostileT: number = CFG.hunters.hostileEvery;
+  /** Eksilen askerlerin yerine yenilerinin gelmesine kalan süre. */
+  private refillT = 0;
 
   constructor(private readonly game: Game) {
-    for (let i = 0; i < CFG.hunters.count; i++) this.list.push(this.make(false, i));
+    this.muster();
+  }
+
+  /** Dost askerleri tam sayıya tamamlar; aralarından tam biri gizli dev gücü taşır. */
+  muster() {
+    const friends = () => this.list.filter((u) => !u.hostile);
+    for (let i = friends().length; i < CFG.hunters.count; i++) this.list.push(this.make(false, i));
+    const fr = friends();
+    if (fr.length > 0 && !fr.some((u) => u.shifter)) fr[Math.floor(Math.random() * fr.length)].shifter = rollTitan(Math.random());
+    this.refillT = 0;
+  }
+
+  /** Baskında ihanet eden asker: aradan çıkar, durduğu yer döner (asker kalmadıysa null). */
+  betray(): THREE.Vector3 | null {
+    const fr = this.list.filter((u) => !u.hostile);
+    const u = fr.find((x) => !x.shifter) ?? fr[0];
+    if (!u) return null;
+    const at = u.pos.clone();
+    this.remove(u);
+    this.refillT = CFG.hunters.refill;
+    return at;
   }
 
   private make(hostile: boolean, slot: number): Hunter {
@@ -61,7 +86,7 @@ export class Hunters {
     const dist = hostile ? CFG.hunters.hostileFrom : 10 + slot * 4;
     const pos = new THREE.Vector3(p.x + Math.sin(a) * dist, 0, p.z + Math.cos(a) * dist);
     pos.y = g.world.heightAt(pos.x, pos.z);
-    return { h, rope, pos, hostile, state: hostile ? 'fly' : 'idle', target: null, t: 0, passes: CFG.hunters.passes, phase: r() * 6, slot };
+    return { h, rope, pos, hostile, state: hostile ? 'fly' : 'idle', target: null, t: 0, passes: CFG.hunters.passes, phase: r() * 6, slot, shifter: null };
   }
 
   private remove(u: Hunter) {
@@ -80,18 +105,35 @@ export class Hunters {
     return { friends: this.list.length - foes, foes };
   }
 
-  /** Dev yumruğu/tekmesi: alandaki düşman avcıları savurur. Kaç avcı savrulduğunu döner. */
+  /**
+   * Dev yumruğu/tekmesi: alandaki avcıları savurur (dev formundayken kendi askerlerini de öldürür).
+   * Gizli dev gücü taşıyan asker ölmez, o deve dönüşür. Kaç avcıya değdiğini döner.
+   */
   swat(x: number, z: number, radius: number) {
     const g = this.game;
-    let n = 0;
+    let foes = 0;
+    let own = 0;
     for (const u of [...this.list]) {
-      if (!u.hostile || Math.hypot(u.pos.x - x, u.pos.z - z) > radius + 4) continue;
-      g.particles.burst(u.pos, 10, 7, 0.4, 0xd8d0c0, 0.5);
+      if (Math.hypot(u.pos.x - x, u.pos.z - z) > radius + (u.hostile ? 4 : 1.5)) continue;
+      g.particles.burst(u.pos, 10, 7, 0.4, u.hostile ? 0xd8d0c0 : 0xb0201a, 0.5);
+      const id = u.hostile ? null : u.shifter;
+      const at = u.pos.clone();
       this.remove(u);
-      n++;
+      if (id) {
+        g.spawner.spawnShifter(id, at.x, at.z, g);
+        g.hud.banner(TITANS[id].name.toLocaleUpperCase('tr'), 'Asker bir dönüşümcüydü! Yen, sonra F ile ye: gücü senin');
+      } else if (u.hostile) foes++;
+      else own++;
     }
-    if (n > 0) g.hud.toast(n > 1 ? `${n} avcı savruldu` : 'Avcı savruldu');
-    return n;
+    if (foes > 0) g.hud.toast(foes > 1 ? `${foes} avcı savruldu` : 'Avcı savruldu');
+    if (own > 0) g.hud.toast(own > 1 ? `${own} askerini öldürdün` : 'Kendi askerini öldürdün');
+    if (own > 0 || foes > 0) this.refillT = CFG.hunters.refill;
+    return foes + own;
+  }
+
+  /** Asker bu deve dalabilir mi: olağan av devleri; temizlik baskınında baskının (bölüm sonu olmayan) devleri de. */
+  private prey(gi: Giant) {
+    return huntable(gi) || (gi.alive && gi.tag === 'raid' && gi.type.kind !== 'boss' && this.game.raid.purge);
   }
 
   private pick(u: Hunter): Giant | null {
@@ -100,7 +142,7 @@ export class Hunters {
     let best: Giant | null = null;
     let bd: number = CFG.hunters.seek;
     for (const gi of g.giants) {
-      if (!huntable(gi) || this.list.some((o) => o !== u && o.target === gi)) continue;
+      if (!this.prey(gi) || this.list.some((o) => o !== u && o.target === gi)) continue;
       if (Math.hypot(gi.pos.x - p.x, gi.pos.z - p.z) > CFG.hunters.leash) continue;
       const dd = Math.hypot(gi.pos.x - u.pos.x, gi.pos.z - u.pos.z);
       if (dd < bd) {
@@ -128,6 +170,11 @@ export class Hunters {
         }
       }
     } else if (!titan) this.hostileT = C.hostileEvery;
+    // Eksilen askerlerin yerine, oyuncu insan hâlindeyken bir süre sonra yenileri gelir.
+    if (!titan && this.counts.friends < C.count) {
+      this.refillT -= dt;
+      if (this.refillT <= 0) this.muster();
+    }
 
     for (const u of [...this.list]) {
       u.phase += dt * 9;
@@ -164,7 +211,7 @@ export class Hunters {
           }
         }
       } else {
-        if (u.target && !huntable(u.target)) u.target = null;
+        if (u.target && !this.prey(u.target)) u.target = null;
         if (u.state === 'rest') {
           u.pos.y = Math.max(g.world.heightAt(u.pos.x, u.pos.z), u.pos.y - 14 * dt);
           if (u.t <= 0) u.state = 'idle';

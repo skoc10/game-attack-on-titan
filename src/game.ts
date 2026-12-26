@@ -62,12 +62,16 @@ import { BigMap } from './ui/bigmap';
 import { March } from './world/march';
 import { blastRadius } from './systems/blast';
 import { Raid } from './world/raid';
+import { BrickHouses } from './world/brickHouses';
 import { Breaker } from './world/breaker';
 import type { RaidId } from './data/raids';
 import { TouchControls } from './ui/touch';
 
 const target = new THREE.Vector3();
 const look = new THREE.Vector3();
+
+/** Piksel görünümde bir karenin ekrandaki kenarı (CSS pikseli). */
+export const PIXEL_SIZE = 3;
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -131,6 +135,10 @@ export class Game {
   readonly bigmap: BigMap;
   /** Baskınlar: köy savunması ve sur kuşatması. */
   readonly raid: Raid;
+  readonly bricks: BrickHouses;
+  /** Piksel görünüm: görüntü düşük çözünürlükte çizilip iri karelerle büyütülür. */
+  pixel = true;
+  private baseRatio = 1;
   readonly march: March;
   readonly trials: Trials;
   /** Zırhlı Dev: surlara toslayıp gedik açan zırhlı dev. */
@@ -193,7 +201,14 @@ export class Game {
     // Dokunmatik cihazlar (tablet, telefon) çoğunlukla daha zayıf: çözünürlük ve gölge haritası küçülür.
     const lowPower = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : 1.5));
+    this.baseRatio = Math.min(window.devicePixelRatio, lowPower ? 1.25 : 1.5);
+    try {
+      this.pixel = localStorage.getItem('sur-pixel') !== '0';
+    } catch {
+      this.pixel = true;
+    }
+    this.renderer.setPixelRatio(this.pixel ? 1 / PIXEL_SIZE : this.baseRatio);
+    canvas.classList.toggle('pixel', this.pixel);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
@@ -258,6 +273,7 @@ export class Game {
     this.minimap = new Minimap(this, this.hud.minimapCanvas);
     this.bigmap = new BigMap(this);
     this.raid = new Raid(this);
+    this.bricks = new BrickHouses(this);
     this.march = new March(this);
     this.trials = new Trials(this);
     this.breaker = new Breaker(this);
@@ -318,6 +334,19 @@ export class Game {
     this.hud.setVisible(false);
     if (this.debug) (window as unknown as { __game: Game }).__game = this;
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** Piksel görünümü açar ya da kapatır (menüden). */
+  setPixel(on: boolean) {
+    this.pixel = on;
+    try {
+      localStorage.setItem('sur-pixel', on ? '1' : '0');
+    } catch {
+      // Kayıt yapılamıyorsa yalnızca bu oturumda geçerli olur.
+    }
+    this.renderer.setPixelRatio(on ? 1 / PIXEL_SIZE : this.baseRatio);
+    this.renderer.domElement.classList.toggle('pixel', on);
+    this.resize();
   }
 
   private resize() {
@@ -1166,6 +1195,7 @@ export class Game {
       this.spawner.update(sdt, this);
       this.raid.update(sdt);
     }
+    this.bricks.update(sdt);
     this.march.update(sdt);
     this.trials.update(sdt);
     this.breaker.update(sdt);
@@ -1286,6 +1316,14 @@ export class Game {
     }
     target.addScaledVector(look, 30);
     cam.lookAt(target);
+    // Baskındaki top sahnesi: kamera güllenin ardından devin gözüne gider.
+    const shot = this.raid.camView();
+    if (shot) {
+      cam.position.copy(shot.pos);
+      cam.lookAt(shot.look);
+      cam.updateMatrixWorld();
+      return;
+    }
     // Kancayla savrulurken kamera ipin olduğu yana ve yanlamasına kayışa doğru yatar.
     const R = CFG.camRoll;
     let rollWant = 0;

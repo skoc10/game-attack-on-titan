@@ -4,8 +4,9 @@ import { newSave, sanitizeSave } from './progression';
 import { RaidState, smashDamage } from './raidState';
 
 describe('baskın akışı', () => {
-  it('üç baskın var: ikisi köy, biri sur', () => {
-    expect(RAIDS).toHaveLength(3);
+  it('dört baskın var: ikisi köy, biri sur, biri temizlik', () => {
+    expect(RAIDS).toHaveLength(4);
+    expect(RAIDS.filter((r) => r.kind === 'purge')).toHaveLength(1);
     expect(RAIDS.filter((r) => r.kind === 'village')).toHaveLength(2);
     expect(RAIDS.filter((r) => r.kind === 'wall')).toHaveLength(1);
     for (const r of RAIDS.filter((x) => x.kind === 'village')) {

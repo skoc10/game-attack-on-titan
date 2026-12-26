@@ -670,3 +670,23 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 
 Devler yalnızca **Hücum Devi**'ne kendiliğinden saldırır. Başka bir forma dönüştüğünde sıradan devler sana dokunmaz; ama vurduğun dev karşılık verir, bölüm sonu devleri, görev devleri ve baskın devleri de her forma saldırır.
 
+## Piksel görünüm
+
+Oyun düşük çözünürlükte çizilip iri karelerle büyütülür: dünya, devler ve dönüştüğün devler minik karelerden oluşur. Ana menüdeki **Piksel görünüm** düğmesiyle kapatılıp açılır.
+
+## Taş Sur Baskını
+
+Baskınlar sayfasındaki dördüncü baskın, Demir Suru'nun içinde geçer.
+
+1. **Temizlik:** delik deşik yıkık evlerin arasında 8 sıradan, 2 anormal dev belirir; askerlerin de onlara dalar.
+2. **İhanet:** hepsi ölünce askerlerinden biri kendini ısırıp surdan uzun bir Muazzam Dev'e dönüşür ve sura yürür. Surdaki topun başına geçersin.
+3. **Elle nişan:** bu baskında top deve kilitlenmez, gülle yön düzeltmez, düşeceği yer ve yörünge gösterilmez; yalnızca nişangâh vardır ve namlu ağır döner. Göğse inen gülle devin canından %7, başka yere inen %1,2 götürür.
+4. **Göz atışı:** devin canı yarıya inince tetiği çek: gülle gözüne gider, kamera ardından izler.
+5. **Yumruk dövüşü:** dev suru bırakır; ayaklarının dibine inersin, dev barın dolar (formun yoksa Öfke Devi iğnesi verilir). Yumruk ve tekmeyle bitir.
+
+Yıkık evlerin duvarları tek tek tuğladır: bir darbe yalnızca değdiği yeri söker, güçlü darbe daha büyük delik açar. Yaya hâlde tuğlalardan geçemezsin, deliklerden geçersin; devler ve dev formu yürürken önündeki tuğlaları devirir.
+
+## Askerler ve dev gücü
+
+Dev formundayken kendi askerlerini de yumrukla öldürebilirsin. Aralarından biri gizli dev gücü taşır: vurulunca o deve dönüşür. Onu yenip gövdesini F ile yersen gücü (iğnesi) sana geçer. Eksilen askerlerin yerine 45 sn sonra yenileri gelir.
+

@@ -105,6 +105,7 @@ export class Menu {
       return;
     }
     if (act === 'raidQuit') g.raid.abort();
+    if (act === 'pixel') g.setPixel(!g.pixel);
     if (act === 'raidTier' && (RAID_TIERS as string[]).includes(arg)) {
       g.save.raidTier = arg as RaidTier;
       storeSave(g.save);
@@ -221,9 +222,9 @@ export class Menu {
       const best = s.raidBest[r.id];
       const won = best !== undefined;
       const live = g.raid.active && g.raid.id === r.id;
-      const waves = r.kind === 'wall' ? `Tek dev · ${r.escortCount} eşlikçi dev` : `${r.waves.length} dalga · ${r.waves.reduce((n, w) => n + waveSize(w), 0)} dev`;
+      const waves = r.kind === 'purge' ? `${waveSize(r.waves[0])} dev · ardından Muazzam Dev` : r.kind === 'wall' ? `Tek dev · ${r.escortCount} eşlikçi dev` : `${r.waves.length} dalga · ${r.waves.reduce((n, w) => n + waveSize(w), 0)} dev`;
       return `<button class="raid ${won ? 'done' : ''} ${live ? 'live' : ''}" data-act="raid" data-arg="${r.id}">
-        <small>BASKIN ${i + 1} · ${r.kind === 'wall' ? 'SUR SAVUNMASI' : 'KÖY SAVUNMASI'}${best ? ` · <b class="rank r${best}">${best}</b>` : ''}</small><b>${r.name}</b>
+        <small>BASKIN ${i + 1} · ${r.kind === 'purge' ? 'TEMİZLİK VE SUR SAVUNMASI' : r.kind === 'wall' ? 'SUR SAVUNMASI' : 'KÖY SAVUNMASI'}${best ? ` · <b class="rank r${best}">${best}</b>` : ''}</small><b>${r.name}</b>
         <p>${r.desc}</p>
         <span>${r.place} · ${waves}</span>
         <em>${live ? `SÜRÜYOR (${g.raid.tier}) — yeniden başlat` : `${tier} ödülü: ◆ ${r.reward.coins} · ${r.reward.xp} XP${won ? ` · en iyi: ${best}` : ''}`}</em></button>`;
@@ -286,6 +287,7 @@ export class Menu {
         </div>
         <footer>
           <button class="primary" data-act="start">${startLabel}</button>
+          <button class="ghost" data-act="pixel">Piksel görünüm: ${g.pixel ? 'AÇIK' : 'KAPALI'}</button>
           <button class="ghost" data-act="reset">${this.resetArmed ? 'Emin misin? Tekrar tıkla' : 'İlerlemeyi sıfırla'}</button>
         </footer>
       </div>`;

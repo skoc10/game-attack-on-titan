@@ -11,6 +11,7 @@ import { buildHaulerGear, recoilGun, type HaulerGear } from './haulerGear';
 import type { Tree } from '../world/forest';
 import { animateCollapse, newCollapse, resetPose, type Collapse } from '../enemies/collapse';
 import { skinFor } from '../data/titanSkins';
+import { holeRadius } from '../systems/bricks';
 
 const v = new THREE.Vector3();
 const look = new THREE.Vector3();
@@ -411,6 +412,8 @@ export class TitanForm {
   /** Bir dairenin içindeki canlı devlere vurur; vurulan sayısını döner. */
   private hitArea(p: Player, x: number, z: number, radius: number, dmg: number, armorBreak: boolean, stun = 0, once?: Set<Giant>, hit: TitanHitOpts = {}) {
     const g = this.game;
+    // Yıkık evler: darbe yalnızca değdiği yeri oyar; güçlü darbe daha büyük delik açar.
+    g.bricks.hit(x, z, holeRadius(radius), p.pos.y, p.pos.y + this.def.height * 0.9);
     // Ensene gelen karşı birlik avcıları da bu darbeyle savrulur.
     if (hit.melee) {
       g.hunters.swat(x, z, radius);

@@ -807,6 +807,7 @@ export class Player {
       const fire = touch ? 'ATEŞ' : 'Tıkla: ateş';
       const leave = touch ? 'İN: toptan ayrıl' : 'E: toptan ayrıl';
       const reload = guns.cooldown > 0 ? ' (dolduruluyor)' : '';
+      if (guns.manual) return `Elle nişan: gülle düşer, hedefin üstüne tut — ${fire}${reload} · ${leave}`;
       if (guns.lock) return `Hedef: ${guns.lock.type.name} · ${Math.round(guns.aimDist)} m — ${fire}${reload} · ${leave}`;
       if (!guns.aimOk) return `${guns.aimDist > 0 ? 'Menzil dışı' : 'Top o yöne dönemez'} · ${leave}`;
       return `Bir deve nişan al — ${fire}${reload} · ${leave}`;
