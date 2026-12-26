@@ -11,6 +11,9 @@ import { DOORS, wallPush } from '../world/layout';
 import { wheelLetters, wheelSize } from '../ui/formWheel';
 import { huntable } from '../world/hunters';
 import { HATED_FORM, ignoresTitan } from '../enemies/giantTypes';
+import { BRICK, breakBricks, holeRadius, houseBricks } from './bricks';
+import { chestHit, RaidState } from './raidState';
+import { RAID_BY_ID, tierRaid, waveSize } from '../data/raids';
 import { buyTitanPack, pickTitanSkin, skinFor, TITAN_PACK_PRICE, TITAN_SKINS } from '../data/titanSkins';
 import { FORMS } from '../data/titans';
 import { progressFor } from './storyRules';
@@ -315,5 +318,52 @@ describe('dev formuna saldırı kuralı', () => {
     expect(ignoresTitan('koc', { ...calm, boss: true })).toBe(false);
     expect(ignoresTitan('koc', { ...calm, tagged: true })).toBe(false);
     expect(ignoresTitan('koc', { ...calm, raid: true })).toBe(false);
+  });
+});
+
+describe('delinebilen yıkık evler', () => {
+  const house = () => houseBricks(0, 0, 12, 10, 5, 0, () => 0);
+  it('darbe yalnızca değdiği yerdeki tuğlaları söker, ev ayakta kalır', () => {
+    const list = house();
+    const total = list.length;
+    const b = list[0];
+    const out = breakBricks(list, b.x, b.z, 1.5, b.y - 1, b.y + 1);
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.length).toBeLessThan(total * 0.2);
+    expect(list.filter((x) => x.alive).length).toBe(total - out.length);
+    // Uzaktaki tuğlalara dokunulmaz.
+    expect(list.every((x) => x.alive || Math.hypot(x.x - b.x, x.z - b.z) <= 1.5 + BRICK)).toBe(true);
+  });
+  it('güçlü darbe daha büyük delik açar', () => {
+    expect(holeRadius(12)).toBeGreaterThan(holeRadius(4));
+    const weak = house();
+    const strong = house();
+    const b = weak[0];
+    expect(breakBricks(strong, b.x, b.z, holeRadius(12), 0, 20).length).toBeGreaterThan(breakBricks(weak, b.x, b.z, holeRadius(4), 0, 20).length);
+  });
+});
+
+describe('Taş Sur Baskını', () => {
+  const def = RAID_BY_ID.tas;
+  it('önce 8 sıradan ve 2 anormal dev, sonra Muazzam Dev dalgası', () => {
+    expect(def.kind).toBe('purge');
+    expect(def.waves[0].giants).toEqual([['normal', 8], ['abnormal', 2]]);
+    expect(waveSize(def.waves[0])).toBe(10);
+    expect(def.waves).toHaveLength(2);
+    expect(tierRaid(def, 'B').waves[0].giants).toEqual(def.waves[0].giants);
+  });
+  it('devler ölünce ikinci dalga (ihanet) gelir, o da ölünce kazanılır', () => {
+    const st = new RaidState(def);
+    expect(st.tick(def.prep + 0.1, 0)).toEqual([{ type: 'wave', index: 0 }]);
+    expect(st.tick(1, 10)).toEqual([]);
+    expect(st.tick(1, 0)).toEqual([]);
+    expect(st.tick(def.rest + 0.1, 0)).toEqual([{ type: 'wave', index: 1 }]);
+    expect(st.tick(1, 1)).toEqual([]);
+    expect(st.tick(1, 0)).toEqual([{ type: 'won' }]);
+  });
+  it('gülle yalnızca göğüs hizasında tam hasar verir', () => {
+    expect(chestHit(0.65)).toBe(true);
+    expect(chestHit(0.3)).toBe(false);
+    expect(chestHit(0.95)).toBe(false);
   });
 });

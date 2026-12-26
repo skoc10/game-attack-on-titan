@@ -8,6 +8,7 @@ import { RaidState, smashDamage, type RaidEvent } from '../systems/raidState';
 import { storeSave } from '../core/save';
 import { HALF_T, ringOf, spawnable, wallDist } from './layout';
 import type { Building } from './ruins';
+import { CHEST_DMG, GRAZE_DMG, SHOT_TIME, chestHit } from '../systems/raidState';
 
 const W = CFG.world;
 const v = new THREE.Vector3();
@@ -75,6 +76,8 @@ export class Raid {
   private readonly wave: Giant[] = [];
   private readonly escorts: Giant[] = [];
   private colossus: Giant | null = null;
+  /** Temizlik baskınında oyuncunun başına geçtiği top. */
+  private gun = -1;
   private escortT = 0;
   private farT = 0;
   private overT = 0;
@@ -85,9 +88,33 @@ export class Raid {
   private readonly crackMat: THREE.MeshBasicMaterial;
   private readonly chunkGeo = new THREE.DodecahedronGeometry(1, 0);
   private readonly chunkMat = new THREE.MeshLambertMaterial({ color: 0x8c877c, flatShading: true });
+  /**
+   * Temizlik baskınının aşaması: hunt (evlerdeki devler), cannon (Muazzam Dev sura yürür, topla göğsüne vurulur),
+   * eye (canı yarıda: sıradaki atış gözüne gider), shot (gülle sahnesi), brawl (ayak dibinde yumruk dövüşü).
+   */
+  stage: 'hunt' | 'cannon' | 'eye' | 'shot' | 'brawl' = 'hunt';
+  private shotT = 0;
+  private shotHit = false;
+  private readonly shotFrom = new THREE.Vector3();
+  private readonly shotCam = new THREE.Vector3();
+  private readonly shotLook = new THREE.Vector3();
+  private readonly ball: THREE.Mesh;
 
   constructor(private readonly game: Game) {
     this.crackMat = new THREE.MeshBasicMaterial({ map: crackTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8), new THREE.MeshLambertMaterial({ color: 0x2c2f33 }));
+    this.ball.visible = false;
+    game.scene.add(this.ball);
+  }
+
+  /** Temizlik baskınının av aşaması sürüyor mu: askerler baskın devlerine de dalar. */
+  get purge() {
+    return this.active && this.def?.kind === 'purge' && this.stage === 'hunt';
+  }
+
+  /** Göz atışı sahnesinde kameranın yeri ve baktığı nokta; sahne yoksa null. */
+  camView() {
+    return this.active && this.stage === 'shot' ? { pos: this.shotCam, look: this.shotLook } : null;
   }
 
   /** Baskın sürüyor mu (sonuç gösterilirken de bitmiş sayılır). */
@@ -126,6 +153,24 @@ export class Raid {
       this.site.set(best.x, g.world.heightAt(best.x, best.z), best.z);
       this.outward = Math.atan2(best.x, best.z);
       this.houses = g.world.buildings.filter((b) => !b.town && Math.hypot((b.minX + b.maxX) / 2 - best.x, (b.minZ + b.maxZ) / 2 - best.z) < 70);
+    } else if (def.kind === 'purge') {
+      // Temizlik: surun 190 m içinde, evlerden ve kapılardan uzak boş bir yer; oraya delik deşik yıkık evler kurulur.
+      const R = W.walls[def.zone].r - 190;
+      let a = def.angle;
+      for (let k = 0; k < 60; k++) {
+        const t = def.angle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.035;
+        const x = Math.sin(t) * R;
+        const z = Math.cos(t) * R;
+        if (!spawnable(x, z, 80, 60) || g.world.buildings.some((b) => Math.hypot((b.minX + b.maxX) / 2 - x, (b.minZ + b.maxZ) / 2 - z) < 110)) continue;
+        a = t;
+        break;
+      }
+      this.outward = a;
+      this.site.set(Math.sin(a) * R, g.world.heightAt(Math.sin(a) * R, Math.cos(a) * R), Math.cos(a) * R);
+      this.houses = [];
+      this.stage = 'hunt';
+      g.bricks.build(this.site.x, this.site.z);
+      g.hunters.muster();
     } else {
       // Sur baskını: surun iki kapısının ortasındaki bir parça.
       const R = W.walls[def.zone].r;
@@ -142,7 +187,7 @@ export class Raid {
     }
     this.placePlayer();
     g.hud.banner(def.name.toLocaleUpperCase('tr'), `${def.place} — devler ${def.prep} saniye içinde geliyor`);
-    g.hud.toast(def.kind === 'village' ? 'Köyü savun: devler evleri yıkarsa köyün sağlamlığı düşer' : 'Suru savun: toplara geç (E), bacaklarını kes, ensesine ulaş');
+    g.hud.toast(def.kind === 'purge' ? 'Yıkık evlerdeki devleri askerlerinle temizle — darbeler duvarı yalnızca değdiği yerden deler' : def.kind === 'village' ? 'Köyü savun: devler evleri yıkarsa köyün sağlamlığı düşer' : 'Suru savun: toplara geç (E), bacaklarını kes, ensesine ulaş');
     g.audio.giant('growl', 40, this.site.x + Math.sin(this.outward) * 300, this.site.z + Math.cos(this.outward) * 300, 3);
   }
 
@@ -173,6 +218,13 @@ export class Raid {
   respawnPoint(): [number, number, number] | null {
     if (!this.active || !this.def) return null;
     if (this.def.kind === 'wall') return [this.site.x, W.wallH + 1, this.site.z];
+    if (this.def.kind === 'purge') {
+      const gun = this.stage === 'cannon' || this.stage === 'eye' ? this.gunSeat() : null;
+      if (gun) return gun;
+      const x = this.site.x - Math.sin(this.outward) * 45;
+      const z = this.site.z - Math.cos(this.outward) * 45;
+      return [x, this.game.world.heightAt(x, z) + 1, z];
+    }
     const x = this.site.x - Math.sin(this.outward) * 20;
     const z = this.site.z - Math.cos(this.outward) * 20;
     return [x, this.game.world.heightAt(x, z) + 1, z];
@@ -184,6 +236,11 @@ export class Raid {
     const def = this.def!;
     if (def.kind === 'wall') {
       this.spawnColossus();
+      return;
+    }
+    if (def.kind === 'purge') {
+      if (i === 0) this.spawnPurge();
+      else this.turnTraitor();
       return;
     }
     const w = def.waves[i];
@@ -242,6 +299,171 @@ export class Raid {
     list.push(gi);
   }
 
+  /** Temizlik baskını: devler yıkık evlerin arasında belirir. */
+  private spawnPurge() {
+    const g = this.game;
+    let n = 0;
+    for (const [kind, count] of this.def!.waves[0].giants) {
+      for (let k = 0; k < count; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = 14 + Math.random() * 48;
+        const gi = new Giant(this.tiered(GIANT_TYPES[kind]), this.site.x + Math.sin(a) * d, this.site.z + Math.cos(a) * d, g);
+        g.giants.push(gi);
+        this.enlist(gi, this.wave, false);
+        n++;
+      }
+    }
+    g.hud.banner('DEVLER EVLERİN ARASINDA', `${n} dev — askerlerinle birlikte temizle`);
+    g.audio.giant('shriek', 14, this.site.x, this.site.z, 3);
+  }
+
+  /** Baskındaki topun nişancı yeri (surun üstü); top yoksa null. */
+  private gunSeat(): [number, number, number] | null {
+    const c = this.game.cannons.list[this.gun];
+    if (!c || c.broken) return null;
+    return [c.x - Math.sin(c.face) * 3.2, W.wallH + 1, c.z - Math.cos(c.face) * 3.2];
+  }
+
+  /** Askerlerden biri kendini ısırıp Muazzam Dev'e dönüşür ve sura yürür; oyuncu surdaki topun başına geçer. */
+  private turnTraitor() {
+    const g = this.game;
+    const p = g.player;
+    const a = this.outward;
+    const at = g.hunters.betray() ?? new THREE.Vector3(this.site.x - Math.sin(a) * 20, 0, this.site.z - Math.cos(a) * 20);
+    // Surdan uzun doğar: göğsü topların hizasına gelir.
+    const gi = new Giant(this.tiered({ ...BOSSES.muazzam, minH: 62, maxH: 62 }), at.x, at.z, g);
+    g.giants.push(gi);
+    this.enlist(gi, this.wave, false);
+    const R = W.walls[this.def!.zone].r;
+    const stand = R - HALF_T - gi.bodyR - 2;
+    gi.raid = { x: Math.sin(a) * stand, z: Math.cos(a) * stand, r: 7, siege: true, focus: true };
+    this.colossus = gi;
+    this.stage = 'cannon';
+    g.strikeAt(at.x, gi.pos.y, at.z, gi.h, 0xff8a5a);
+    g.hud.banner('İHANET', 'Askerlerinden biri kendini ısırdı: Muazzam Dev sura yürüyor — topla göğsünden vur!');
+    // Devin varacağı yere en yakın sağlam top.
+    const wx = Math.sin(a) * R;
+    const wz = Math.cos(a) * R;
+    let bd = Infinity;
+    this.gun = -1;
+    g.cannons.list.forEach((c, i) => {
+      const d = Math.hypot(c.x - wx, c.z - wz);
+      if (!c.broken && d < bd) {
+        bd = d;
+        this.gun = i;
+      }
+    });
+    if (p.mode === 'titan') p.revert();
+    if (p.mode === 'mounted') p.dismount(false);
+    if (p.grabbedBy) p.releaseGrab(p.grabbedBy);
+    p.grapple.release();
+    g.cannons.manual = true;
+    g.cannons.onFire = (from) => this.eyeFire(from);
+    if (this.gun >= 0 && !p.dead) {
+      g.cannons.man(this.gun, g);
+      g.cannons.seat(p);
+      g.camYaw = a + Math.PI;
+      g.camPitch = -0.12;
+    }
+  }
+
+  /**
+   * Gülle baskının Muazzam Dev'ine düştü. Top aşamasında ense aranmaz: göğse inen gülle canından çok,
+   * başka yere inen az götürür; can yarının altına inmez. Olağan top kuralları uygulanmasın diye true döner.
+   */
+  cannonHit(gi: Giant, at: THREE.Vector3, near: boolean) {
+    if (gi !== this.colossus || !this.active || this.def?.kind !== 'purge' || this.stage === 'brawl') return false;
+    if (!near || this.stage !== 'cannon') return true;
+    const g = this.game;
+    const chest = chestHit((at.y - gi.pos.y) / gi.h);
+    const floor = gi.maxHp * 0.5;
+    // Can doğrudan düşer: dev sendelemez, yürüyüşünü sürdürür.
+    gi.hp = Math.max(floor, gi.hp - gi.maxHp * (chest ? CHEST_DMG : GRAZE_DMG));
+    g.particles.burst(at, 30, 18, 1, 0xb01820, 2.5, 2);
+    if (chest) g.hud.callout('GÖĞÜS İSABETİ');
+    else g.hud.toast('Sıyırdı — göğsüne nişan al');
+    if (gi.hp <= floor + 1) {
+      this.stage = 'eye';
+      g.hud.banner('CANI YARIYA İNDİ', 'Tetiği çek: gülle gözüne gidecek');
+    }
+    return true;
+  }
+
+  /** Göz atışı: tetik çekilince gülle devin gözüne gider, kamera ardından izler. */
+  private eyeFire(from: THREE.Vector3) {
+    if (this.stage === 'shot') return true;
+    if (this.stage !== 'eye' || !this.colossus?.alive) return false;
+    this.stage = 'shot';
+    this.shotT = 0;
+    this.shotHit = false;
+    this.shotFrom.copy(from);
+    this.ball.position.copy(from);
+    this.ball.visible = true;
+    this.shotCam.copy(from);
+    this.shotLook.copy(from);
+    return true;
+  }
+
+  private updateShot(dt: number) {
+    const g = this.game;
+    const gi = this.colossus;
+    if (!gi || !gi.alive) {
+      this.ball.visible = false;
+      this.stage = 'brawl';
+      return;
+    }
+    this.shotT += dt;
+    // Devin gözü: başın ön yüzü.
+    v.set(gi.pos.x + Math.sin(gi.yaw) * gi.radius * 0.9, gi.pos.y + gi.h * 0.93, gi.pos.z + Math.cos(gi.yaw) * gi.radius * 0.9);
+    this.shotLook.copy(v);
+    if (!this.shotHit) {
+      const u = Math.min(1, this.shotT / SHOT_TIME);
+      this.ball.position.lerpVectors(this.shotFrom, v, u);
+      this.ball.position.y += Math.sin(u * Math.PI) * 5;
+      this.ball.rotation.x += dt * 9;
+      // Kamera güllenin hemen ardında, biraz üstünde.
+      this.shotCam.subVectors(this.shotFrom, v).normalize().multiplyScalar(7).add(this.ball.position);
+      this.shotCam.y += 1.8;
+      g.particles.emit(this.ball.position.x, this.ball.position.y, this.ball.position.z, 0, 0.4, 0, 0.8, 0x9a9a9a, 2.4);
+      if (u >= 1) {
+        this.shotHit = true;
+        this.ball.visible = false;
+        g.particles.burst(v, 90, 40, 0.9, 0xffa838, 2);
+        g.particles.burst(v, 60, 16, 1.6, 0xb01820, 3, 2);
+        g.smoke.burst(v, 20, 10, 3, 0x6f6f6f, 6, 3, 6, 2);
+        g.audio.explosion(v.x, v.z);
+        g.shakeCam(1.2);
+        gi.blindT = 12;
+        gi.body.eyeWound.visible = true;
+        gi.stun(5);
+        g.hud.callout('GÖZÜNDEN VURDUN');
+      }
+    } else if (this.shotT > SHOT_TIME + 1.1) this.startBrawl(gi);
+  }
+
+  /** Dev suru bırakır; oyuncu ayaklarının dibine iner, dev barı dolar: yumruk dövüşü başlar. */
+  private startBrawl(gi: Giant) {
+    const g = this.game;
+    const p = g.player;
+    this.stage = 'brawl';
+    gi.raid = null;
+    gi.provoked = true;
+    g.cannons.manual = false;
+    g.cannons.onFire = null;
+    g.cannons.leave(g);
+    const x = gi.pos.x - Math.sin(this.outward) * 55;
+    const z = gi.pos.z - Math.cos(this.outward) * 55;
+    p.pos.set(x, g.world.heightAt(x, z) + 1, z);
+    p.vel.set(0, 0, 0);
+    p.faceYaw = this.outward;
+    g.camYaw = this.outward;
+    g.camPitch = 0.1;
+    // Dev formu olmayana Öfke Devi iğnesi verilir; bar dolar.
+    if (g.meter.options().length === 0) g.meter.addNeedle('ofke');
+    g.meter.value = g.meter.max;
+    g.hud.banner('YUMRUK DÖVÜŞÜ', g.input.touch ? 'Deve dönüş ve ayaklarının dibinde yumrukla bitir' : 'Deve dönüş (T) — ayaklarının dibinde yumruk ve tekmeyle bitir');
+  }
+
   private spawnColossus() {
     const g = this.game;
     const R = W.walls[this.def!.zone].r;
@@ -284,17 +506,18 @@ export class Raid {
     const siege = gi.raid.siege;
     const p = g.player.pos;
     if (siege) {
-      // Darbe surun dış yüzüne iner: taşlar kopar, çatlak büyür.
+      // Darbe surun deve bakan yüzüne iner: taşlar kopar, çatlak büyür.
       const th = Math.atan2(gi.pos.x, gi.pos.z);
-      const R = W.walls[this.def!.zone].r + HALF_T;
+      const side = Math.hypot(gi.pos.x, gi.pos.z) < W.walls[this.def!.zone].r ? -1 : 1;
+      const R = W.walls[this.def!.zone].r + side * HALF_T;
       const y = W.wallH * (0.55 + Math.random() * 0.35);
       v.set(Math.sin(th) * R, y, Math.cos(th) * R);
       g.audio.explosion(v.x, v.z);
       g.shakeCam(Math.max(0.35, 1.3 - Math.hypot(v.x - p.x, v.z - p.z) / 150));
       g.particles.burst(v, 40, 26, 1.2, 0xb8b0a0, 4, -6, 2.2, -0.2);
       g.smoke.burst(v, 12, 9, 3, 0x8a8478, 5, 2, 5, 1.8);
-      this.throwChunks(v, th, 6);
-      this.crack(th, y);
+      this.throwChunks(v, side < 0 ? th + Math.PI : th, 6);
+      this.crack(th, y, side);
     } else {
       // En yakın ev: çatısından toz ve tahta parçaları savrulur.
       v.set(gi.pos.x + Math.sin(gi.yaw) * (gi.radius + 3), 0, gi.pos.z + Math.cos(gi.yaw) * (gi.radius + 3));
@@ -315,7 +538,7 @@ export class Raid {
       g.smoke.burst(v, 8, 6, 2.6, 0x8f857a, 3, 2, 4, 2);
     }
     const before = st.integrity;
-    this.handle(st.damage(smashDamage(gi.h, siege) * TIERS[this.tier].smash));
+    this.handle(st.damage(smashDamage(gi.h, siege) * TIERS[this.tier].smash * (this.def!.siegeMul ?? 1)));
     // Sağlamlık düştükçe köyde yeni evler tutuşur, surda duman yükselir.
     const step = siege ? 20 : 12;
     if (!st.over && Math.floor((100 - st.integrity) / step) > Math.floor((100 - before) / step)) this.ignite();
@@ -324,9 +547,9 @@ export class Raid {
   /** Köyde rastgele bir ev tutuşur; surda çatlaktan duman yükselir. */
   private ignite() {
     const g = this.game;
-    if (this.def?.kind === 'wall') {
+    if (this.def && this.def.kind !== 'village') {
       const th = this.outward + (Math.random() - 0.5) * 0.01;
-      const R = W.walls[this.def.zone].r + HALF_T + 2;
+      const R = W.walls[this.def.zone].r + (this.def.kind === 'purge' ? -1 : 1) * (HALF_T + 2);
       this.fires.push({ x: Math.sin(th) * R, y: W.wallH * 0.6, z: Math.cos(th) * R, size: 1.4, t: 0 });
       return;
     }
@@ -336,14 +559,14 @@ export class Raid {
     g.hud.toast('Köyde bir ev alev aldı');
   }
 
-  private crack(th: number, y: number) {
+  private crack(th: number, y: number, side = 1) {
     const g = this.game;
-    const R = W.walls[this.def!.zone].r + HALF_T + 0.12;
+    const R = W.walls[this.def!.zone].r + side * (HALF_T + 0.12);
     const off = (Math.random() - 0.5) * 16 / R;
     const s = 9 + Math.random() * 10;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), this.crackMat);
     m.position.set(Math.sin(th + off) * R, y, Math.cos(th + off) * R);
-    m.rotation.set(0, th + off, Math.random() * Math.PI);
+    m.rotation.set(0, th + off + (side < 0 ? Math.PI : 0), Math.random() * Math.PI);
     g.scene.add(m);
     this.cracks.push(m);
   }
@@ -398,6 +621,7 @@ export class Raid {
     const g = this.game;
     const def = this.def!;
     this.overT = 0;
+    this.endPurge();
     // Geride kalan devler baskından çıkar: sıradan devler gibi dolaşır, uzaklaşınca kaybolur.
     for (const gi of [...this.wave, ...this.escorts]) {
       if (!gi.alive) continue;
@@ -415,9 +639,21 @@ export class Raid {
       g.audio.kill(true);
       g.hud.banner(`BASKIN PÜSKÜRTÜLDÜ · ${this.tier}`, `${def.place} kurtuldu · +${def.reward.coins} puan · +${def.reward.xp} XP`);
     } else {
-      if (def.kind === 'wall' && this.state!.integrity <= 0) this.collapse();
-      g.hud.banner(def.kind === 'wall' ? 'SUR YIKILDI' : 'KÖY DÜŞTÜ', why || (def.kind === 'wall' ? 'Sur Yıkan kalkanı deldi — yeniden dene' : 'Devler köyü yerle bir etti — yeniden dene'));
+      if (def.kind !== 'village' && this.state!.integrity <= 0) this.collapse();
+      g.hud.banner(def.kind !== 'village' ? 'SUR YIKILDI' : 'KÖY DÜŞTÜ', why || (def.kind === 'purge' ? 'Muazzam Dev suru deldi — yeniden dene' : def.kind === 'wall' ? 'Sur Yıkan kalkanı deldi — yeniden dene' : 'Devler köyü yerle bir etti — yeniden dene'));
     }
+  }
+
+  /** Temizlik baskınının top ayarlarını ve sahnesini kapatır. */
+  private endPurge() {
+    const g = this.game;
+    if (g.cannons.manual) {
+      g.cannons.manual = false;
+      g.cannons.leave(g);
+    }
+    g.cannons.onFire = null;
+    this.ball.visible = false;
+    if (this.stage === 'shot') this.stage = 'brawl';
   }
 
   /** Menüden: sürmekte olan baskını bırakır. */
@@ -448,6 +684,7 @@ export class Raid {
           this.finish(false, 'Baskın bölgesini terk ettin');
         }
       } else this.farT = 0;
+      if (this.stage === 'shot' && this.def!.kind === 'purge') this.updateShot(dt);
       if (this.colossus?.alive && this.def!.escortEvery) {
         this.escortT -= dt;
         if (this.escortT <= 0) {
@@ -527,6 +764,9 @@ export class Raid {
     this.cracks.length = 0;
     for (const ch of this.chunks) g.scene.remove(ch.mesh);
     this.chunks.length = 0;
+    if (this.def?.kind === 'purge') g.bricks.clear();
+    this.endPurge();
+    this.stage = 'hunt';
     this.state = null;
     this.def = null;
   }
@@ -541,9 +781,17 @@ export class Raid {
     if (st.phase === 'prep') line = `Devler ${Math.ceil(st.t)} sn içinde geliyor`;
     else if (st.phase === 'rest') line = `Sıradaki dalga ${Math.ceil(st.t)} sn sonra`;
     else if (st.phase === 'won') line = 'Püskürtüldü';
-    else if (st.phase === 'lost') line = def.kind === 'wall' ? 'Sur yıkıldı' : 'Köy düştü';
+    else if (st.phase === 'lost') line = def.kind !== 'village' ? 'Sur yıkıldı' : 'Köy düştü';
+    else if (def.kind === 'purge') {
+      const hp = this.colossus ? Math.ceil((this.colossus.hp / this.colossus.maxHp) * 100) : 0;
+      if (this.stage === 'hunt') line = `${alive} dev kaldı — yıkık evleri temizle`;
+      else if (this.stage === 'cannon') line = `Topla göğsünden vur · devin canı %${hp}`;
+      else if (this.stage === 'eye') line = 'Tetiği çek: gülle gözüne gidecek';
+      else if (this.stage === 'shot') line = 'Gülle gözüne gidiyor';
+      else line = `Ayaklarının dibinde dövüş · devin canı %${hp}`;
+    }
     else if (def.kind === 'wall') line = this.colossus?.state === 'downed' ? 'Yıkıcı yerde — ensesine vur!' : 'Sur Yıkan suru dövüyor';
     else line = `Dalga ${st.wave + 1}/${def.waves.length} · ${alive} dev`;
-    return { name: `${def.name} · ${this.tier}`, place: def.kind === 'wall' ? 'SUR' : 'KÖY', line, integrity: st.integrity / 100, over: st.over, won: st.phase === 'won' };
+    return { name: `${def.name} · ${this.tier}`, place: def.kind !== 'village' ? 'SUR' : 'KÖY', line, integrity: st.integrity / 100, over: st.over, won: st.phase === 'won' };
   }
 }

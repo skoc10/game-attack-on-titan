@@ -61,6 +61,13 @@ export class Cannons {
   aimDist = 0;
   /** Hedef menzilde ve topun dönebildiği açıda mı? */
   aimOk = false;
+  /**
+   * Elle nişan: top deve kilitlenmez, gülle yön düzeltmez, düşeceği yer ve yörünge gösterilmez;
+   * namlu nişangâhın baktığı yöne ağır ağır döner, her yana dönebilir.
+   */
+  manual = false;
+  /** Ateş anında çağrılır; true dönerse olağan gülle atılmaz (baskındaki göz atışı). */
+  onFire: ((from: THREE.Vector3, dir: THREE.Vector3) => boolean) | null = null;
   private readonly carriage: THREE.InstancedMesh;
   private readonly barrel: THREE.InstancedMesh;
   private readonly wheel: THREE.InstancedMesh;
@@ -203,7 +210,8 @@ export class Cannons {
     p.moveTarget = null;
     game.camYaw = this.list[i].face;
     game.camPitch = -0.22;
-    game.hud.toast(game.input.touch ? 'Bir deve nişan al, ATEŞ tuşuna bas' : 'Bir deve nişan al ve tıkla — top açıyı kendisi ayarlar');
+    if (this.manual) game.hud.toast('Elle nişan: top kilitlenmez, gülle düşer — hedefin üstüne tut');
+    else game.hud.toast(game.input.touch ? 'Bir deve nişan al, ATEŞ tuşuna bas' : 'Bir deve nişan al ve tıkla — top açıyı kendisi ayarlar');
   }
 
   leave(game: Game) {
@@ -247,6 +255,14 @@ export class Cannons {
     if (!shell) return;
     const c = this.list[this.manned];
     this.muzzle(c, a, b);
+    if (this.onFire?.(a, b)) {
+      this.cooldown = C.cooldown;
+      c.recoil = 0.9;
+      game.audio.cannonFire();
+      game.shakeCam(0.45);
+      game.particles.burst(a, 40, 16, 0.6, 0xffc070, 1.2);
+      return;
+    }
     shell.mesh.position.copy(a);
     shell.vel.copy(b).multiplyScalar(C.speed);
     shell.alive = true;
@@ -359,6 +375,24 @@ export class Cannons {
     const i = this.manned!;
     const c = this.list[i];
     const pivotY = WALL_H + C.pivot;
+    if (this.manual) {
+      // Elle nişan: namlu bakılan yöne gecikerek döner ve hafifçe salınır; hiçbir yardım gösterilmez.
+      this.lock = null;
+      this.aimOk = true;
+      this.aimDist = 1;
+      const dir = game.aimDir;
+      const t = performance.now() * 0.001;
+      const yawGoal = Math.atan2(dir.x, dir.z) + Math.sin(t * 1.7) * 0.012;
+      const pitchGoal = Math.asin(clamp(dir.y, -1, 1)) + 0.05 + Math.sin(t * 2.3) * 0.01;
+      const k = 1 - Math.exp(-dt * 3.2);
+      c.yaw += angDiff(yawGoal, c.yaw) * k;
+      c.pitch += (clamp(pitchGoal, -1.1, 1.2) - c.pitch) * k;
+      if (c.recoil > 0) c.recoil = Math.max(0, c.recoil - dt * 1.5);
+      this.pose(i);
+      game.player.faceYaw = c.yaw;
+      this.arc.visible = this.marker.visible = this.pin.visible = false;
+      return;
+    }
     this.lock = this.pick(game, c);
     // Hedef: kilitli devin gideceği yer (uçuş süresi kadar ileri), yoksa imlecin altındaki yer.
     if (this.lock) this.aimPointOf(this.lock, n);
@@ -461,7 +495,7 @@ export class Cannons {
         sh.vel.y -= C.gravity * h;
         sh.mesh.position.addScaledVector(sh.vel, h);
         const pos = sh.mesh.position;
-        if (sh.t > 9 || this.touching(pos, game) || pos.y <= game.world.heightAt(pos.x, pos.z) + 0.2 || game.world.solidAt(pos.x, pos.y, pos.z, 0)) {
+        if (sh.t > 9 || this.touching(pos, game) || game.bricks.blocks(pos.x, pos.y, pos.z) || pos.y <= game.world.heightAt(pos.x, pos.z) + 0.2 || game.world.solidAt(pos.x, pos.y, pos.z, 0)) {
           this.explode(pos, game);
           sh.alive = false;
           sh.mesh.visible = false;
@@ -499,11 +533,16 @@ export class Cannons {
     const dist = at.distanceTo(p.pos);
     game.shakeCam(Math.max(0.15, 1.2 - dist / 90));
 
+    // Yıkık evlerde gülle yalnızca düştüğü yeri oyar.
+    game.bricks.hit(at.x, at.z, 4.5, at.y - 4.5, at.y + 4.5);
     game.killBy = 'cannon';
     let kills = 0;
     for (const gi of [...game.giants]) {
       if (!gi.alive) continue;
       if (Math.abs(gi.pos.x - at.x) > gi.h + C.radius + 5 || Math.abs(gi.pos.z - at.z) > gi.h + C.radius + 5) continue;
+      // Baskındaki Muazzam Dev: gülle ensesini aramaz, göğsüne inerse canından götürür.
+      giantAxis(gi, a, b);
+      if (game.raid.cannonHit(gi, at, segmentDistance(at, a, b) < gi.radius * 1.1 + C.radius * 0.5)) continue;
       gi.napeWorld(n);
       giantAxis(gi, a, b);
       const fx = blastEffect(gi.heavy, n.distanceTo(at), gi.napeRadius, segmentDistance(at, a, b), gi.radius);

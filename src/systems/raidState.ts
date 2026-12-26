@@ -68,3 +68,14 @@ export class RaidState {
 export function smashDamage(height: number, siege: boolean) {
   return siege ? 4.5 : 0.5 + height * 0.065;
 }
+
+/** Temizlik baskını: göğse inen güllenin ve sıyıran güllenin Muazzam Dev'in canından götürdüğü pay. */
+export const CHEST_DMG = 0.07;
+export const GRAZE_DMG = 0.012;
+/** Göz atışında güllenin namludan göze varma süresi (sn). */
+export const SHOT_TIME = 2.4;
+
+/** Güllenin devin boyuna oranla düştüğü yükseklik göğüs mü (0: ayak, 1: tepe). */
+export function chestHit(rel: number) {
+  return rel >= 0.5 && rel <= 0.82;
+}
