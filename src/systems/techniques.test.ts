@@ -14,6 +14,7 @@ import { HATED_FORM, ignoresTitan } from '../enemies/giantTypes';
 import { BRICK, breakBricks, holeRadius, houseBricks } from './bricks';
 import { chestHit, RaidState } from './raidState';
 import { HOP_LAND, HOP_OFF, hopPose, kneeFlex } from './gait';
+import { tuneQuality } from './quality';
 import { RAID_BY_ID, tierRaid, waveSize } from '../data/raids';
 import { buyTitanPack, pickTitanSkin, skinFor, TITAN_PACK_PRICE, TITAN_SKINS } from '../data/titanSkins';
 import { FORMS } from '../data/titans';
@@ -387,5 +388,21 @@ describe('devlerin insansı hareketleri', () => {
     expect(hopPose(HOP_LAND).air).toBe(false);
     expect(hopPose(HOP_LAND).crouch).toBeCloseTo(1);
     expect(hopPose(1).crouch).toBeCloseTo(0);
+  });
+});
+
+describe('görüntü kalitesi', () => {
+  it('akıcıyken çözünürlük tavana kadar yükselir', () => {
+    expect(tuneQuality({ ratio: 1.5, ceiling: 2 }, 16.7)).toEqual({ ratio: 1.75, ceiling: 2 });
+    expect(tuneQuality({ ratio: 2, ceiling: 2 }, 16.7)).toEqual({ ratio: 2, ceiling: 2 });
+  });
+  it('takılınca düşer ve o düzeye bir daha çıkmaz', () => {
+    const low = tuneQuality({ ratio: 2, ceiling: 2 }, 30);
+    expect(low).toEqual({ ratio: 1.75, ceiling: 1.75 });
+    expect(tuneQuality(low, 16.7)).toEqual(low);
+    expect(tuneQuality({ ratio: 1, ceiling: 1 }, 40)).toEqual({ ratio: 1, ceiling: 1 });
+  });
+  it('arada kalan kare süresinde değişmez', () => {
+    expect(tuneQuality({ ratio: 1.5, ceiling: 2 }, 20)).toEqual({ ratio: 1.5, ceiling: 2 });
   });
 });

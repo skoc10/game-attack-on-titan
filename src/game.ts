@@ -62,6 +62,7 @@ import { BigMap } from './ui/bigmap';
 import { March } from './world/march';
 import { blastRadius } from './systems/blast';
 import { Raid } from './world/raid';
+import { SLOW_MS, tuneQuality, type Quality } from './systems/quality';
 import { BrickHouses } from './world/brickHouses';
 import { Breaker } from './world/breaker';
 import type { RaidId } from './data/raids';
@@ -69,9 +70,6 @@ import { TouchControls } from './ui/touch';
 
 const target = new THREE.Vector3();
 const look = new THREE.Vector3();
-
-/** Piksel görünümde bir karenin ekrandaki kenarı (CSS pikseli). */
-export const PIXEL_SIZE = 3;
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -136,9 +134,11 @@ export class Game {
   /** Baskınlar: köy savunması ve sur kuşatması. */
   readonly raid: Raid;
   readonly bricks: BrickHouses;
-  /** Piksel görünüm: görüntü düşük çözünürlükte çizilip iri karelerle büyütülür. */
-  pixel = true;
-  private baseRatio = 1;
+  /** Çizim çözünürlüğü: akıcıysa yükselir (daha net), takılırsa düşer. */
+  private quality: Quality = { ratio: 1, ceiling: 1 };
+  private frameMs = 0;
+  private frameN = 0;
+  private slowStreak = 0;
   readonly march: March;
   readonly trials: Trials;
   /** Zırhlı Dev: surlara toslayıp gedik açan zırhlı dev. */
@@ -201,14 +201,10 @@ export class Game {
     // Dokunmatik cihazlar (tablet, telefon) çoğunlukla daha zayıf: çözünürlük ve gölge haritası küçülür.
     const lowPower = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.baseRatio = Math.min(window.devicePixelRatio, lowPower ? 1.25 : 1.5);
-    try {
-      this.pixel = localStorage.getItem('sur-pixel') !== '0';
-    } catch {
-      this.pixel = true;
-    }
-    this.renderer.setPixelRatio(this.pixel ? 1 / PIXEL_SIZE : this.baseRatio);
-    canvas.classList.toggle('pixel', this.pixel);
+    // Masaüstünde ekranın tam çözünürlüğüne (2 kata) kadar çıkılır; kare süresi uzarsa kendiliğinden düşer.
+    const dpr = window.devicePixelRatio || 1;
+    this.quality = { ratio: Math.min(dpr, lowPower ? 1.25 : 1.5), ceiling: Math.max(1, Math.min(dpr, lowPower ? 1.25 : 2)) };
+    this.renderer.setPixelRatio(this.quality.ratio);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
@@ -333,20 +329,45 @@ export class Game {
     });
     this.hud.setVisible(false);
     if (this.debug) (window as unknown as { __game: Game }).__game = this;
+    this.sharpenTextures();
     requestAnimationFrame((t) => this.frame(t));
   }
 
-  /** Piksel görünümü açar ya da kapatır (menüden). */
-  setPixel(on: boolean) {
-    this.pixel = on;
-    try {
-      localStorage.setItem('sur-pixel', on ? '1' : '0');
-    } catch {
-      // Kayıt yapılamıyorsa yalnızca bu oturumda geçerli olur.
-    }
-    this.renderer.setPixelRatio(on ? 1 / PIXEL_SIZE : this.baseRatio);
-    this.renderer.domElement.classList.toggle('pixel', on);
-    this.resize();
+  /** Dokuların eğik açıdan da net görünmesi için (yer, sur, ev yüzeyleri) yön duyarlı süzme açılır. */
+  private sharpenTextures() {
+    const max = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    if (max <= 1) return;
+    this.scene.traverse((o) => {
+      const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+        const map = (m as THREE.MeshStandardMaterial).map;
+        if (map && map.anisotropy < max) {
+          map.anisotropy = max;
+          map.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  /** Kare süresini ölçer; yaklaşık saniyede bir çözünürlüğü akıcılığa göre ayarlar. */
+  private measure(ms: number) {
+    // Sekme arkadayken ya da uzun duraklamalarda ölçüm yapılmaz.
+    if (ms <= 0 || ms > 200) return;
+    this.frameMs += ms;
+    this.frameN += 1;
+    if (this.frameMs < 1000) return;
+    const avg = this.frameMs / this.frameN;
+    this.frameMs = 0;
+    this.frameN = 0;
+    // Tek seferlik bir takılma (yükleme, sekme değişimi) kaliteyi düşürmesin: iki ölçüm üst üste yavaş olmalı.
+    this.slowStreak = avg > SLOW_MS ? this.slowStreak + 1 : 0;
+    if (avg > SLOW_MS && this.slowStreak < 2) return;
+    const next = tuneQuality(this.quality, avg);
+    if (next.ratio !== this.quality.ratio) {
+      this.quality = next;
+      this.renderer.setPixelRatio(next.ratio);
+      this.resize();
+    } else this.quality = next;
   }
 
   private resize() {
@@ -981,6 +1002,7 @@ export class Game {
   // ---------------------------------------------------------------- döngü
   private frame(now: number) {
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    if (this.running) this.measure(now - this.last);
     this.last = now;
     // Dokunmatik cihaz dik tutulurken "yatay çevir" uyarısı çıkar; o sırada oyun akmaz.
     const portraitHold = this.input.touch && window.innerHeight > window.innerWidth;

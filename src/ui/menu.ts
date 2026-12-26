@@ -105,7 +105,6 @@ export class Menu {
       return;
     }
     if (act === 'raidQuit') g.raid.abort();
-    if (act === 'pixel') g.setPixel(!g.pixel);
     if (act === 'raidTier' && (RAID_TIERS as string[]).includes(arg)) {
       g.save.raidTier = arg as RaidTier;
       storeSave(g.save);
@@ -287,7 +286,6 @@ export class Menu {
         </div>
         <footer>
           <button class="primary" data-act="start">${startLabel}</button>
-          <button class="ghost" data-act="pixel">Piksel görünüm: ${g.pixel ? 'AÇIK' : 'KAPALI'}</button>
           <button class="ghost" data-act="reset">${this.resetArmed ? 'Emin misin? Tekrar tıkla' : 'İlerlemeyi sıfırla'}</button>
         </footer>
       </div>`;
