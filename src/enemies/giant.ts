@@ -16,6 +16,7 @@ import { FACE_COUNT } from './humanoid';
 import type { GiantType } from './giantTypes';
 import type { Ability, TitanDef } from '../data/titans';
 import { ignoresTitan } from './giantTypes';
+import { HOP_LAND, hopPose, kneeFlex } from '../systems/gait';
 
 export type GiantState = 'wander' | 'chase' | 'windup' | 'recover' | 'stunned' | 'downed' | 'rising' | 'leap' | 'grab' | 'rush' | 'guard' | 'climb' | 'held' | 'dead';
 /** Dev formundaki oyuncunun vuruşunun nitelikleri: yakın dövüş mü (gard yalnızca buna işler), gardı kırar mı, ne kadar iter. */
@@ -148,6 +149,18 @@ export class Giant {
   private phase = Math.random() * 6;
   private wanderYaw = Math.random() * 6.28;
   private wanderT = 0;
+  /** Durup etrafına bakma: kalan ve toplam süre. */
+  private lookT = 0;
+  private lookDur = 0;
+  /** Yerinde dönüş: yeni yönüne dönene dek yürümez, ayaklarını yerinde basar. */
+  private pivot = false;
+  private turning = false;
+  /** Tepinme: kalan sıçrayış sayısı, sürmekte olan sıçrayışın zamanı (0..1) ve bir sonrakine kalan bekleme. */
+  hopN = 0;
+  private hopT = 0;
+  private hopCd = 4 + Math.random() * 8;
+  private prevYaw = 0;
+  private leanZ = 0;
   private leapHit = false;
   private steamT = 0;
   private readonly vel = new THREE.Vector3();
@@ -1237,7 +1250,12 @@ export class Giant {
     const targetable = !spared && !p.dead && (!p.inTown || this.tag === 'trial') && !game.cocoon.active && (p.grabbedBy === null || p.grabbedBy === this);
     const slow = this.slowT > 0 ? 0.45 : 1;
     const speed = this.type.speed * (0.8 + this.h / 40) * CFG.giantPace.walk * slow * (this.commandT > 0 ? 1.3 : 1) * this.gaitMul(dist);
-    if (this.state !== 'wander') this.sitting = false;
+    if (this.state !== 'wander') {
+      this.sitting = false;
+      this.lookT = 0;
+      this.pivot = false;
+    }
+    this.turning = false;
     const commanded = this.commandT > 0 && dist < 700;
     const blind = this.blindT > 0 || !!this.type.sightless;
     let move = 0;
@@ -1280,11 +1298,31 @@ export class Giant {
           this.wanderT = 3 + Math.random() * 5;
           this.wanderYaw = Math.random() * 6.28;
           if (this.home) this.wanderYaw = Math.atan2(this.home.x - this.pos.x, this.home.z - this.pos.z) + (Math.random() - 0.5);
+          else if (!this.type.erratic && !this.type.crawl && Math.random() < CFG.life.lookChance) {
+            // Durup etrafına bakar; ardından çoğu kez arkasına döner ve o yöne yürür.
+            const L = CFG.life;
+            this.lookDur = this.lookT = L.look[0] + Math.random() * (L.look[1] - L.look[0]);
+            this.wanderT += this.lookT;
+            this.wanderYaw = this.yaw + (Math.random() < L.around ? Math.PI : 0) + (Math.random() - 0.5) * 1.6;
+            this.pivot = true;
+          }
         }
         const homeDist = this.home ? Math.hypot(this.home.x - this.pos.x, this.home.z - this.pos.z) : 99;
         if (!this.home || homeDist > 12) {
           move = speed * (this.home ? 0.8 : 0.35);
           moveYaw = this.wanderYaw;
+        }
+        if (this.lookT > 0) {
+          this.lookT -= dt;
+          move = 0;
+          moveYaw = this.yaw;
+        } else if (this.pivot) {
+          // Yerinde döner: yüzü yeni yöne gelene dek yürümez.
+          moveYaw = this.wanderYaw;
+          if (Math.abs(angDiff(this.wanderYaw, this.yaw)) > 0.35) {
+            move = 0;
+            this.turning = true;
+          } else this.pivot = false;
         }
         // Kapşon giyen oyuncu ancak daha yakından fark edilir.
         // Kör dev avını ancak dibindeyken sezer.
@@ -1597,7 +1635,8 @@ export class Giant {
       move *= 1.2 + (this.burstT > 0 ? 0.9 : 0);
     }
     // Oturan dev avını fark edene dek yerinden kalkmaz.
-    if (this.sits) move = 0;
+    if (this.sits || this.hopN > 0) move = 0;
+    if (this.turning && move <= 0) this.phase += dt * 5;
     if (this.state !== 'leap') {
       if (this.avoidT > 0) {
         this.avoidT -= dt;
@@ -1689,7 +1728,7 @@ export class Giant {
     b.root.rotation.y = this.yaw;
     // Baş avına döner: kovalarken ve saldırırken ona bakar.
     const hunting = this.state === 'chase' || this.state === 'windup' || this.state === 'recover' || this.state === 'guard';
-    this.lookYaw = hunting && dist < 300 ? Math.max(-0.7, Math.min(0.7, angDiff(Math.atan2(dx, dz), this.yaw))) : Math.sin(this.phase * 0.21 + this.stateT * 0.4) * 0.35;
+    this.lookYaw = hunting && dist < 300 ? Math.max(-0.7, Math.min(0.7, angDiff(Math.atan2(dx, dz), this.yaw))) : this.lookT > 0 ? Math.sin((this.lookDur - this.lookT) * 1.5) * 1.0 : Math.sin(this.phase * 0.21 + this.stateT * 0.4) * 0.35;
     this.animate(dt, dy, dist);
   }
 
@@ -1994,6 +2033,59 @@ export class Giant {
     }
   }
 
+  /**
+   * Tepinme: dev olduğu yerde birkaç kez zıplar; her inişte yer sarsılır, toz kalkar.
+   * Avı başının üstünde, ulaşamayacağı yerdeyken altında tepinir; sakin dev de ara sıra durduğu yerde tepinir.
+   */
+  private hopStep(dt: number, dy: number, dist: number) {
+    const H = CFG.hop;
+    const free = (this.state === 'chase' || this.state === 'wander') && !this.heavy && !this.type.crawl && this.type.kind !== 'dummy' && !this.sits && this.blindT <= 0 && this.alive;
+    if (!free) {
+      this.hopN = 0;
+      this.hopT = 0;
+      return;
+    }
+    if (this.hopN === 0) {
+      this.hopCd -= dt;
+      if (this.hopCd > 0) return;
+      const above = this.state === 'chase' && dist < this.h * 2 && dy > this.h * 1.1;
+      const idle = this.state === 'wander' && !this.raid && !this.moving && Math.random() < H.idle;
+      if (above || idle) {
+        this.hopN = 2 + Math.floor(Math.random() * 3);
+        this.hopT = 0;
+        this.say('grunt', 1.2);
+      }
+      this.hopCd = above ? H.cd[0] * 0.6 : H.cd[0] + Math.random() * (H.cd[1] - H.cd[0]);
+      return;
+    }
+    const before = this.hopT;
+    this.hopT += dt / H.time;
+    if (before < HOP_LAND && this.hopT >= HOP_LAND) this.hopLand(dist, dy);
+    if (this.hopT >= 1) {
+      this.hopT = 0;
+      this.hopN -= 1;
+    }
+  }
+
+  /** Tepinen dev yere indi: gürültü, sarsıntı, toz halkası; dibindeki yaya ava hafif bir darbe. */
+  private hopLand(dist: number, dy: number) {
+    const game = this.game;
+    const p = game.player;
+    if (dist < 220) game.audio.stomp(Math.min(1.2, 0.4 + this.h / 20));
+    game.shakeCam(Math.max(0, Math.min(1, this.h / 14) * (1 - dist / (this.h * 6 + 30))));
+    game.rings.spawn(this.pos.x, this.pos.y, this.pos.z, this.h * 0.5 + 4, 0xe0d4b8, 0.45);
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * 6.28;
+      const r = this.radius + 1;
+      game.particles.emit(this.pos.x + Math.sin(a) * r, this.pos.y + 0.4, this.pos.z + Math.cos(a) * r, Math.sin(a) * 12, 3, Math.cos(a) * 12, 1, 0x9a8f7a);
+    }
+    v.set(this.pos.x, this.pos.y + 0.3, this.pos.z);
+    game.smoke.burst(v, 5, 4 + this.h * 0.2, 1.4, 0xa39a86, this.h * 0.1, 0.8, 2 + this.h * 0.12, 1.4);
+    if (this.state === 'chase' && p.mode !== 'titan' && !p.dead && dist < this.h * 0.45 && dy < 3) {
+      this.hurt(p, (this.type.dmg + this.h) * CFG.giantPower.dmg * CFG.hop.dmg, this.pos, 10);
+    }
+  }
+
   private animate(dt: number, dy: number, dist: number, intro?: 'rise' | 'roar') {
     const b = this.body;
     let aL = 0;
@@ -2013,7 +2105,10 @@ export class Giant {
     let tiltRate = 6;
     let jawRate = 0;
     // Kovalarken adımlar daha geniş, kollar daha çok sallanır.
-    const swing = this.moving ? Math.sin(this.phase) * (this.state === 'chase' ? 0.7 : 0.55) : 0;
+    this.hopStep(dt, dy, dist);
+    let swayZ = 0;
+    let hopY = 0;
+    const swing = this.moving ? Math.sin(this.phase) * (this.state === 'chase' ? 0.7 : 0.55) : this.turning ? Math.sin(this.phase) * 0.3 : 0;
     lL = swing;
     lR = -swing;
     aL = -swing * 0.5;
@@ -2343,6 +2438,40 @@ export class Giant {
       }
     }
     let kneeL: number | undefined = this.state === 'climb' ? 1.4 : undefined;
+    // İnsansı yürüyüş: savrulan bacağın dizi bükülür, öne giden kolun dirseği kapanır, gövde hıza göre öne eğilir.
+    const roam = (this.state === 'wander' || this.state === 'chase') && !this.type.crawl && !this.type.erratic && this.blindT <= 0 && !this.sits && !intro && this.roarT <= 0;
+    if (roam && this.hopN > 0) {
+      // Tepinme: çömelir, kollarını savurup sıçrar, inince dizleriyle karşılar.
+      const hp = hopPose(this.hopT);
+      lL = lR = -hp.crouch * 0.55;
+      kneeL = kneeR = hp.crouch * 1.2 + (hp.air ? 0.35 : 0);
+      tiltX = hp.crouch * 0.3;
+      aL = aR = hp.air ? -2.4 : 0.5 * hp.crouch;
+      headX = hp.air ? -0.25 : 0.12;
+      jawOpen = Math.max(jawOpen, hp.air ? 0.6 : 0.2);
+      hopY = hp.y * CFG.hop.height - hp.crouch * 0.05;
+    } else if (roam && (this.moving || this.turning)) {
+      const amp = this.moving ? 1 : 0.5;
+      const [kl, kr] = kneeFlex(this.phase);
+      if (kneeL === undefined) kneeL = kl * amp;
+      if (kneeR === undefined) kneeR = kr * amp;
+      if (this.moving) tiltX += this.state === 'chase' ? 0.1 : 0.05;
+      if (this.state === 'wander') {
+        const s = Math.sin(this.phase);
+        elbowL = -(0.25 + Math.max(0, s) * 0.5);
+        elbowR = -(0.25 + Math.max(0, -s) * 0.5);
+      }
+    } else if (roam) {
+      // Dururken: nefes alır (göğüs ve kollar hafifçe açılıp kapanır), ağırlığını bir bacaktan öbürüne verir.
+      const t = this.stateT + this.phase;
+      const breath = Math.sin(t * 1.3);
+      tiltX += breath * 0.02;
+      armZL -= 0.05 + breath * 0.03;
+      armInR += 0.05 + breath * 0.03;
+      swayZ = Math.sin(t * 0.45) * 0.035;
+      kneeL = 0.1 + Math.max(0, swayZ) * 6;
+      kneeR = 0.1 + Math.max(0, -swayZ) * 6;
+    }
     if (this.screamT > 0 && this.state === 'chase') {
       // Çığlık: baş geride, ağız sonuna kadar açık, kollar yana açılmış.
       headX = -0.55;
@@ -2393,9 +2522,14 @@ export class Giant {
     // Ağırlık: her adımda gövde biraz iner kalkar ve yükü taşıyan bacağa doğru yana yatar; baş avına döner.
     const walking = this.moving && !this.type.crawl && this.state !== 'downed';
     const heavyK = Math.min(1, this.h / 14);
-    b.tilt.position.y = lerp(b.tilt.position.y, walking ? -Math.abs(Math.sin(this.phase)) * 0.014 * heavyK : 0, k);
+    b.tilt.position.y = lerp(b.tilt.position.y, walking ? -Math.abs(Math.sin(this.phase)) * 0.02 * heavyK : 0, k);
     if (this.sitK > 0.01) b.tilt.position.y = (this.lyingDown ? -0.47 : -0.44) * this.sitK;
-    b.tilt.rotation.z = lerp(b.tilt.rotation.z, walking ? Math.sin(this.phase) * 0.05 * heavyK : 0, k);
+    if (this.hopN > 0) b.tilt.position.y = hopY;
+    // Dönerken gövde dönüşün içine doğru yatar.
+    const rate = dt > 0 ? angDiff(this.yaw, this.prevYaw) / dt : 0;
+    this.prevYaw = this.yaw;
+    this.leanZ = lerp(this.leanZ, walking ? Math.max(-0.12, Math.min(0.12, -rate * 0.07)) : 0, 1 - Math.exp(-dt * 4));
+    b.tilt.rotation.z = lerp(b.tilt.rotation.z, (walking ? Math.sin(this.phase) * 0.05 * heavyK : swayZ) + this.leanZ, k);
     b.head.rotation.z = lerp(b.head.rotation.z, walking ? -Math.sin(this.phase) * 0.04 : 0, k);
     b.head.rotation.y = lerp(b.head.rotation.y, this.state === 'downed' || this.type.crawl ? 0 : this.lookYaw, 1 - Math.exp(-dt * 3));
     b.jaw.rotation.x = lerp(b.jaw.rotation.x, jawOpen, jawRate > 0 ? 1 - Math.exp(-dt * jawRate) : k);
