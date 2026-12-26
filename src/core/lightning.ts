@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /** Gökten yere inen, zikzaklı ve dallanan yıldırım. Birkaç kez titreyip söner. */
 export class Lightning {
   readonly mesh: THREE.Mesh;
-  private readonly mat: THREE.MeshBasicMaterial;
+  private readonly mat: THREE.ShaderMaterial;
   private readonly at = new THREE.Vector3();
   private height = 260;
   private t = 0;
@@ -11,11 +11,17 @@ export class Lightning {
   private flickers: number[] = [];
 
   constructor(scene: THREE.Scene, color = 0xfff2a8) {
-    this.mat = new THREE.MeshBasicMaterial({
-      color,
+    // Akkor bir çekirdek ve çevresinde havayı aydınlatan geniş bir hale.
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(color) }, power: { value: 1 } },
+      vertexShader: 'varying float vX; void main(){ vX = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 color; uniform float power; varying float vX;
+        void main(){
+          float core = exp(-vX * vX * 260.0) * 9.0;
+          float halo = pow(1.0 - abs(vX), 3.0) * 0.5;
+          gl_FragColor = vec4((mix(color, vec3(1.0), 0.6) * core + color * halo) * power, 1.0);
+        }`,
       transparent: true,
-      opacity: 1,
-      fog: false,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -40,47 +46,54 @@ export class Lightning {
   /** Ana kol ve birkaç dal: her biri iki dik şeritten oluşur, her yönden görünür. */
   private build() {
     const pos: number[] = [];
+    const uv: number[] = [];
     const ribbon = (pts: THREE.Vector3[], w0: number, w1: number) => {
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i];
         const b = pts[i + 1];
-        const wa = THREE.MathUtils.lerp(w0, w1, i / (pts.length - 1));
-        const wb = THREE.MathUtils.lerp(w0, w1, (i + 1) / (pts.length - 1));
+        // Şerit, halenin sığması için çekirdekten çok daha geniştir.
+        const wa = THREE.MathUtils.lerp(w0, w1, i / (pts.length - 1)) * 9;
+        const wb = THREE.MathUtils.lerp(w0, w1, (i + 1) / (pts.length - 1)) * 9;
         for (const [ox, oz] of [[1, 0], [0, 1]]) {
           pos.push(
             a.x - ox * wa, a.y, a.z - oz * wa, a.x + ox * wa, a.y, a.z + oz * wa, b.x + ox * wb, b.y, b.z + oz * wb,
             a.x - ox * wa, a.y, a.z - oz * wa, b.x + ox * wb, b.y, b.z + oz * wb, b.x - ox * wb, b.y, b.z - oz * wb,
           );
+          uv.push(-1, 0, 1, 0, 1, 1, -1, 0, 1, 1, -1, 1);
         }
       }
     };
     const H = this.height;
-    const main: THREE.Vector3[] = [];
-    const n = 16;
-    let x = (Math.random() - 0.5) * H * 0.25;
-    let z = (Math.random() - 0.5) * H * 0.25;
-    for (let i = 0; i <= n; i++) {
-      const f = i / n;
-      // Kol yere yaklaştıkça hedef noktaya toplanır.
-      const pull = f * f;
-      x = THREE.MathUtils.lerp(x + (Math.random() - 0.5) * H * 0.09, 0, pull);
-      z = THREE.MathUtils.lerp(z + (Math.random() - 0.5) * H * 0.09, 0, pull);
-      main.push(new THREE.Vector3(this.at.x + x, this.at.y + H * (1 - f), this.at.z + z));
-    }
-    ribbon(main, 0.3, 0.7);
-    for (let b = 0; b < 4; b++) {
-      const from = main[2 + Math.floor(Math.random() * (n - 6))];
-      const pts = [from.clone()];
-      const dir = Math.random() * Math.PI * 2;
-      const len = 4 + Math.floor(Math.random() * 4);
-      for (let i = 1; i <= len; i++) {
-        const p = pts[i - 1];
-        pts.push(new THREE.Vector3(p.x + Math.sin(dir) * H * 0.04 + (Math.random() - 0.5) * H * 0.03, p.y - H * (0.03 + Math.random() * 0.03), p.z + Math.cos(dir) * H * 0.04 + (Math.random() - 0.5) * H * 0.03));
+    /** İki nokta arasını kırıklaştırır: her bölmede orta nokta, uzunlukla orantılı kadar yana kayar. */
+    const jag = (a: THREE.Vector3, b: THREE.Vector3, depth: number, k: number, out: THREE.Vector3[]) => {
+      if (depth === 0) {
+        out.push(b);
+        return;
       }
-      ribbon(pts, 0.4, 0.08);
+      const m = a.clone().lerp(b, 0.42 + Math.random() * 0.16);
+      const d = a.distanceTo(b) * k;
+      m.x += (Math.random() - 0.5) * d;
+      m.y += (Math.random() - 0.5) * d * 0.3;
+      m.z += (Math.random() - 0.5) * d;
+      jag(a, m, depth - 1, k, out);
+      jag(m, b, depth - 1, k, out);
+    };
+    const top = new THREE.Vector3(this.at.x + (Math.random() - 0.5) * H * 0.4, this.at.y + H, this.at.z + (Math.random() - 0.5) * H * 0.4);
+    const main = [top];
+    jag(top, this.at.clone(), 7, 0.36, main);
+    ribbon(main, 0.16, 0.34);
+    for (let b = 0; b < 9; b++) {
+      const from = main[Math.floor((0.08 + Math.random() * 0.86) * main.length)];
+      const dir = Math.random() * Math.PI * 2;
+      const len = H * (0.06 + Math.random() * 0.14);
+      const to = new THREE.Vector3(from.x + Math.sin(dir) * len * 0.8, Math.max(this.at.y + 1, from.y - len * (0.4 + Math.random() * 0.7)), from.z + Math.cos(dir) * len * 0.8);
+      const pts = [from.clone()];
+      jag(from, to, 4, 0.5, pts);
+      ribbon(pts, 0.16, 0.03);
     }
     const geo = this.mesh.geometry;
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.computeBoundingSphere();
   }
 
@@ -93,7 +106,7 @@ export class Lightning {
     }
     // Her çakışta parlar, aralarda kısılır.
     const flick = 0.55 + 0.45 * Math.abs(Math.sin(this.t * 55));
-    this.mat.opacity = Math.max(0, 1 - this.t / this.dur) * flick;
+    this.mat.uniforms.power.value = Math.max(0, 1 - this.t / this.dur) * flick;
     if (this.t >= this.dur) this.mesh.visible = false;
   }
 }

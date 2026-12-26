@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CFG } from '../data/config';
 import { mulberry32, type Rng } from '../core/rng';
-import { roofTexture, stoneTexture } from '../core/textures';
+import { waterMaterial } from '../core/water';
+import { masonryMaterial, plankSurface, roofSurface, stoneSurface } from '../core/masonry';
 import { heightAt } from './terrain';
 import type { Building } from './ruins';
 import { DIRS, EDGE, HALF_T, ROAD_HALF, districtGap, inGiantForest, inSafe, onRoad, ringOf, wallDist, type Village } from './layout';
@@ -698,14 +699,12 @@ export function buildLandmarks(site: Site, villages: Village[]) {
   // Sur asansörleri: her surun her kapısının iç yanında.
   for (let ring = 0; ring < 3; ring++) for (const d of DIRS) lift(ring, d);
 
-  const stone = stoneTexture();
-  const roof = roofTexture();
   const group = kit.build({
-    stone: new THREE.MeshLambertMaterial({ map: stone, vertexColors: true }),
-    wood: new THREE.MeshLambertMaterial({ vertexColors: true }),
-    roof: new THREE.MeshLambertMaterial({ map: roof, vertexColors: true, side: THREE.DoubleSide }),
+    stone: masonryMaterial(stoneSurface(), { vertexColors: true, streaks: 0.3 }),
+    wood: masonryMaterial(plankSurface(3, 3), { vertexColors: true, color: new THREE.Color(1.5, 1.5, 1.5) }),
+    roof: masonryMaterial(roofSurface(), { vertexColors: true, side: THREE.DoubleSide }),
     cloth: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    water: new THREE.MeshLambertMaterial({ color: 0x4f8a9a, emissive: 0x0e2228 }),
+    water: waterMaterial(0x3f6f72, 0x24505c, 0xb8ccd8),
   });
   return { group, rotors, marks, pieces: kit.pieces };
 }

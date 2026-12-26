@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rockMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { RAID_BY_ID, TIERS, harderTier, tierRaid, type RaidDef, type RaidId, type RaidTier } from '../data/raids';
@@ -87,7 +88,7 @@ export class Raid {
   private readonly cracks: THREE.Mesh[] = [];
   private readonly crackMat: THREE.MeshBasicMaterial;
   private readonly chunkGeo = new THREE.DodecahedronGeometry(1, 0);
-  private readonly chunkMat = new THREE.MeshLambertMaterial({ color: 0x8c877c, flatShading: true });
+  private readonly chunkMat = rockMaterial({ color: 0xb4ae9f }, 0.5, 0);
   /**
    * Temizlik baskınının aşaması: hunt (evlerdeki devler), cannon (Muazzam Dev sura yürür, topla göğsüne vurulur),
    * eye (canı yarıda: sıradaki atış gözüne gider), shot (gülle sahnesi), brawl (ayak dibinde yumruk dövüşü).

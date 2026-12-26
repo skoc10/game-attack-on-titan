@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CFG } from '../data/config';
 import { mulberry32, type Rng } from '../core/rng';
-import { facadeTexture, roofTexture } from '../core/textures';
+import { facadeSurface, masonryMaterial, roofSurface } from '../core/masonry';
 import { heightAt } from './terrain';
 import { DISTRICTS, districtLots, placeVillages, type Village } from './layout';
 
@@ -178,7 +178,9 @@ export function buildRuins(buildings: Building[], rng: Rng) {
     const mark = { key: chunkKey(cx, cz), wallStart: used(wallParts), wallCount: 0, roofStart: used(roofParts), roofCount: 0 };
     marks.set(b, mark);
 
-    // Duvarlar
+    // Duvarlar. Cephe karoları yere tam oturur (temel 1,5 m gömülüdür) ve köşede yarım pencere kalmaz.
+    const panels = (m: number) => Math.max(1, Math.round(m / (FW / 2))) / 2;
+    const shift = Math.abs(Math.round(cx * 3 + cz)) % 2; // komşu evler farklı bölmeyle başlar
     const box = new THREE.BoxGeometry(w, h, d).toNonIndexed();
     const uv = box.attributes.uv as THREE.BufferAttribute;
     // toNonIndexed sonrası yüz başına 6 köşe: +x, -x, +y, -y, +z, -z
@@ -187,7 +189,7 @@ export function buildRuins(buildings: Building[], rng: Rng) {
       const flat = f === 2 || f === 3;
       for (let i = f * 6; i < f * 6 + 6; i++) {
         if (flat) uv.setXY(i, 0.02, 0.02);
-        else uv.setXY(i, (uv.getX(i) * span[f]) / FW, (uv.getY(i) * h) / FH);
+        else uv.setXY(i, uv.getX(i) * panels(span[f]) + shift, (uv.getY(i) * h - 1.5) / FH);
       }
     }
     box.translate(cx, b.base + h / 2, cz);
@@ -221,7 +223,8 @@ export function buildRuins(buildings: Building[], rng: Rng) {
     const yw = e + b.roofH * (OVER / hz);
     const gable = tris(
       [ax, yw, az, ax, yw, -az, ax, r, 0, -ax, yw, -az, -ax, yw, az, -ax, r, 0],
-      [0, 0, across / FW, 0, across / FW / 2, (r - yw) / FH, 0, 0, across / FW, 0, across / FW / 2, (r - yw) / FH],
+      // v iki kat yukarıdan başlar: dipteki çamur alınlığa bulaşmaz (doku iki katta bir yinelenir).
+      [0, 2, across / FW, 2, across / FW / 2, 2 + (r - yw) / FH, 0, 2, across / FW, 2, across / FW / 2, 2 + (r - yw) / FH],
     );
     if (!b.ridgeX) {
       roof.rotateY(Math.PI / 2);
@@ -249,8 +252,8 @@ export function buildRuins(buildings: Building[], rng: Rng) {
     }
     return { g, byKey };
   };
-  const walls = group(wallBuckets, new THREE.MeshLambertMaterial({ map: facadeTexture(), vertexColors: true }));
-  const roofs = group(roofBuckets, new THREE.MeshLambertMaterial({ map: roofTexture(), vertexColors: true, side: THREE.DoubleSide }));
+  const walls = group(wallBuckets, masonryMaterial(facadeSurface(), { vertexColors: true, mud: 1.3, tile: FH * 2, streaks: 0.14 }));
+  const roofs = group(roofBuckets, masonryMaterial(roofSurface(), { vertexColors: true, side: THREE.DoubleSide }));
   const pieces = new Map<Building, HousePiece>();
   for (const [b, m] of marks) {
     const wm = walls.byKey.get(m.key);

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { woodMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import { NPC_IDS, NPCS, SHOP, type NpcDef, type NpcId } from '../data/npcs';
 import { rollTitan, TITANS } from '../data/titans';
-import { autoBend, buildHumanoid, type Humanoid } from '../enemies/humanoid';
+import { autoBend, buildHumanoid, setLean, setTwist, type Humanoid } from '../enemies/humanoid';
+import { noise1 } from '../systems/gait';
 import { angDiff, lerp } from '../core/rng';
 import { storeSave } from '../core/save';
 import { CFG } from '../data/config';
@@ -49,7 +51,7 @@ export class Npcs {
   readonly list: Body[] = [];
 
   constructor(private readonly game: Game) {
-    const wood = new THREE.MeshLambertMaterial({ color: 0x6b4a2b });
+    const wood = woodMaterial(0x6b4a2b);
     const cloth = new THREE.MeshLambertMaterial({ color: 0x7a2230 });
     const box = new THREE.BoxGeometry(1, 1, 1);
     const gem = new THREE.OctahedronGeometry(0.2, 0);
@@ -67,7 +69,7 @@ export class Npcs {
       const h = buildHumanoid(
         1.76,
         { skin: L.skin, top: L.top, sleeve: L.top, legs: L.legs, boots: 0x4a3222, hair: L.hair, hairStyle: L.hairStyle, eye: L.eye },
-        { style: 'human', outline: 0.0048, head: 1.03 },
+        { style: 'human', head: 1.03 },
       );
       h.root.position.set(x, y, z);
       h.root.rotation.y = def.yaw;
@@ -267,15 +269,27 @@ export class Npcs {
       const br = Math.sin(now * 1.6 + b.x);
       const k = 1 - Math.exp(-dt * 8);
       const talking = this.open === b.def.id;
-      // Nefes alır; konuşurken bir eliyle işaret eder.
-      h.tilt.rotation.x = lerp(h.tilt.rotation.x, 0.02 + br * 0.012, k);
-      h.tilt.rotation.z = lerp(h.tilt.rotation.z, Math.sin(now * 0.5 + b.z) * 0.025, k);
-      h.armL.rotation.x = lerp(h.armL.rotation.x, 0.05 + br * 0.03, k);
-      h.armR.rotation.x = lerp(h.armR.rotation.x, talking ? -0.9 + Math.sin(now * 3) * 0.15 : 0.05 - br * 0.02, k);
-      h.armL.rotation.z = lerp(h.armL.rotation.z, -0.08, k);
-      h.armR.rotation.z = lerp(h.armR.rotation.z, 0.08, k);
-      h.head.rotation.x = lerp(h.head.rotation.x, talking ? Math.sin(now * 2.2) * 0.06 : 0, k);
-      autoBend(h, k, { elbowR: talking ? -1.2 : undefined });
+      // Nefes alır, ağırlığını değiştirir; konuşurken elleriyle anlatır, başını sallar.
+      const w = Math.sin(now * 0.45 + b.z);
+      const say = talking ? 1 : 0;
+      const g1 = noise1(now * 1.7);
+      const g2 = noise1(now * 1.4 + 30);
+      setLean(h, 0.03 + br * 0.014 + say * 0.03, k);
+      setTwist(h, noise1(now * 0.35 + b.x) * 0.07 + say * g1 * 0.08, w * 0.02, k);
+      h.armL.rotation.x = lerp(h.armL.rotation.x, 0.05 + br * 0.03 - say * (0.35 + Math.max(0, g2) * 0.5), k);
+      h.armR.rotation.x = lerp(h.armR.rotation.x, 0.03 - br * 0.02 - say * (0.65 + g1 * 0.35), k);
+      h.armL.rotation.z = lerp(h.armL.rotation.z, -0.09, k);
+      h.armR.rotation.z = lerp(h.armR.rotation.z, 0.09 + say * 0.1, k);
+      h.legL.rotation.x = lerp(h.legL.rotation.x, 0.04, k);
+      h.legR.rotation.x = lerp(h.legR.rotation.x, -0.08, k);
+      h.head.rotation.x = lerp(h.head.rotation.x, talking ? 0.02 + noise1(now * 2.4) * 0.1 : noise1(now * 0.3 + b.z) * 0.06, k);
+      h.head.rotation.y = lerp(h.head.rotation.y, talking || d < 9 ? noise1(now * 0.8) * 0.08 : noise1(now * 0.25 + b.x) * 0.55, 1 - Math.exp(-dt * 3));
+      autoBend(h, k, {
+        elbowL: -0.32 - say * (0.7 + g2 * 0.35),
+        elbowR: -0.34 - say * (0.95 - g1 * 0.4),
+        kneeL: 0.06 + Math.max(0, w) * 0.2,
+        kneeR: 0.12 + Math.max(0, -w) * 0.2,
+      });
       const s = this.states[b.def.id];
       b.marker.position.y = b.y + 2.45 + Math.sin(now * 2.4 + b.x) * 0.08;
       b.marker.rotation.y += dt * 1.8;

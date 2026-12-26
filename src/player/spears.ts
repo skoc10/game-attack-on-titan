@@ -26,12 +26,6 @@ interface Shot {
 export const FUSE = 7;
 export const CORD = 110;
 
-interface Blast {
-  mesh: THREE.Mesh;
-  mat: THREE.MeshBasicMaterial;
-  t: number;
-}
-
 /** Bir noktanın a-b doğru parçasına uzaklığı. */
 export function segmentDistance(p: THREE.Vector3, s0: THREE.Vector3, s1: THREE.Vector3) {
   n.subVectors(s1, s0);
@@ -60,7 +54,6 @@ export function giantAxis(gi: Giant, a: THREE.Vector3, b: THREE.Vector3) {
 export class Spears {
   cooldown = 0;
   private readonly shots: Shot[] = [];
-  private readonly blasts: Blast[] = [];
   private hintT = 0;
 
   constructor(scene: THREE.Scene) {
@@ -83,14 +76,6 @@ export class Spears {
       cord.visible = false;
       scene.add(cord);
       this.shots.push({ mesh: g, vel: new THREE.Vector3(), alive: false, flown: 0, stuck: false, fuse: 0, gi: null, local: new THREE.Vector3(), cord });
-    }
-    const ball = new THREE.SphereGeometry(1, 16, 10);
-    for (let i = 0; i < 4; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-      const mesh = new THREE.Mesh(ball, mat);
-      mesh.visible = false;
-      scene.add(mesh);
-      this.blasts.push({ mesh, mat, t: 0 });
     }
   }
 
@@ -219,17 +204,6 @@ export class Spears {
       pos.setXYZ(1, s.mesh.position.x, s.mesh.position.y, s.mesh.position.z);
       pos.needsUpdate = true;
     }
-    for (const bl of this.blasts) {
-      if (!bl.mesh.visible) continue;
-      bl.t += dt;
-      const u = bl.t / 0.45;
-      if (u >= 1) {
-        bl.mesh.visible = false;
-        continue;
-      }
-      bl.mesh.scale.setScalar(S.radius * (0.25 + 0.75 * (1 - (1 - u) ** 3)));
-      bl.mat.opacity = 0.85 * (1 - u) ** 1.6;
-    }
   }
 
   private touching(pos: THREE.Vector3, game: Game): Giant | null {
@@ -245,14 +219,7 @@ export class Spears {
 
   private explode(at: THREE.Vector3, game: Game) {
     const p = game.player;
-    const blast = this.blasts.find((x) => !x.mesh.visible) ?? this.blasts[0];
-    blast.mesh.position.copy(at);
-    blast.mesh.scale.setScalar(1);
-    blast.mesh.visible = true;
-    blast.t = 0;
-    game.particles.burst(at, 70, 34, 0.7, 0xffb040, 1.5);
-    game.particles.burst(at, 40, 22, 0.5, 0xfff4c0, 1);
-    game.particles.burst(at, 50, 9, 2.2, 0x777777, 3, 5, 3.2, 2);
+    game.blasts.explode(at, S.radius);
     game.rings.spawn(at.x, Math.min(at.y, game.world.heightAt(at.x, at.z) + 0.2), at.z, S.radius * 2.2, 0xffc060, 0.5);
     const dist = at.distanceTo(p.pos);
     game.audio.explosion(at.x, at.z);

@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import type { Giant } from '../enemies/giant';
 import { CFG } from '../data/config';
-import { buildHumanoid, disposeHumanoid, type Humanoid } from '../enemies/humanoid';
+import { lerp } from '../core/rng';
+import { applyGait, autoBend, buildHumanoid, disposeHumanoid, setLean, setTwist, settleHips, type Humanoid } from '../enemies/humanoid';
+import { gaitPose, runAmount, strideLength } from '../systems/gait';
 import { TITANS, rollTitan, type TitanId } from '../data/titans';
 
 interface Hunter {
@@ -17,6 +19,10 @@ interface Hunter {
   /** Düşman avcının kalan saldırı sayısı. */
   passes: number;
   phase: number;
+  /** Yerdeki hızı (m/sn) ve bir önceki karedeki yeri. */
+  pace: number;
+  px: number;
+  pz: number;
   slot: number;
   /** Gizli dev gücü: dev formundaki oyuncu vurursa o deve dönüşür. */
   shifter: TitanId | null;
@@ -86,7 +92,7 @@ export class Hunters {
     const dist = hostile ? CFG.hunters.hostileFrom : 10 + slot * 4;
     const pos = new THREE.Vector3(p.x + Math.sin(a) * dist, 0, p.z + Math.cos(a) * dist);
     pos.y = g.world.heightAt(pos.x, pos.z);
-    return { h, rope, pos, hostile, state: hostile ? 'fly' : 'idle', target: null, t: 0, passes: CFG.hunters.passes, phase: r() * 6, slot, shifter: null };
+    return { h, rope, pos, hostile, state: hostile ? 'fly' : 'idle', target: null, t: 0, passes: CFG.hunters.passes, phase: r() * 6, pace: 0, px: pos.x, pz: pos.z, slot, shifter: null };
   }
 
   private remove(u: Hunter) {
@@ -177,7 +183,6 @@ export class Hunters {
     }
 
     for (const u of [...this.list]) {
-      u.phase += dt * 9;
       u.t -= dt;
       let rope = false;
       if (u.hostile) {
@@ -245,7 +250,7 @@ export class Hunters {
           }
         }
       }
-      this.pose(u, rope);
+      this.pose(u, rope, dt);
     }
   }
 
@@ -259,16 +264,40 @@ export class Hunters {
     return false;
   }
 
-  private pose(u: Hunter, rope: boolean) {
+  private pose(u: Hunter, rope: boolean, dt: number) {
     const b = u.h;
     b.root.position.copy(u.pos);
     const air = u.state === 'fly' || (u.state === 'rest' && u.pos.y > this.game.world.heightAt(u.pos.x, u.pos.z) + 0.5) || u.state === 'flee';
-    const s = Math.sin(u.phase);
-    b.root.rotation.x = air ? 0.9 : 0;
-    b.legL.rotation.x = air ? 0.5 : s * 0.7;
-    b.legR.rotation.x = air ? 0.2 : -s * 0.7;
-    b.armL.rotation.x = air ? -2.4 : -s * 0.6;
-    b.armR.rotation.x = air ? -0.6 : s * 0.6;
+    // Yerdeki hız, son karedeki yer değişiminden bulunur (ışınlanmalar sayılmaz).
+    const moved = Math.hypot(u.pos.x - u.px, u.pos.z - u.pz);
+    u.px = u.pos.x;
+    u.pz = u.pos.z;
+    const sp = dt > 0 && moved < 6 ? moved / dt : 0;
+    u.pace = lerp(u.pace, sp, 1 - Math.exp(-dt * 8));
+    b.root.rotation.x = lerp(b.root.rotation.x, air ? 0.75 : 0, 1 - Math.exp(-dt * 10));
+    if (!air && u.pace > 0.4) {
+      u.phase += (u.pace * dt * Math.PI * 2) / strideLength(u.pace, 1.8);
+      const k = 1 - Math.exp(-dt * 45);
+      const q = gaitPose(u.phase, runAmount(u.pace, 1.8), Math.min(1, u.pace / 1.4));
+      applyGait(b, q, k);
+      b.head.rotation.y = lerp(b.head.rotation.y, -(q.yaw + q.chestYaw), k);
+    } else {
+      // Havada: bir kol halatta, bacaklar geride süzülür. Yerde: nefes alır, ağırlığını değiştirir.
+      const t = performance.now() * 0.001 + u.slot * 2.3;
+      const k = 1 - Math.exp(-dt * 10);
+      const br = Math.sin(t * 1.6);
+      settleHips(b, k);
+      setLean(b, air ? 0.12 : 0.03 + br * 0.014, k);
+      setTwist(b, air ? 0.25 : 0, air ? 0 : Math.sin(t * 0.45) * 0.02, k);
+      b.armL.rotation.x = lerp(b.armL.rotation.x, air ? -2.4 : 0.05 + br * 0.03, k);
+      b.armR.rotation.x = lerp(b.armR.rotation.x, air ? 0.7 : 0.03, k);
+      b.armL.rotation.z = lerp(b.armL.rotation.z, -0.09, k);
+      b.armR.rotation.z = lerp(b.armR.rotation.z, air ? 0.35 : 0.09, k);
+      b.legL.rotation.x = lerp(b.legL.rotation.x, air ? 0.5 + Math.sin(t * 5) * 0.08 : 0.04, k);
+      b.legR.rotation.x = lerp(b.legR.rotation.x, air ? 0.12 + Math.cos(t * 4.3) * 0.08 : -0.08, k);
+      b.head.rotation.y = lerp(b.head.rotation.y, 0, k);
+      autoBend(b, k, air ? { kneeL: 0.9, kneeR: 0.45, elbowL: -0.25 } : { kneeL: 0.08, kneeR: 0.12 });
+    }
     u.rope.visible = rope;
     if (rope) {
       const a = u.rope.geometry.getAttribute('position') as THREE.BufferAttribute;

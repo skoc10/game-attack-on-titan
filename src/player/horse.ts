@@ -44,7 +44,7 @@ export class Horse {
 
   constructor(game: Game, x: number, z: number) {
     // Parlak, kısa tüylü doru at: yumuşak gölgeli, ince konturlu.
-    const rig = new Rig(0.006, true);
+    const rig = new Rig(1.6);
     const coat = rig.surf(0x6e4128, 0.55);
     const coatDark = rig.surf(0x4f2d1b, 0.6);
     const points = rig.surf(0x1d1410, 0.7); // yele, kuyruk ve bacak uçları

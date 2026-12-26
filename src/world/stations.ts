@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { woodMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import type { World } from './world';
 import { CFG } from '../data/config';
@@ -21,7 +22,7 @@ export class Stations {
   constructor(scene: THREE.Scene, world: World) {
     const steel = new THREE.MeshLambertMaterial({ color: 0x9fb4c4 });
     const dark = new THREE.MeshLambertMaterial({ color: 0x2c2f33 });
-    const wood = new THREE.MeshLambertMaterial({ color: 0x5b4330 });
+    const wood = woodMaterial(0x5b4330);
     const flag = new THREE.MeshLambertMaterial({ color: 0x4f9fd0, side: THREE.DoubleSide });
     const tankGeo = new THREE.CylinderGeometry(0.42, 0.42, 2.2, 10);
     const capGeo = new THREE.SphereGeometry(0.42, 10, 6);

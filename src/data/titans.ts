@@ -115,7 +115,7 @@ export const TITANS: Record<TitanId, TitanDef> = {
     slam: { name: 'Ezme', cost: 10, radius: 14, dmg: 80 },
     weight: 30,
     palette: { skin: 0x9a7362, top: 0x8a6557, legs: 0x7a584c, hair: 0x1a1412, hairStyle: 'spiky', eye: 0xff7a1a, glow: 0xff7a1a },
-    opts: { style: 'titan', outline: 0.0028, bulk: 1.15, head: 0.95, arm: 1.1, cracks: true },
+    opts: { style: 'titan', bulk: 1.15, head: 0.95, arm: 1.1, cracks: true },
   },
   // Küçük ve çevik: hızlı vurur, uzağa atılır, barı çabuk yakar, darbeye dayanıksız.
   firtina: {
@@ -139,7 +139,7 @@ export const TITANS: Record<TitanId, TitanDef> = {
     slam: { name: 'Dalış', cost: 8, radius: 12, dmg: 110 },
     weight: 18,
     palette: { skin: 0xb4c0cc, top: 0x9fb0c0, legs: 0x8a9cae, hair: 0xe8eef4, hairStyle: 'long', eye: 0x58c8ff, glow: 0x58c8ff },
-    opts: { style: 'titan', outline: 0.0034, bulk: 0.84, head: 1, arm: 1.2, cracks: true },
+    opts: { style: 'titan', bulk: 0.84, head: 1, arm: 1.2, cracks: true },
   },
   // Taş zırhlı ağır form: yavaş ama darbelere çok dayanıklı; her vuruşu zırh kırar.
   kaya: {
@@ -163,7 +163,7 @@ export const TITANS: Record<TitanId, TitanDef> = {
     slam: { name: 'Ezme', cost: 10, radius: 16, dmg: 110 },
     weight: 16,
     palette: { skin: 0x86837a, top: 0x767469, legs: 0x6a685e, eye: 0x8fdc6a, glow: 0x8fdc6a },
-    opts: { style: 'titan', outline: 0.0026, bulk: 1.42, head: 0.85, arm: 1.05, armor: true, plateColor: 0x5d6156, cracks: true },
+    opts: { style: 'titan', bulk: 1.42, head: 0.85, arm: 1.05, armor: true, plateColor: 0x5d6156, cracks: true },
   },
   // En büyük form: çok yavaş, zıplayamaz; uzaktan kaya fırlatır, geniş alanı sarsar.
   zirve: {
@@ -187,7 +187,7 @@ export const TITANS: Record<TitanId, TitanDef> = {
     slam: { name: 'Tepinme', cost: 10, radius: 20, dmg: 100 },
     weight: 10,
     palette: { skin: 0x8f8497, top: 0x7f7488, legs: 0x6f6578, hair: 0x221a2a, hairStyle: 'long', eye: 0xb07cff, glow: 0xb07cff },
-    opts: { style: 'titan', outline: 0.002, bulk: 1.25, head: 0.8, arm: 1.15, cracks: true },
+    opts: { style: 'titan', bulk: 1.25, head: 0.8, arm: 1.15, cracks: true },
   },
   // Uzaktan vuran form: ağzından çıkan ışın hattındaki her şeyi deler.
   isin: {
@@ -211,7 +211,7 @@ export const TITANS: Record<TitanId, TitanDef> = {
     slam: { name: 'Ezme', cost: 10, radius: 14, dmg: 90 },
     weight: 9,
     palette: { skin: 0xc9b4cc, top: 0xb8a2bc, legs: 0xa690aa, hair: 0xffd8f6, hairStyle: 'spiky', eye: 0xff4fe0, glow: 0xff4fe0 },
-    opts: { style: 'titan', outline: 0.0028, bulk: 1, head: 1, arm: 1.05, cracks: true },
+    opts: { style: 'titan', bulk: 1, head: 1, arm: 1.05, cracks: true },
   },
   // Buz zırhlı form: geniş bir alanı uzun süre dondurur, donmuş zırhı koçbaşı gibi kırar.
   buz: {
@@ -235,7 +235,7 @@ export const TITANS: Record<TitanId, TitanDef> = {
     slam: { name: 'Kırağı', cost: 9, radius: 15, dmg: 100 },
     weight: 9,
     palette: { skin: 0xa8c0e0, top: 0x98b0d2, legs: 0x869fc4, hair: 0xe8f4ff, hairStyle: 'spiky', eye: 0x3f6bff, glow: 0x7fa8ff },
-    opts: { style: 'titan', outline: 0.003, bulk: 1.12, head: 0.92, arm: 1.08, armor: true, plateColor: 0xd4e8ff, cracks: true },
+    opts: { style: 'titan', bulk: 1.12, head: 0.92, arm: 1.08, armor: true, plateColor: 0xd4e8ff, cracks: true },
   },
   // Dağınık uzun saçlı, sıradan devler gibi çıplak tenli iri dövüşçü. Asıl özelliği Hücum Ruhu: yakın dövüşte
   // her darbesi sert, gardda daha da sert; art arda isabetlerle bütün güçleri güçlenir. Kükreyişi barını doldurur.
@@ -264,7 +264,7 @@ export const TITANS: Record<TitanId, TitanDef> = {
     weight: 8,
     // Ten sıradan devlerinki gibi baştan aşağı aynı renk; çatlak yok, yalnızca gözler parlar.
     palette: { skin: 0xc9a58c, top: 0xc9a58c, legs: 0xc9a58c, sleeve: 0xc9a58c, hair: 0x2a1a10, hairStyle: 'wild', eye: 0x36f0b0, glow: 0x36f0b0 },
-    opts: { style: 'titan', outline: 0.0028, bulk: 1.05, head: 0.94, arm: 1.1 },
+    opts: { style: 'titan', bulk: 1.05, head: 0.94, arm: 1.1 },
   },
 };
 
@@ -292,7 +292,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Pusu', cost: 7, radius: 10, dmg: 130 },
     weight: 0,
     palette: { skin: 0x4a4658, top: 0x3e3a4c, legs: 0x343042, hair: 0x111018, hairStyle: 'short', eye: 0x3fe0c5, glow: 0x3fe0c5 },
-    opts: { style: 'titan', outline: 0.0038, bulk: 0.78, head: 1.02, arm: 1.25, cracks: true },
+    opts: { style: 'titan', bulk: 0.78, head: 1.02, arm: 1.25, cracks: true },
   },
   // Kızgın demir zırhlı çekiççi: en ağır yumruk, her darbesi zırh kırar.
   ors: {
@@ -316,7 +316,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Ezme', cost: 10, radius: 17, dmg: 130 },
     weight: 0,
     palette: { skin: 0x6b5a50, top: 0x5c4c44, legs: 0x4e403a, eye: 0xff4a2a, glow: 0xff4a2a },
-    opts: { style: 'titan', outline: 0.0024, bulk: 1.5, head: 0.82, arm: 1.1, armor: true, plateColor: 0x3a3432, cracks: true },
+    opts: { style: 'titan', bulk: 1.5, head: 0.82, arm: 1.1, armor: true, plateColor: 0x3a3432, cracks: true },
   },
   // Yıldırım çağıran: orta boy, kısa bekleme süreli patlamalar ve geniş sersemletme.
   simsek: {
@@ -340,7 +340,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Çakım', cost: 9, radius: 15, dmg: 120 },
     weight: 0,
     palette: { skin: 0xd8cfa8, top: 0xc8bf98, legs: 0xb4ab86, hair: 0xfff4b0, hairStyle: 'long', eye: 0xffe94a, glow: 0xffe94a },
-    opts: { style: 'titan', outline: 0.0032, bulk: 0.95, head: 0.98, arm: 1.18, cracks: true },
+    opts: { style: 'titan', bulk: 0.95, head: 0.98, arm: 1.18, cracks: true },
   },
   // Uzun kollu atıcı: kısa aralıklarla uzağa kaya fırlatır.
   mancinik: {
@@ -364,7 +364,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Tepinme', cost: 10, radius: 18, dmg: 100 },
     weight: 0,
     palette: { skin: 0xa08060, top: 0x8e7052, legs: 0x7c6146, hair: 0x5a3a20, hairStyle: 'long', eye: 0xc9a06a, glow: 0xc9a06a },
-    opts: { style: 'titan', outline: 0.0022, bulk: 1.05, head: 0.86, arm: 1.38, cracks: true },
+    opts: { style: 'titan', bulk: 1.05, head: 0.86, arm: 1.38, cracks: true },
   },
   // Son simyacının formu: büyük, hızlı ve barı en yavaş yakan form.
   safak: {
@@ -388,7 +388,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Göktaşı', cost: 10, radius: 22, dmg: 160 },
     weight: 0,
     palette: { skin: 0xe8e2d8, top: 0xd8d0c2, legs: 0xc4bcae, hair: 0xffffff, hairStyle: 'long', eye: 0xfff0c0, glow: 0xfff0c0 },
-    opts: { style: 'titan', outline: 0.0022, bulk: 1.1, head: 0.88, arm: 1.12, cracks: true },
+    opts: { style: 'titan', bulk: 1.1, head: 0.88, arm: 1.12, cracks: true },
   },
   // Toslayanın formu: kalın, kısa boyunlu; başını eğip uzağa toslar, yeri tepip sersemletir.
   toslayan: {
@@ -412,7 +412,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Ezme', cost: 9, radius: 15, dmg: 110 },
     weight: 0,
     palette: { skin: 0xa86e54, top: 0x9a624a, legs: 0x8a5640, eye: 0xe0703a, glow: 0xe0703a },
-    opts: { style: 'titan', outline: 0.0026, bulk: 1.55, head: 0.8, arm: 1.02, cracks: true },
+    opts: { style: 'titan', bulk: 1.55, head: 0.8, arm: 1.02, cracks: true },
   },
   // Uzunkolun formu: sırık gibi, kolları dizini geçer; uzaktan savurur, kapan kurar, taş fırlatır.
   uzunkol: {
@@ -436,7 +436,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Tepinme', cost: 9, radius: 14, dmg: 100 },
     weight: 0,
     palette: { skin: 0xb0a090, top: 0xa49484, legs: 0x968676, hair: 0x2a2420, hairStyle: 'long', eye: 0x8ad0c8, glow: 0x8ad0c8 },
-    opts: { style: 'titan', outline: 0.0024, bulk: 0.74, head: 0.84, arm: 1.75, cracks: true },
+    opts: { style: 'titan', bulk: 0.74, head: 0.84, arm: 1.75, cracks: true },
   },
   // Kız Dev'in formu: derisiz, kasları dışarıda; dörtnala yetişen koşucu, atılıp çarpar, yeri dövüp sarsar.
   avci: {
@@ -460,7 +460,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Dalış', cost: 9, radius: 16, dmg: 130 },
     weight: 0,
     palette: { skin: 0xc0907a, top: 0xb4544a, legs: 0xa24a42, sleeve: 0xaa4e44, hair: 0xe2c468, hairStyle: 'long', eye: 0x7dff9a, glow: 0x7dff9a },
-    opts: { style: 'titan', outline: 0.0022, bulk: 0.88, head: 0.92, arm: 1.08, female: true, muscle: true },
+    opts: { style: 'titan', bulk: 0.88, head: 0.92, arm: 1.08, female: true, muscle: true },
   },
   // Zırhlı Dev'in formu: baştan aşağı metal plaka; neredeyse yıkılmaz, zırhına rağmen çok hızlı koşar, toslayıp zırh deler.
   koc: {
@@ -484,7 +484,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Ezme', cost: 10, radius: 16, dmg: 130 },
     weight: 0,
     palette: { skin: 0x8a7a6c, top: 0x7e6e60, legs: 0x705f52, hair: 0x9a958c, hairStyle: 'short', eye: 0xff9a3a, glow: 0xff9a3a },
-    opts: { style: 'titan', outline: 0.0022, bulk: 1.3, head: 0.9, arm: 1.1, plating: { color: 0x5a636c, trim: 0xa8834a, glow: 0xff9a3a } },
+    opts: { style: 'titan', bulk: 1.3, head: 0.9, arm: 1.1, plating: { color: 0x5a636c, trim: 0xa8834a, glow: 0xff9a3a } },
   },
   // Canavar Dev'in formu: kürklü, boynuzlu; dev kaya fırlatır, kükreyişiyle çevreyi sindirir.
   coban: {
@@ -508,7 +508,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Tepinme', cost: 10, radius: 20, dmg: 140 },
     weight: 0,
     palette: { skin: 0x5c483a, top: 0x5c483a, legs: 0x54412f, eye: 0xc8a070, glow: 0xc8a070 },
-    opts: { style: 'titan', outline: 0.0022, bulk: 1.2, head: 0.95, arm: 1.55, fur: { color: 0x4a3628, tip: 0x8a6c50 }, horns: 0xb4a27e },
+    opts: { style: 'titan', bulk: 1.2, head: 0.95, arm: 1.55, fur: { color: 0x4a3628, tip: 0x8a6c50 }, horns: 0xb4a27e },
   },
   // Anormal Dev'in formu: sarsak, ne yapacağı belli olmayan, çok hızlı bir dev.
   anormal: {
@@ -532,7 +532,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Düşüş', cost: 8, radius: 13, dmg: 120 },
     weight: 0,
     palette: { skin: 0xcfa892, top: 0xcfa892, legs: 0xcfa892, sleeve: 0xcfa892, eye: 0xe0c060, glow: 0xe0c060 },
-    opts: { style: 'titan', outline: 0.0026, bulk: 0.8, head: 1.25, arm: 1.25 },
+    opts: { style: 'titan', bulk: 0.8, head: 1.25, arm: 1.25 },
     erratic: true,
   },
   // Pençe Devi: kemik yüzlü, aslan yeleli, uzun pençeli küçük dev. Dört ayak üstünde çok hızlı koşar, çok yükseğe sıçrar, barı zor biter.
@@ -557,7 +557,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Üstüne Atla', cost: 8, radius: 13, dmg: 170 },
     weight: 0,
     palette: { skin: 0x7a5a44, top: 0x7a5a44, legs: 0x6e503c, sleeve: 0x7a5a44, eye: 0xffc04a, glow: 0xffc04a },
-    opts: { style: 'titan', outline: 0.0026, bulk: 0.88, head: 0.95, arm: 1.15, boneFace: 0xe8dcc4, mane: { color: 0x5e3f24, tip: 0xc89a5a }, claws: 0xf2ecdc },
+    opts: { style: 'titan', bulk: 0.88, head: 0.95, arm: 1.15, boneFace: 0xe8dcc4, mane: { color: 0x5e3f24, tip: 0xc89a5a }, claws: 0xf2ecdc },
     crawl: true,
   },
   // Kristal Dev: bembeyaz, ağzının iki yanında beyaz çizgiler ve aralarında kızıllık. Dönüştüğü yerde kozası kalır, ona kabloyla bağlıdır.
@@ -582,7 +582,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Dev Diken', cost: 14, radius: 18, dmg: 300 },
     weight: 0,
     palette: { skin: 0xf2f0ec, top: 0xf2f0ec, legs: 0xeceae4, sleeve: 0xf2f0ec, eye: 0xff6a5a, glow: 0xff6a5a },
-    opts: { style: 'titan', outline: 0.0026, bulk: 1.02, head: 0.94, arm: 1.08, stripes: { color: 0xffffff, accent: 0xc8322a } },
+    opts: { style: 'titan', bulk: 1.02, head: 0.94, arm: 1.08, stripes: { color: 0xffffff, accent: 0xc8322a } },
     crystal: { tether: 150 },
     hammer: { range: 1.9, push: 9 },
   },
@@ -608,7 +608,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Tepinme', cost: 12, radius: 34, dmg: 280 },
     weight: 0,
     palette: { skin: 0xa04236, top: 0xa04236, legs: 0x963c30, sleeve: 0xa04236, eye: 0xff9a4a, glow: 0xff9a4a },
-    opts: { style: 'titan', outline: 0.002, bulk: 1.05, head: 0.95, arm: 1.1, muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
+    opts: { style: 'titan', bulk: 1.05, head: 0.95, arm: 1.1, muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
     colossal: { aura: 40, dps: 160 },
   },
   // Dağ Devi'nin formu: bütün devlerin en irisi; kastan gövde, dev ayaklar. Tekmesi suru deler, buharı çevresini haşlar.
@@ -633,7 +633,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Tepinme', cost: 14, radius: 44, dmg: 320 },
     weight: 0,
     palette: { skin: 0x9a3a30, top: 0x9a3a30, legs: 0x8e352b, sleeve: 0x9a3a30, eye: 0xffb04a, glow: 0xffb04a },
-    opts: { style: 'titan', outline: 0.0018, bulk: 0.95, head: 0.9, arm: 1.05, muscle: true, feet: 2.1 },
+    opts: { style: 'titan', bulk: 0.95, head: 0.9, arm: 1.05, muscle: true, feet: 2.1 },
     colossal: { aura: 55, dps: 200 },
   },
   // Taşıyıcı Dev: iri, dört ayak üstünde yürüyen yük devi; az vurur ama ağaçların üstünden sıçrar. Sırtında uzun namlulu bir tüfek ve odun fıçısı taşır; buhar çıkaramaz.
@@ -658,7 +658,7 @@ export const INNATE: Record<InnateId, TitanDef> = {
     slam: { name: 'Tepinme', cost: 1, radius: 0, dmg: 0 }, // kullanılmaz: Taşıyıcı tepinmez
     weight: 0,
     palette: { skin: 0x8f8a6e, top: 0x8f8a6e, legs: 0x827d63, sleeve: 0x8f8a6e, eye: 0xd8b25a, glow: 0xd8b25a },
-    opts: { style: 'titan', outline: 0.0026, bulk: 1.12, head: 1.02, arm: 1.2, belly: 0.5 },
+    opts: { style: 'titan', bulk: 1.12, head: 1.02, arm: 1.2, belly: 0.5 },
     crawl: true,
     hauler: { ammo: 6, wood: 6, coin: 60 },
   },

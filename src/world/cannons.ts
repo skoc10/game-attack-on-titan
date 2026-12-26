@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { woodMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import type { Giant } from '../enemies/giant';
 import type { Player } from '../player/player';
@@ -40,12 +41,6 @@ interface Shell {
   target: Giant | null;
 }
 
-interface Blast {
-  mesh: THREE.Mesh;
-  mat: THREE.MeshBasicMaterial;
-  t: number;
-}
-
 /**
  * Sur topları. Topun yanına gelip E ile başına geçilir; imleç (ya da ekranın ortasındaki nişangâh)
  * bir deve doğrultulunca top ona kilitlenir, gidişini hesaba katıp açısını kendisi ayarlar.
@@ -72,7 +67,6 @@ export class Cannons {
   private readonly barrel: THREE.InstancedMesh;
   private readonly wheel: THREE.InstancedMesh;
   private readonly shells: Shell[] = [];
-  private readonly blasts: Blast[] = [];
   private readonly marker: THREE.Mesh;
   private readonly markerMat: THREE.MeshBasicMaterial;
   private readonly pin: THREE.Mesh;
@@ -84,7 +78,7 @@ export class Cannons {
   constructor(scene: THREE.Scene) {
     this.list = cannonSlots().map((sl) => ({ ...sl, yaw: sl.face, pitch: 0.08, recoil: 0 }));
     const N = this.list.length;
-    const wood = new THREE.MeshLambertMaterial({ color: 0x5a3f28 });
+    const wood = woodMaterial(0x5a3f28);
     const iron = new THREE.MeshLambertMaterial({ color: 0x2c2f33 });
     const carriageGeo = new THREE.BoxGeometry(1.9, 1.3, 3.0);
     const barrelGeo = new THREE.CylinderGeometry(0.36, 0.52, MUZZLE + 1.1, 14, 1);
@@ -110,14 +104,6 @@ export class Cannons {
       mesh.visible = false;
       scene.add(mesh);
       this.shells.push({ mesh, vel: new THREE.Vector3(), alive: false, t: 0, target: null });
-    }
-    const fire = new THREE.SphereGeometry(1, 16, 10);
-    for (let i = 0; i < 6; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-      const mesh = new THREE.Mesh(fire, mat);
-      mesh.visible = false;
-      scene.add(mesh);
-      this.blasts.push({ mesh, mat, t: 0 });
     }
 
     // Nişan: güllenin düşeceği yer (halka), yörünge çizgisi ve kilitli devin üstünde bir işaret.
@@ -357,17 +343,6 @@ export class Cannons {
     }
 
     this.updateShells(dt, game);
-    for (const bl of this.blasts) {
-      if (!bl.mesh.visible) continue;
-      bl.t += dt;
-      const u = bl.t / 0.55;
-      if (u >= 1) {
-        bl.mesh.visible = false;
-        continue;
-      }
-      bl.mesh.scale.setScalar(C.radius * (0.3 + 0.7 * (1 - (1 - u) ** 3)));
-      bl.mat.opacity = 0.9 * (1 - u) ** 1.5;
-    }
   }
 
   /** Top başındayken: hedefi seç, namluyu ona çevir, düşeceği yeri göster. */
@@ -520,13 +495,7 @@ export class Cannons {
   }
 
   private explode(at: THREE.Vector3, game: Game) {
-    const bl = this.blasts.find((x) => !x.mesh.visible) ?? this.blasts[0];
-    bl.mesh.position.copy(at);
-    bl.mesh.scale.setScalar(1);
-    bl.mesh.visible = true;
-    bl.t = 0;
-    game.particles.burst(at, 80, 38, 0.8, 0xffa838, 1.8);
-    game.particles.burst(at, 60, 10, 2.4, 0x6f6f6f, 3.5, 5, 3.4, 2);
+    game.blasts.explode(at, C.radius);
     game.rings.spawn(at.x, Math.min(at.y, game.world.heightAt(at.x, at.z) + 0.2), at.z, C.radius * 2.4, 0xffb050, 0.55);
     game.audio.explosion(at.x, at.z);
     const p = game.player;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rockMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { angDiff } from '../core/rng';
@@ -71,7 +72,7 @@ export class Breaker {
   /** Oyuncunun Zırhlı Dev formuyla açtığı gedikler. */
   private readonly made: MadeBreach[] = [];
   private readonly rubbleGeo = new THREE.DodecahedronGeometry(1, 0);
-  private readonly rubbleMat = new THREE.MeshLambertMaterial({ color: 0x8c877c, flatShading: true });
+  private readonly rubbleMat = rockMaterial({ color: 0xb4ae9f }, 0.5, 0);
 
   constructor(private readonly game: Game) {}
 
