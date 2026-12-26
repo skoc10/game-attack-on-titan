@@ -2282,9 +2282,3 @@ body.pageOpen #hud [data-key] {
 body.pageOpen #hud .tech {
   z-index: 50;
 }
-
-/* Piksel görünüm: düşük çözünürlüklü görüntü iri karelerle büyütülür. */
-#game.pixel {
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}

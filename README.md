@@ -670,9 +670,9 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 
 Devler yalnızca **Hücum Devi**'ne kendiliğinden saldırır. Başka bir forma dönüştüğünde sıradan devler sana dokunmaz; ama vurduğun dev karşılık verir, bölüm sonu devleri, görev devleri ve baskın devleri de her forma saldırır.
 
-## Piksel görünüm
+## Görüntü kalitesi
 
-Oyun düşük çözünürlükte çizilip iri karelerle büyütülür: dünya, devler ve dönüştüğün devler minik karelerden oluşur. Ana menüdeki **Piksel görünüm** düğmesiyle kapatılıp açılır.
+Oyun ekranın tam çözünürlüğüne (2 kata) kadar net çizilir. Kare süresi uzayıp oyun takılmaya başlarsa çözünürlük kendiliğinden düşer, akıcılık geri gelir; takıldığı düzeye bir daha çıkmaz. Yer, sur ve ev dokuları eğik açıdan bakınca da net kalır.
 
 ## Taş Sur Baskını
 
