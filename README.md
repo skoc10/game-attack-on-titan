@@ -690,3 +690,10 @@ Yıkık evlerin duvarları tek tek tuğladır: bir darbe yalnızca değdiği yer
 
 Dev formundayken kendi askerlerini de yumrukla öldürebilirsin. Aralarından biri gizli dev gücü taşır: vurulunca o deve dönüşür. Onu yenip gövdesini F ile yersen gücü (iğnesi) sana geçer. Eksilen askerlerin yerine 45 sn sonra yenileri gelir.
 
+## Devlerin hareketleri
+
+- **İnsansı yürüyüş:** savrulan bacağın dizi bükülür, yere basan bacak düz kalır; öne giden kolun dirseği kapanır, gövde hıza göre öne eğilir, dönerken dönüşün içine yatar.
+- **Dururken:** nefes alır, ağırlığını bir bacaktan öbürüne verir.
+- **Etrafına bakma:** dolaşan dev ara sıra durur, başını iki yana çevirip bakınır, sonra çoğu kez yerinde dönüp arkasına yürür.
+- **Tepinme:** dev olduğu yerde 2-4 kez zıplar; her inişte yer sarsılır, toz kalkar. Avı başının üstünde ulaşamayacağı yerdeyse altında tepinir; dibindeki yaya avcı inişten hasar alır. Ağır devler, sürüngenler ve maketler tepinmez.
+

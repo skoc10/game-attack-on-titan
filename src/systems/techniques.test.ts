@@ -13,6 +13,7 @@ import { huntable } from '../world/hunters';
 import { HATED_FORM, ignoresTitan } from '../enemies/giantTypes';
 import { BRICK, breakBricks, holeRadius, houseBricks } from './bricks';
 import { chestHit, RaidState } from './raidState';
+import { HOP_LAND, HOP_OFF, hopPose, kneeFlex } from './gait';
 import { RAID_BY_ID, tierRaid, waveSize } from '../data/raids';
 import { buyTitanPack, pickTitanSkin, skinFor, TITAN_PACK_PRICE, TITAN_SKINS } from '../data/titanSkins';
 import { FORMS } from '../data/titans';
@@ -365,5 +366,26 @@ describe('Taş Sur Baskını', () => {
     expect(chestHit(0.65)).toBe(true);
     expect(chestHit(0.3)).toBe(false);
     expect(chestHit(0.95)).toBe(false);
+  });
+});
+
+describe('devlerin insansı hareketleri', () => {
+  it('yürürken yalnızca savrulan bacağın dizi bükülür', () => {
+    const [l0, r0] = kneeFlex(0);
+    expect(r0).toBeGreaterThan(0.9);
+    expect(l0).toBeCloseTo(0.1);
+    const [l1, r1] = kneeFlex(Math.PI);
+    expect(l1).toBeGreaterThan(0.9);
+    expect(r1).toBeCloseTo(0.1);
+  });
+  it('tepinme: çömelir, havalanır, tepe noktasına çıkar, iner ve doğrulur', () => {
+    expect(hopPose(0)).toEqual({ y: 0, crouch: 0, air: false });
+    expect(hopPose(HOP_OFF * 0.99).crouch).toBeGreaterThan(0.95);
+    const top = hopPose((HOP_OFF + HOP_LAND) / 2);
+    expect(top.air).toBe(true);
+    expect(top.y).toBeCloseTo(1);
+    expect(hopPose(HOP_LAND).air).toBe(false);
+    expect(hopPose(HOP_LAND).crouch).toBeCloseTo(1);
+    expect(hopPose(1).crouch).toBeCloseTo(0);
   });
 });

@@ -158,6 +158,11 @@ export const CFG = {
   },
   // `minH` m'den uzun devler yürürken yolundaki evleri ezip geçer; `structuresH` m'den uzunlar ve atılanlar kuleleri ve öbür yapıları da yıkar.
   trample: { minH: 8, structuresH: 15 },
+  // Devlerin yaşam belirtileri: durup etrafına bakma (`look` sn, `lookChance` olasılık), ardından arkasına dönme (`around`).
+  life: { look: [2.5, 5], lookChance: 0.4, around: 0.45 },
+  // Tepinme: dev olduğu yerde 2-4 kez zıplar, her inişte yer sarsılır. `height` boyun katı, `time` bir sıçrayışın süresi,
+  // `cd` iki tepinme arası, `idle` sakin devin bekleme dolunca tepinme olasılığı, `dmg` iniş darbesinin vuruş çarpanı.
+  hop: { height: 0.16, time: 0.95, cd: [8, 16], idle: 0.35, dmg: 0.5 },
   giantPace: { walk: 1.4, chase: 1.35, turn: 1.4 },
   // Devlerin gücü: can ve vuruş çarpanları; bazı devler (bigChance) türünün boyunun big katı kadar iri doğar.
   // Oyuncu dev formundayken doğan anormal devler `abnormalTitan` kat iri olur.
