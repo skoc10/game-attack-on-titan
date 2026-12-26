@@ -71,6 +71,9 @@ import { TouchControls } from './ui/touch';
 const target = new THREE.Vector3();
 const look = new THREE.Vector3();
 
+/** Masaüstünde güneş gölgesinin oyuncu çevresinde kapsadığı alanın yarı kenarı (m). */
+export const SHADOW_HALF = 200;
+
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -216,14 +219,16 @@ export class Game {
     this.scene.add(this.hemi);
     this.scene.environment = buildEnvironment(this.renderer);
     this.post = lowPower || new URLSearchParams(location.search).has('nopost') ? null : new PostFx(this.renderer, this.scene, this.camera);
-    // Güneş: gölge haritası oyuncuyu izleyen ~220 m'lik bir alanı kapsar.
+    // Güneş: gölge haritası oyuncuyu izleyen alanı kapsar. Masaüstünde 400 m (uzaktaki devler ve ağaçlar da gölge düşürür),
+    // zayıf cihazlarda 220 m; harita alanla birlikte büyür ki gölgenin keskinliği aynı kalsın.
     this.sun = new THREE.DirectionalLight(0xfff0d6, 2.6);
     this.sun.castShadow = true;
-    const shadowSize = lowPower ? 1024 : 2048;
+    const shadowSize = lowPower ? 1024 : 4096;
+    const shadowHalf = lowPower ? 110 : SHADOW_HALF;
     this.sun.shadow.mapSize.set(shadowSize, shadowSize);
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -110;
-    sc.right = sc.top = 110;
+    sc.left = sc.bottom = -shadowHalf;
+    sc.right = sc.top = shadowHalf;
     sc.near = 20;
     sc.far = 700;
     this.sun.shadow.bias = -0.0005;
