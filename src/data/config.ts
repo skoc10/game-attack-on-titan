@@ -99,6 +99,9 @@ export const CFG = {
   // steam: R ile çevreye kaynar buhar salar; radius dev boyunun katıdır (+8 m), devlere saniyede dps hasar verir ve iter.
   // drainMult: dev formunda hareket ederken barın azalma hızının ortak çarpanı (tüm formlara uygulanır).
   // bite: dev formunun ısırığı (F). Tek hedefe ağır, zırh delen hasar; öldürürse bar geri kazanılır.
+  // Dev formunun insansı yürüyüşü: bob/roll/twist adım başına gövdenin inişi, yana yatışı ve omuz dönüşü; lean dönüşe yatış sınırı;
+  // runKnee/runElbow/runLean koşuda diz, dirsek ve öne eğilme artışı; land inişte çömelme süresi (sn), landDip çöküş; idleSway/idleLook duruşta salınım ve bakınma.
+  titanGait: { bob: 0.02, roll: 0.05, twist: 0.09, lean: 0.12, runKnee: 0.45, runElbow: 0.75, runLean: 0.1, land: 0.45, landDip: 0.06, idleSway: 0.035, idleLook: 0.22 },
   titan: { hitDrain: 3, drainMult: 0.5, steam: { name: 'Buhar', cost: 12, cd: 9, dur: 3.5, radius: 1.5, dps: 180, tick: 0.25 }, bite: { cost: 4, cd: 2.5, dmgMult: 2.6, time: 0.55, refund: 8 } },
   // Gard ve dövüş (dev formu ve devler): block önden gelen hasarın engellenen oranı, arc kalkanın kapsadığı açının
   // yarısı (rad), slow gardda yürüme hızı. Gardda yumruk seriye bağlanır: punchTime yumruğun süre çarpanı, window seriyi

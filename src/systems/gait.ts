@@ -29,3 +29,15 @@ export function hopPose(u: number): { y: number; crouch: number; air: boolean } 
   const b = Math.min(1, (u - HOP_LAND) / (1 - HOP_LAND));
   return { y: 0, crouch: 1 - b, air: false };
 }
+
+/** Yürüyüşten koşuya geçiş (0 yürüyüş, 1 tam koşu): hız `walk`ı aştıkça artar, `sprint`te dolar. */
+export function runBlend(speed: number, walk: number, sprint: number): number {
+  if (sprint <= walk) return speed > walk ? 1 : 0;
+  return Math.max(0, Math.min(1, (speed - walk * 0.85) / (sprint - walk * 0.85)));
+}
+
+/** Yere inişte dizlerin darbeyi karşılaması: `u` (0..1) iniş zamanı; hızla çömelir (tepe 1), yavaşça doğrulur. */
+export function landCrouch(u: number): number {
+  if (u <= 0 || u >= 1) return 0;
+  return u < 0.25 ? Math.sin((u / 0.25) * Math.PI * 0.5) : 0.5 + 0.5 * Math.cos(((u - 0.25) / 0.75) * Math.PI);
+}

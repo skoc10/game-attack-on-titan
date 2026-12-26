@@ -698,4 +698,5 @@ Dev formundayken kendi askerlerini de yumrukla öldürebilirsin. Aralarından bi
 - **Dururken:** nefes alır, ağırlığını bir bacaktan öbürüne verir.
 - **Etrafına bakma:** dolaşan dev ara sıra durur, başını iki yana çevirip bakınır, sonra çoğu kez yerinde dönüp arkasına yürür.
 - **Tepinme:** dev olduğu yerde 2-4 kez zıplar; her inişte yer sarsılır, toz kalkar. Avı başının üstünde ulaşamayacağı yerdeyse altında tepinir; dibindeki yaya avcı inişten hasar alır. Ağır devler, sürüngenler ve maketler tepinmez.
+- **Dönüştüğün dev de böyle yürür:** yürürken dizleri ve dirsekleri bükülür, her adımda gövdesi inip kalkar, omuzları kalçasının tersine döner. Koşarken öne eğilir, kollarını bükerek pompalar, topukları daha çok kalkar. Dururken ağırlığını bir bacaktan öbürüne verir ve çevresine bakınır; yere inince dizleriyle karşılar. Yumruk, tekme, ısırık, gard, atılım ve kükreme sırasında bu hareketler devreye girmez; dört ayaklı formlar eski yürüyüşünü korur.
 
