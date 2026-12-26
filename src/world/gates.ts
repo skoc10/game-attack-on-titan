@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { woodMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { DOORS, HALF_T, type Door } from './layout';
@@ -18,7 +19,7 @@ export class Gates {
   private readonly hold: number[] = [];
 
   constructor(private readonly game: Game) {
-    const wood = new THREE.MeshLambertMaterial({ color: 0x4a3626 });
+    const wood = woodMaterial(0x4a3626);
     const iron = new THREE.MeshLambertMaterial({ color: 0x2c2f33 });
     const post = new THREE.MeshLambertMaterial({ color: 0x5a5d62 });
     const red = new THREE.MeshBasicMaterial({ color: 0xd8402e });

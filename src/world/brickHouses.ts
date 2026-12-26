@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { masonryMaterial, rockMaterial, stoneSurface } from '../core/masonry';
 import type { Game } from '../game';
 import { BRICK, breakBricks, houseBricks, type Brick } from '../systems/bricks';
+import { rockGeo } from './treeGeo';
 
 const MAX = 2400;
 const DEBRIS = 70;
+/** Taş sıralarının yüksekliği (m): bir tuğla iki sıra taştır, kırık kenarlar derze denk gelir. */
+const COURSE = BRICK / 2;
 const m = new THREE.Matrix4();
 const q = new THREE.Quaternion();
 const one = new THREE.Vector3(1, 1, 1);
@@ -30,18 +34,32 @@ export class BrickHouses {
   private next = 0;
 
   constructor(private readonly game: Game) {
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(BRICK * 0.98, BRICK * 0.98, BRICK * 0.98), mat, MAX);
+    const mat = masonryMaterial(stoneSurface(), { color: new THREE.Color(2.3, 2.3, 2.3), streaks: 0.35, bump: 1.2 });
+    // Doku dünyaya göre döşenir: duvar, küplerin değil örülmüş taşların sırasını gösterir ve küpten küpe sürer.
+    const weather = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      weather.call(mat, sh, r);
+      sh.vertexShader = sh.vertexShader.replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+        vec3 bw = ( instanceMatrix * vec4( position, 1.0 ) ).xyz;
+        vMapUv = vNormalMapUv = ( abs( normal.x ) > 0.5 ? vec2( - bw.z * normal.x, bw.y ) : abs( normal.z ) > 0.5 ? vec2( bw.x * normal.z, bw.y ) : bw.xz ) / ${(COURSE * 8).toFixed(2)};`,
+      );
+    };
+    mat.customProgramCacheKey = () => 'bricks';
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(BRICK, BRICK, BRICK), mat, MAX);
     this.mesh.count = 0;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     game.scene.add(this.mesh);
-    const geo = new THREE.BoxGeometry(0.7, 0.7, 0.7);
-    const dmat = new THREE.MeshLambertMaterial({ color: 0x8f877a });
+    const geo = rockGeo();
+    const dmat = rockMaterial({ vertexColors: true, color: 0xb4a894 }, 0.7, 0);
     for (let i = 0; i < DEBRIS; i++) {
       const mesh = new THREE.Mesh(geo, dmat);
       mesh.visible = false;
+      mesh.castShadow = true;
+      mesh.scale.set(0.34 + (i % 5) * 0.06, 0.3 + (i % 3) * 0.05, 0.36 + (i % 4) * 0.05);
       game.scene.add(mesh);
       this.debris.push({ mesh, vel: new THREE.Vector3(), t: 0 });
     }
@@ -66,7 +84,7 @@ export class BrickHouses {
       const dist = 26 + r() * 30;
       const x = cx + Math.sin(a) * dist;
       const z = cz + Math.cos(a) * dist;
-      const part = houseBricks(x, z, 11 + r() * 6, 10 + r() * 5, 6 + Math.floor(r() * 3), g.world.heightAt(x, z) - 0.3, r);
+      const part = houseBricks(x, z, 11 + r() * 6, 10 + r() * 5, 6 + Math.floor(r() * 3), Math.floor((g.world.heightAt(x, z) - 0.3) / COURSE) * COURSE, r);
       if (this.bricks.length + part.length > MAX) break;
       // Eski delikler: her evde bir iki yer baştan oyuk.
       for (let k = 0; k < 2; k++) {
@@ -83,7 +101,7 @@ export class BrickHouses {
       box.maxZ = Math.max(box.maxZ, b.z);
       m.compose(pos.set(b.x, b.y, b.z), q, one);
       this.mesh.setMatrixAt(i, m);
-      const shade = 0.25 + r() * 0.12;
+      const shade = 0.29 + r() * 0.05;
       this.mesh.setColorAt(i, col.setRGB(shade * 1.04, shade, shade * 0.92));
     });
     this.box = box;

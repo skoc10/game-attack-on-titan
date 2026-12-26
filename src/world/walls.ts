@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CFG } from '../data/config';
 import { mulberry32 } from '../core/rng';
-import { stoneTexture } from '../core/textures';
+import { masonryMaterial, stoneSurface } from '../core/masonry';
 import { ARCS, HALF_T, breachAtAngle } from './layout';
 
 const W = CFG.world;
@@ -114,7 +114,7 @@ export function buildWalls() {
       }
     }
   }
-  const mat = new THREE.MeshLambertMaterial({ map: stoneTexture(), vertexColors: true });
+  const mat = masonryMaterial(stoneSurface(), { vertexColors: true, mud: 5, streaks: 0.42, bump: 1.2 });
   const group = new THREE.Group();
   group.name = 'walls';
   for (const list of buckets.values()) {

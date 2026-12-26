@@ -2,19 +2,26 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import type { EyeResult, Giant, NapeResult } from '../enemies/giant';
 import type { SkillId } from '../data/skills';
+import { Cape } from './cape';
+import { BladeTrail } from '../core/trails';
 import { SKINS, TECH_CFG, TECHS, techBlock, type TechId } from '../data/techniques';
 import { CFG } from '../data/config';
 import { angDiff, clamp, lerp, turnToward } from '../core/rng';
 import { CHARACTERS, type CharDef } from '../data/characters';
 import { crateLabel } from '../world/crates';
 import { FORMS } from '../data/titans';
-import { autoBend, buildHumanoid, disposeHumanoid, GEO, Rig, type Humanoid } from '../enemies/humanoid';
+import { applyGait, autoBend, buildHumanoid, disposeHumanoid, GEO, Rig, setLean, setTwist, settleHips, type Humanoid } from '../enemies/humanoid';
+import { gaitPose, noise1, runAmount, strideLength, type GaitPose } from '../systems/gait';
 import { CLASSES, type ClassDef } from './classes';
 import { Grapple } from './grapple';
 import { TitanForm } from './titanForm';
 import { sightMult } from '../systems/inventory';
 import type { Interact } from '../systems/touchLayout';
 import { districtAt, wallBetween, wallCentre, wallPush } from '../world/layout';
+
+/** Namlunun el içindeki başı ve ucu (izin genişliği). */
+const BLADE_FROM = new THREE.Vector3(0, 0, 0.12);
+const BLADE_TO = new THREE.Vector3(0, 0, 0.56);
 
 export type PlayerMode = 'foot' | 'mounted' | 'titan';
 
@@ -157,6 +164,9 @@ export class Player {
   private lastVy = 0;
   private landT = 0;
   private bobY = 0;
+  /** Yürüyüş pozunun ağırlığı (0..1): yürümeye başlarken ve dururken yumuşak geçiş. */
+  private gaitW = 0;
+  private prevFace = 0;
   private airT = 0;
   /** Takla: kalan süre ve yönü. */
   rollT = 0;
@@ -203,7 +213,7 @@ export class Player {
   /** Ön kollara bağlı patlar mızraklar: eldeki mızrak sayısı kadarı görünür (sıra: sağ, sol, sağ, sol). */
   private armSpears: THREE.Group[] = [];
   private hood = new THREE.Group();
-  private cloakColors: { mat: THREE.MeshToonMaterial; base: THREE.Color; hood: THREE.Color }[] = [];
+  private cloakColors: { mat: THREE.MeshStandardMaterial; base: THREE.Color; hood: THREE.Color }[] = [];
   /** Dev formunda yerinde duruyor mu (bar azalmaz). */
   titanResting = false;
   /** Oyuncuyu elinde tutan dev (yoksa null) ve kurtulma barı (0..100). */
@@ -213,15 +223,18 @@ export class Player {
   private eaten = false;
   private cloak = new THREE.Group();
   /** Pelerinin alt iki parçası: üsttekine menteşeli, dalga gibi kıvrılır. */
-  private cloakMid = new THREE.Group();
-  private cloakTip = new THREE.Group();
-  private cloakMat!: THREE.MeshToonMaterial;
+  private cape!: Cape;
+  private capeMat!: THREE.MeshStandardMaterial;
+  private cloakMat!: THREE.MeshStandardMaterial;
   private swingSide = 1;
+
+  private readonly trails: BladeTrail[];
 
   constructor(private readonly game: Game) {
     this.buildBody(this.char.look);
     this.grapple = new Grapple(game.scene);
     this.grapple2 = new Grapple(game.scene);
+    this.trails = [new BladeTrail(game.scene), new BladeTrail(game.scene)];
     this.grapple.link = this.grapple2;
     this.titan = new TitanForm(game);
   }
@@ -252,17 +265,17 @@ export class Player {
     this.body = buildHumanoid(
       1.8,
       { skin: L.skin, top: L.top, sleeve: L.top, legs: 0x3b3835, boots: 0x5a3b26, hair: L.hair, hairStyle: L.hairStyle, eye: L.eye },
-      { style: 'human', outline: 0.0048, head: 1.03 },
+      { style: 'human', head: 1.03, grip: true },
     );
     this.cloak = new THREE.Group();
     const b = this.body;
-    const rig = new Rig(0.0048);
-    const steel = rig.toon(0xdfe5ec);
+    const rig = new Rig(1.8);
+    const steel = rig.metal(0xd8dee6, 0.2);
     const leather = rig.toon(0x4a3222);
-    const iron = rig.toon(0x8f979f);
+    const iron = rig.metal(0x7d858d, 0.38);
     rig.part(b.tilt, GEO.taper, leather, 0.094, 0.03, 0.068, 0, 0.535, 0); // kemer
-    rig.part(b.tilt, GEO.box, leather, 0.016, 0.24, 0.012, -0.04, 0.66, 0.062, false); // göğüs kayışları
-    rig.part(b.tilt, GEO.box, leather, 0.016, 0.24, 0.012, 0.04, 0.66, 0.062, false);
+    rig.part(b.torso, GEO.box, leather, 0.016, 0.24, 0.012, -0.04, 0.66, 0.062, false); // göğüs kayışları
+    rig.part(b.torso, GEO.box, leather, 0.016, 0.24, 0.012, 0.04, 0.66, 0.062, false);
     rig.part(b.armL, GEO.sphere, iron, 0.052, 0.036, 0.052, -0.004, 0.012, 0); // omuzluk
     for (const s of [-1, 1]) {
       const tank = rig.part(b.tilt, GEO.capsule, iron, 0.024, 0.032, 0.024, s * 0.04, 0.55, -0.082);
@@ -312,15 +325,12 @@ export class Player {
     // Pelerin omuzdan menteşeli üç parça: hızlandıkça kalkar, alt parçalar dalga gibi kıvrılır.
     this.cloakMat = rig.toon(L.cloak);
     this.cloakMat.side = THREE.DoubleSide;
-    const liningMat = rig.toon(new THREE.Color(L.cloak).multiplyScalar(0.62).getHex());
-    liningMat.side = THREE.DoubleSide;
-    const trimMat = rig.toon(new THREE.Color(L.cloak).lerp(new THREE.Color(0xf2e6c8), 0.55).getHex());
+    this.capeMat = rig.toon(L.cloak, 0.9);
     // Orman Kapşonu giyilince pelerin koyu yeşile döner (astarı daha koyu, şeridi soluk yeşil).
     const HOOD = 0x2f5e3c;
     this.cloakColors = [
       { mat: this.cloakMat, base: this.cloakMat.color.clone(), hood: new THREE.Color(HOOD) },
-      { mat: liningMat, base: liningMat.color.clone(), hood: new THREE.Color(HOOD).multiplyScalar(0.6) },
-      { mat: trimMat, base: trimMat.color.clone(), hood: new THREE.Color(HOOD).lerp(new THREE.Color(0xd8e6c8), 0.45) },
+      { mat: this.capeMat, base: this.capeMat.color.clone(), hood: new THREE.Color(HOOD) },
     ];
     // Kapşon: başı saran kabuk, yüzü çevreleyen kenar, ensede sivri uç ve omuza dökülen kumaş. Arması yok.
     const hoodMat = rig.toon(HOOD);
@@ -383,7 +393,7 @@ export class Player {
     }
     // Kızıl Atkı: boynu saran kalın bir sargı ve göğüsten sarkan iki uç.
     this.scarfMesh = new THREE.Group();
-    b.tilt.add(this.scarfMesh);
+    b.torso.add(this.scarfMesh);
     const red = rig.toon(0xb8241e);
     rig.part(this.scarfMesh, GEO.taper, red, 0.062, 0.034, 0.058, 0, 0.8, 0.004);
     for (const s of [-1, 1]) {
@@ -392,27 +402,16 @@ export class Player {
     }
     this.scarfMesh.visible = false;
     this.cloak.position.set(0, 0.778, -0.062);
-    this.cloakMid = new THREE.Group();
-    this.cloakTip = new THREE.Group();
-    b.tilt.add(this.cloak);
-    this.cloakMid.position.set(0, -0.15, -0.062);
-    this.cloak.add(this.cloakMid);
-    this.cloakTip.position.set(0, -0.15, 0);
-    this.cloakMid.add(this.cloakTip);
-    // Her parça bir alttakinden dar: pelerin aşağı doğru açılır.
-    const panel = (parent: THREE.Object3D, w: number, z: number) => {
-      const m = rig.part(parent, GEO.box, this.cloakMat, w, 0.156, 0.012, 0, -0.075, z, false);
-      m.castShadow = true;
-      rig.part(parent, GEO.box, liningMat, w * 0.94, 0.15, 0.004, 0, -0.075, z + 0.008, false); // astar
-    };
-    panel(this.cloak, 0.25, -0.062);
-    panel(this.cloakMid, 0.275, 0);
-    panel(this.cloakTip, 0.3, 0);
-    rig.part(this.cloakTip, GEO.box, trimMat, 0.302, 0.014, 0.014, 0, -0.14, 0, false); // etek şeridi
-    rig.part(this.cloak, GEO.sphere, this.cloakMat, 0.135, 0.032, 0.085, 0, -0.008, 0.06, false);
+    b.torso.add(this.cloak);
+    this.cape?.dispose();
+    this.cape = new Cape(b.torso, this.capeMat, 1.8);
+    this.game.scene.add(this.cape.mesh);
+    rig.mark();
+    rig.part(this.cloak, GEO.sphere, this.cloakMat, 0.122, 0.024, 0.074, 0, -0.002, 0.056, false);
     // Boyunda toplanan kumaş ve göğüste pirinç toka.
-    rig.part(this.cloak, GEO.sphere, this.cloakMat, 0.066, 0.03, 0.062, 0, 0.022, 0.058, false);
-    rig.part(this.cloak, GEO.sphere, brass, 0.013, 0.013, 0.008, 0, -0.012, 0.142, false);
+    rig.part(this.cloak, GEO.sphere, this.cloakMat, 0.058, 0.026, 0.055, 0, 0.026, 0.056, false);
+    rig.fuse(0.0055, 0.02);
+    rig.part(this.cloak, GEO.sphere, brass, 0.011, 0.011, 0.007, 0, -0.008, 0.129, false);
     this.body.root.visible = this.mode !== 'titan';
     this.game.scene.add(this.body.root);
   }
@@ -1854,6 +1853,8 @@ export class Player {
       if (this.titan.guarding && this.titan.punchT < 0) this.faceYaw = turnToward(this.faceYaw, g.aimYaw(), 6 * dt);
       else if (!this.titan.busy && moving) this.faceYaw = turnToward(this.faceYaw, Math.atan2(this.vel.x, this.vel.z), 7 * dt);
       this.titan.animate(dt, this, moving);
+      this.cape.mesh.visible = false;
+      this.cape.reset();
       return;
     }
 
@@ -1877,6 +1878,7 @@ export class Player {
     let elbowR: number | undefined;
     let kneeL: number | undefined;
     let kneeR: number | undefined;
+    let gait: GaitPose | null = null;
     const air = !this.onGround || this.grapple.active;
 
     // İniş: yere sert basınca dizler bir an çöker.
@@ -1911,33 +1913,37 @@ export class Player {
         aL = aR = -0.4;
         twist = Math.sin(this.phase * 1.3) * 0.35;
       } else if (!air) {
-        this.phase += hs * dt * 1.9;
-        const run = Math.min(1, hs / P.sprint);
+        this.phase += (hs * dt * Math.PI * 2) / strideLength(hs, 1.8);
         if (moving) {
-          // Koşu: kollar bacaklara ters sallanır, dirsekler kırık, gövde öne eğik ve her adımda omuzdan döner.
-          const sn = Math.sin(this.phase);
-          lL = sn * (0.55 + 0.4 * run);
-          lR = -lL;
-          aL = -sn * (0.45 + 0.5 * run);
-          aR = -aL;
-          elbowL = -(0.4 + 0.9 * run) - Math.max(0, -aL) * 0.45;
-          elbowR = -(0.4 + 0.9 * run) - Math.max(0, -aR) * 0.45;
-          tilt = 0.06 + 0.2 * run;
-          twist = -sn * (0.07 + 0.18 * run);
-          bank = Math.cos(this.phase) * 0.045;
-          bob = Math.abs(Math.cos(this.phase)) * 0.05 * (0.4 + run);
+          // Yürüyüş ve koşu: eklemler gerçek adım eğrilerini izler, adım boyu hıza uyar; dönüşte gövde içe yatar.
+          gait = gaitPose(this.phase, runAmount(hs, 1.8), Math.min(1, hs / 1.4));
+          lL = gait.legL;
+          lR = gait.legR;
+          aL = gait.armL;
+          aR = gait.armR;
+          elbowL = gait.elbowL;
+          elbowR = gait.elbowR;
+          outL = outR = 0.1;
+          tilt = gait.lean;
+          const rate = dt > 0 ? angDiff(this.faceYaw, this.prevFace) / dt : 0;
+          bank = clamp(-rate * hs * 0.006, -0.16, 0.16);
         } else {
-          // Dururken: nefes alır, ağırlığını bir bacaktan öbürüne aktarır.
+          // Dururken: nefes alır, ağırlığını bir bacaktan öbürüne aktarır; yük taşımayan diz gevşer.
           const br = Math.sin(now * 1.7);
-          aL = 0.05 + br * 0.03;
-          aR = 0.05 - br * 0.02;
-          outL = outR = 0.07 + br * 0.015;
-          bank = Math.sin(now * 0.55) * 0.028;
-          twist = Math.sin(now * 0.37) * 0.04;
-          tilt = 0.02 + br * 0.012;
-          bob = br * 0.006;
-          lL = 0.04;
-          lR = -0.05;
+          const w = clamp(Math.sin(now * 0.42) * 1.7, -1, 1);
+          aL = 0.06 + br * 0.03;
+          aR = 0.02 - br * 0.02;
+          outL = outR = 0.09 + br * 0.015;
+          bank = w * 0.022;
+          twist = noise1(now * 0.35) * 0.06;
+          tilt = 0.03 + br * 0.014;
+          bob = br * 0.004 - 0.006;
+          lL = 0.05;
+          lR = -0.09;
+          kneeL = 0.05 + Math.max(0, w) * 0.2;
+          kneeR = 0.12 + Math.max(0, -w) * 0.2;
+          elbowL = -0.32;
+          elbowR = -0.38;
         }
       } else {
         // Havada: gövde hıza yatar, dönüşlerde yana yatar, bacaklar geride süzülür.
@@ -1967,6 +1973,7 @@ export class Player {
     }
     if (this.landT > 0 && !air) {
       const u = this.landT / 0.32;
+      gait = null;
       kneeL = kneeR = 0.3 + 1.3 * u;
       lL = lR = -0.55 * u;
       tilt += 0.35 * u;
@@ -1979,6 +1986,7 @@ export class Player {
       headPitch = clamp(-g.camPitch * 0.5 - tilt * 0.55, -0.9, 0.5);
     }
     if (this.dead) {
+      gait = null;
       tilt = -1.5;
       outL = 0.9;
       outR = 0.6;
@@ -2003,6 +2011,7 @@ export class Player {
     if (this.gestureT >= 0) {
       // Dönüşüm hareketi: el ağza götürülüp ısırılır ya da iki el göğsün önünde buluşup yüzük parmağı keser.
       const hit = this.gestureT >= CFG.gesture.hit;
+      gait = null;
       lL = lR = 0;
       twist = 0;
       headYaw = 0;
@@ -2040,31 +2049,46 @@ export class Player {
       b.root.position.z -= Math.cos(this.faceYaw) * Math.sin(th) * C;
       b.root.position.y += 0.55 - Math.cos(th) * C + 0.35;
     } else b.root.rotation.x = 0;
-    b.armL.rotation.x = lerp(b.armL.rotation.x, aL, k);
-    b.armR.rotation.x = lerp(b.armR.rotation.x, aR, k);
-    b.legL.rotation.x = lerp(b.legL.rotation.x, lL, k);
-    b.legR.rotation.x = lerp(b.legR.rotation.x, lR, k);
-    b.legL.rotation.z = lerp(b.legL.rotation.z, -spread * (this.mode === 'mounted' ? 1 : 0), k);
-    b.legR.rotation.z = lerp(b.legR.rotation.z, spread * (this.mode === 'mounted' ? 1 : 0), k);
+    this.prevFace = this.faceYaw;
+    this.gaitW = lerp(this.gaitW, gait ? 1 : 0, 1 - Math.exp(-dt * 9));
+    // Hızlı koşuda pozlar geride kalmasın diye eklemler adıma sıkı bağlanır.
+    const kg = 1 - Math.exp(-dt * (16 + 70 * this.gaitW));
+    const ka = gait ? kg : k;
+    if (gait) {
+      // Vuruşun gövde dönüşü yürüyüşün üstüne biner: bacaklar koşarken omuzlar savrulur.
+      if (twist) gait.chestYaw = twist;
+      applyGait(b, gait, kg, { arms: false, bank, lean: tilt - gait.lean });
+    } else {
+      b.legL.rotation.x = lerp(b.legL.rotation.x, lL, k);
+      b.legR.rotation.x = lerp(b.legR.rotation.x, lR, k);
+      settleHips(b, k);
+      if (this.mode === 'mounted') {
+        b.legL.rotation.z = lerp(b.legL.rotation.z, -spread, k);
+        b.legR.rotation.z = lerp(b.legR.rotation.z, spread, k);
+      }
+      setLean(b, tilt, ks);
+      setTwist(b, twist, bank, k);
+    }
+    b.armL.rotation.x = lerp(b.armL.rotation.x, aL, ka);
+    b.armR.rotation.x = lerp(b.armR.rotation.x, aR, ka);
     b.armL.rotation.z = lerp(b.armL.rotation.z, this.spinT > 0 ? -spread : -outL, k);
     b.armR.rotation.z = lerp(b.armR.rotation.z, this.spinT > 0 ? spread : outR, k);
-    b.tilt.rotation.x = lerp(b.tilt.rotation.x, tilt, ks);
-    b.tilt.rotation.y = lerp(b.tilt.rotation.y, twist, k);
-    b.tilt.rotation.z = lerp(b.tilt.rotation.z, bank, ks);
     // Baş, gövdenin dönüşünü dengeleyerek hedefe bakar.
-    b.head.rotation.y = lerp(b.head.rotation.y, headYaw - twist * 0.8, ks);
+    b.head.rotation.y = lerp(b.head.rotation.y, headYaw - b.tilt.rotation.y - b.chest.rotation.y, ks);
     b.head.rotation.x = lerp(b.head.rotation.x, headPitch, ks);
-    autoBend(b, k, { elbowL, elbowR, kneeL, kneeR });
-    // Pelerin: hızla kalkar; dalga omuzdan uca doğru gecikerek ilerler, uçta en geniştir.
+    autoBend(b, ka, { elbowL, elbowR, kneeL: gait ? gait.kneeL : kneeL, kneeR: gait ? gait.kneeR : kneeR, ankleL: gait?.ankleL, ankleR: gait?.ankleR });
+    // Kılıç izi: namlular savrulurken ya da avcı dönerek keserken arkasında ince bir ışık perdesi kalır.
+    const cutting = !this.dead && this.weapon === 'blade' && (this.swingT >= 0 || this.spinT > 0 || this.heavyT > 0);
+    this.trails[0].update(dt, b.handL, BLADE_FROM, BLADE_TO, cutting);
+    this.trails[1].update(dt, b.handR, BLADE_FROM, BLADE_TO, cutting);
+    // Pelerin: kumaş ağı kendi hesabını yapar; hafif bir esinti dururken de kıpırdatır.
     const sp = this.vel.length();
     const wind = Math.min(1, sp / 14);
     const wave = now * (6 + wind * 9);
-    const flap = 0.1 + Math.min(1.25, sp / 20) + Math.sin(wave) * 0.05 * Math.min(1, hs / 4);
     const kc = 1 - Math.exp(-dt * 7);
-    this.cloak.rotation.x = lerp(this.cloak.rotation.x, flap - tilt * 0.4, kc);
-    this.cloakMid.rotation.x = lerp(this.cloakMid.rotation.x, -flap * 0.32 + Math.sin(wave - 1.1) * (0.06 + 0.24 * wind), kc);
-    this.cloakTip.rotation.x = lerp(this.cloakTip.rotation.x, -flap * 0.26 + Math.sin(wave - 2.3) * (0.1 + 0.34 * wind), kc);
-    this.cloak.rotation.z = lerp(this.cloak.rotation.z, -bank * 0.6 + Math.sin(wave * 0.6) * 0.04 * wind, kc);
+    this.cape.mesh.visible = b.root.visible;
+    if (b.root.visible) this.cape.update(dt, 1.1, 0.6, g.world.heightAt(this.pos.x, this.pos.z));
+    else this.cape.reset();
     // At kuyruğu da aynı rüzgârla savrulur.
     if (b.hairTail) b.hairTail.rotation.x = lerp(b.hairTail.rotation.x, Math.min(1.3, sp / 16) + Math.sin(wave + 0.7) * 0.1 * wind - tilt * 0.3, kc);
   }

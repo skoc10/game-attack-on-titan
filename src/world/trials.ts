@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import { masonryMaterial, rockMaterial, weathered, woodMaterial } from '../core/masonry';
+import { grassTexture } from '../core/textures';
+import { treeMaterial } from '../core/foliage';
+import { waterMaterial } from '../core/water';
+import { noise1 } from '../systems/gait';
+import { pineGeo, rockGeo } from './treeGeo';
 import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { CHEST_NAMES, PACKS, TRIALS, TRIAL_BY_ID, TRIAL_CFG, TRIAL_POWER, type TrialDef, type TrialId } from '../data/trials';
@@ -19,7 +25,6 @@ const v = new THREE.Vector3();
 const BAY_Y = 1500;
 const BAY_X = 2400;
 const BAY_Z = -2400;
-const SEA = 0xbcd3dc;
 /** Gölün yarıçapları (x: en, z: boy). */
 const LAKE_X = 175;
 const LAKE_Z = 305;
@@ -389,8 +394,10 @@ export class Trials {
       const x = Math.sin(k * 127.1 + 3.7) * 43758.5453;
       return x - Math.floor(x);
     };
+    const turf = grassTexture();
+    turf.repeat.set(400, 400);
     // Vadi tabanı: çayır; ortasında kumlu kıyısıyla sığ bir göl.
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(1800, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x5f8040 }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(1800, 48).rotateX(-Math.PI / 2), masonryMaterial({ map: turf, normal: null }, { color: 0xb8c488 }));
     ground.receiveShadow = true;
     group.add(ground);
     const disc = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2);
@@ -399,58 +406,84 @@ export class Trials {
     sand.position.y = 0.05;
     sand.receiveShadow = true;
     group.add(sand);
-    const water = new THREE.Mesh(disc, new THREE.MeshLambertMaterial({ color: 0x2a6f8f, transparent: true, opacity: 0.82, depthWrite: false }));
+    const water = new THREE.Mesh(disc, waterMaterial(0x4a8a86, 0x123f52, 0xc2d6e4, true));
     water.scale.set(LAKE_X, 1, LAKE_Z);
     water.position.y = 0.55;
     group.add(water);
     // Gölün içindeki kayalar ve kıyıdaki ağaçlar: kanca atılabilir.
-    const rock = new THREE.MeshLambertMaterial({ color: 0x6f6a60, flatShading: true });
+    const rock = rockMaterial({ vertexColors: true }, 0.9);
+    const stone = rockGeo();
     for (let i = 0; i < 8; i++) {
       const side = i % 2 ? 1 : -1;
       const h = 16 + rnd(i) * 16;
       const r = 3 + rnd(i + 20) * 3;
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 1.3, h, 7).translate(0, h / 2, 0), rock);
-      m.position.set(side * (45 + rnd(i + 40) * 55), 0, -T.bay.len / 2 + (i + 0.5) * (T.bay.len / 8));
-      m.rotation.y = i * 1.7;
-      m.castShadow = true;
+      const m = new THREE.Mesh(stone, rock);
+      m.scale.set(r * 1.5, h * 0.72, r * 1.5);
+      m.position.set(side * (45 + rnd(i + 40) * 55), h * 0.3, -T.bay.len / 2 + (i + 0.5) * (T.bay.len / 8));
+      m.rotation.set((rnd(i + 50) - 0.5) * 0.24, i * 1.7, (rnd(i + 55) - 0.5) * 0.24);
+      m.castShadow = m.receiveShadow = true;
       group.add(m);
       this.stacks.push(m);
     }
-    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5a4028 });
-    const leafMat = new THREE.MeshLambertMaterial({ color: 0x2f5f2c, flatShading: true });
-    const trunkGeo = new THREE.CylinderGeometry(0.7, 1.1, 1, 7).translate(0, 0.5, 0);
-    const leafGeo = new THREE.ConeGeometry(1, 1, 8).translate(0, 0.5, 0);
-    for (let i = 0; i < 70; i++) {
-      const a = (i / 70) * Math.PI * 2 + rnd(i + 60) * 0.08;
+    // Ağaçlar ormanın çamlarıdır; kanca ışını onların yerine sade, görünmez biçimlere atılır.
+    const COUNT = 110;
+    const pines = new THREE.InstancedMesh(pineGeo(false), treeMaterial(0.02, 45), COUNT);
+    pines.castShadow = pines.receiveShadow = true;
+    pines.frustumCulled = false;
+    const solidMat = new THREE.MeshBasicMaterial();
+    const solidGeo = new THREE.ConeGeometry(0.24, 0.9, 7).translate(0, 0.5, 0);
+    const tm = new THREE.Matrix4();
+    const tq = new THREE.Quaternion();
+    for (let i = 0; i < COUNT; i++) {
+      const a = (i / COUNT) * Math.PI * 2 + rnd(i + 60) * 0.08;
       const k = 1.12 + rnd(i + 80) * rnd(i + 90) * 0.9;
-      const h = 22 + rnd(i + 100) * 20;
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.scale.set(1 + h * 0.03, h * 0.5, 1 + h * 0.03);
-      const leaf = new THREE.Mesh(leafGeo, leafMat);
-      leaf.scale.set(h * 0.26, h * 0.7, h * 0.26);
-      leaf.position.y = h * 0.32;
-      trunk.castShadow = leaf.castShadow = true;
-      tree.add(trunk, leaf);
-      tree.position.set(Math.sin(a) * (LAKE_X + 14) * k, 0, Math.cos(a) * (LAKE_Z + 14) * k);
-      group.add(tree);
-      this.stacks.push(tree);
+      const h = 20 + rnd(i + 100) * 20;
+      const x = Math.sin(a) * (LAKE_X + 14) * k;
+      const z = Math.cos(a) * (LAKE_Z + 14) * k;
+      const w = 0.5 + h * 0.022;
+      pines.setMatrixAt(i, tm.compose(new THREE.Vector3(x, -0.4, z), tq.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rnd(i + 110) * 6.28), new THREE.Vector3(w, h, w)));
+      pines.setColorAt(i, new THREE.Color().setHSL(0.12, 0.12, 0.78 + rnd(i + 120) * 0.22));
+      const solid = new THREE.Mesh(solidGeo, solidMat);
+      solid.visible = false;
+      solid.position.set(x, 0, z);
+      solid.scale.setScalar(h);
+      group.add(solid);
+      this.stacks.push(solid);
     }
-    // Vadiyi çeviren tepeler.
-    const hillMat = new THREE.MeshLambertMaterial({ color: 0x4a6a3c, flatShading: true });
+    group.add(pines);
+    // Vadiyi çeviren tepeler: yuvarlanmış sırtlar, eteklerinde çayır, tepelerinde taş.
+    const hillMat = weathered(new THREE.MeshLambertMaterial({ vertexColors: true, map: turf }));
+    const lowC = new THREE.Color(0xa8b67c);
+    const topC = new THREE.Color(0x9a9684);
+    const hc = new THREE.Color();
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + rnd(i + 200) * 0.2;
       const d = 760 + rnd(i + 210) * 320;
       const h = 130 + rnd(i + 220) * 170;
-      const hill = new THREE.Mesh(new THREE.ConeGeometry(260 + rnd(i + 230) * 160, h, 9), hillMat);
-      hill.position.set(Math.sin(a) * d, h / 2 - 4, Math.cos(a) * d);
-      hill.rotation.y = rnd(i + 240) * 6;
+      const R = 300 + rnd(i + 230) * 180;
+      const geo = new THREE.PlaneGeometry(2, 2, 36, 36).rotateX(-Math.PI / 2);
+      const P = geo.attributes.position;
+      const col = new Float32Array(P.count * 3);
+      for (let j = 0; j < P.count; j++) {
+        const x = P.getX(j);
+        const z = P.getZ(j);
+        const rr = Math.min(1, Math.hypot(x, z));
+        const bump = noise1(x * 3.1 + i * 7) * noise1(z * 3.3 + i * 11) * 0.5 + noise1(x * 7 + z * 5 + i) * 0.12 + noise1(z * 13 - x * 9 + i * 3) * 0.05;
+        const y = (0.5 + 0.5 * Math.cos(rr * Math.PI)) ** 1.25 * (1 + bump * 0.9);
+        P.setXYZ(j, x * R, y * h - 6, z * R);
+        hc.copy(lowC).lerp(topC, Math.max(0, Math.min(1, (y - 0.45) * 2.2 + bump)));
+        hc.toArray(col, j * 3);
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.computeVertexNormals();
+      const hill = new THREE.Mesh(geo, hillMat);
+      hill.position.set(Math.sin(a) * d, 0, Math.cos(a) * d);
       group.add(hill);
     }
     // Gemi: tekne, güverte, direk ve yelken.
     const ship = new THREE.Group();
-    const wood = new THREE.MeshLambertMaterial({ color: 0x6a4428 });
-    const dark = new THREE.MeshLambertMaterial({ color: 0x3e2817 });
+    const wood = woodMaterial(0x6a4428);
+    const dark = woodMaterial(0x3e2817);
     const hull = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 2.6, 30, 10, 1).rotateX(Math.PI / 2).scale(1, 0.75, 1), wood);
     hull.position.y = 2.2;
     hull.castShadow = true;
@@ -493,12 +526,11 @@ export class Trials {
     if (!this.bay) this.buildBay();
     const fog = g.scene.fog as THREE.Fog;
     this.saved = { fog: fog.color.getHex(), near: fog.near, far: fog.far, mountains: g.world.mountains.visible, sky: g.world.sky.visible };
-    fog.color.setHex(SEA);
     fog.near = 320;
     fog.far = 1500;
-    (g.scene.background as THREE.Color).setHex(SEA);
     g.world.mountains.visible = false;
-    g.world.sky.visible = false;
+    // Gölde ve kıyısındaki kumda ot bitmez.
+    g.world.bare = (x, z) => ((x - BAY_X) / (LAKE_X + 12)) ** 2 + ((z - BAY_Z) / (LAKE_Z + 12)) ** 2 < 1;
     this.back.copy(p.pos);
     this.bay!.visible = true;
     g.world.realmY = BAY_Y;
@@ -526,6 +558,7 @@ export class Trials {
     g.world.mountains.visible = s.mountains;
     g.world.sky.visible = s.sky;
     g.world.realmY = null;
+    g.world.bare = null;
     for (const o of [...this.stacks, this.ship!]) {
       const i = g.world.grappleTargets.indexOf(o);
       if (i >= 0) g.world.grappleTargets.splice(i, 1);

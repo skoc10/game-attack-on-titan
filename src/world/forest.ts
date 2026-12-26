@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { rockMaterial } from '../core/masonry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CFG } from '../data/config';
+import { LOW_POWER } from '../core/device';
 import { mulberry32, type Rng } from '../core/rng';
-import { applyWind } from '../core/wind';
+import { treeMaterial } from '../core/foliage';
+import { bushGeo, giantGeo, leafyGeo, pineGeo, rockGeo } from './treeGeo';
 import { heightAt } from './terrain';
 import { DIRS, EDGE, GIANT_FOREST, ROAD_END, districtGap, inGiantForest, onRoad, wallDist } from './layout';
 
@@ -217,129 +220,79 @@ function giantTrees(trees: Tree[], rng: Rng) {
 /** Ağaç ve süs bölgelerinin kenar uzunluğu (m). */
 const CHUNK = 340;
 
-/** Geometrinin tüm köşelerini, yüksekliğe göre koyudan açığa giden bir renge boyar. */
-function paint(geo: THREE.BufferGeometry, low: THREE.Color, high: THREE.Color, y0: number, y1: number) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  const pos = g.attributes.position;
-  const col = new Float32Array(pos.count * 3);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const t = Math.min(1, Math.max(0, (pos.getY(i) - y0) / (y1 - y0)));
-    c.copy(low).lerp(high, t);
-    col[i * 3] = c.r;
-    col[i * 3 + 1] = c.g;
-    col[i * 3 + 2] = c.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.deleteAttribute('uv');
-  return g;
-}
-
-/** Birim ağaç: gövde yarıçapı 1, boy 1. Örnek başına (r, h, r) ile ölçeklenir. */
-function trunkGeo(top: number) {
-  const bark0 = new THREE.Color(0x3a2a1e);
-  const bark1 = new THREE.Color(0x6b5240);
-  // Gövde tacın içinde biter; tepeden dışarı taşmaz.
-  const trunk = new THREE.CylinderGeometry(0.3, 1, top, 8, 4);
-  trunk.translate(0, top / 2, 0);
-  const flare = new THREE.CylinderGeometry(1, 1.5, 0.05, 8);
-  flare.translate(0, 0.025, 0);
-  return mergeGeometries([paint(trunk, bark0, bark1, 0, 1), paint(flare, bark0, bark0, 0, 1)])!;
-}
-
-function pineGeo() {
-  const dark = new THREE.Color(0x2a4d32);
-  const light = new THREE.Color(0x5a8a4a);
-  const parts = [trunkGeo(0.9)];
-  // Üç katlı konik taç: alt kat geniş ve koyu, tepe dar ve açık.
-  const tiers: [number, number, number][] = [
-    [0.4, 5.4, 0.3],
-    [0.56, 4.2, 0.27],
-    [0.71, 3.0, 0.3],
-  ];
-  tiers.forEach(([y, rad, h], i) => {
-    const cone = new THREE.ConeGeometry(rad, h, 9, 1);
-    cone.rotateY(i * 0.4);
-    cone.translate(0, y + h / 2, 0);
-    parts.push(paint(cone, dark.clone().lerp(light, i * 0.18), light.clone().lerp(new THREE.Color(0x86a85a), i * 0.25), y, y + h));
-  });
-  return mergeGeometries(parts)!;
-}
-
-function leafyGeo() {
-  const dark = new THREE.Color(0x3f6a30);
-  const light = new THREE.Color(0x8fb455);
-  const parts = [trunkGeo(0.8)];
-  // Üst üste binen yuvarlak yaprak kümeleri.
-  const blobs: [number, number, number, number, number][] = [
-    [0, 0.74, 0, 4.6, 0.21],
-    [2.6, 0.64, 1.0, 3.2, 0.15],
-    [-2.4, 0.66, -1.2, 3.4, 0.16],
-    [0.6, 0.62, -2.6, 3.0, 0.14],
-    [-0.8, 0.86, 1.4, 3.0, 0.14],
-  ];
-  for (const [x, y, z, rad, ry] of blobs) {
-    const b = new THREE.IcosahedronGeometry(1, 1);
-    b.scale(rad, ry, rad);
-    b.translate(x, y, z);
-    parts.push(paint(b, dark, light, y - ry, y + ry));
-  }
-  return mergeGeometries(parts)!;
-}
-
 /**
- * Birim dev ağaç (boy 1, her eksende aynı ölçekle büyütülür): kök payandaları, kalın gövde,
- * yukarı doğru açılan dallar ve dal uçlarında iri yaprak kümeleri. Dallara ve gövdeye kanca atılır.
+ * Kanca ışını için sade gövde ve taç biçimleri: çizilen yaprak kartlarının boşluklarından etkilenmez, hesabı ucuzdur.
+ * Birim ağaçta kurulur (dev ağaç her eksende boyla, öbürleri gövde yarıçapı ve boyla ölçeklenir).
  */
-function giantGeo() {
-  const bark0 = new THREE.Color(0x2e2117);
-  const bark1 = new THREE.Color(0x5e4634);
-  const dark = new THREE.Color(0x26492a);
-  const light = new THREE.Color(0x6a9446);
+function solidGeo(kind: 0 | 1 | 2) {
   const parts: THREE.BufferGeometry[] = [];
-  const trunk = new THREE.CylinderGeometry(GIANT_TRUNK * 0.48, GIANT_TRUNK, 0.92, 12, 8);
-  trunk.translate(0, 0.46, 0);
-  parts.push(paint(trunk, bark0, bark1, 0, 0.9));
-  const flare = new THREE.CylinderGeometry(GIANT_TRUNK, GIANT_TRUNK * 1.9, 0.045, 12);
-  flare.translate(0, 0.0225, 0);
-  parts.push(paint(flare, bark0, bark0, 0, 1));
-  // Kök payandaları: gövdenin dibinden toprağa yayılan kalın kökler.
-  for (let i = 0; i < 6; i++) {
-    const root = new THREE.BoxGeometry(0.11, 0.032, 0.02);
-    root.translate(0.055, 0.012, 0);
-    root.rotateZ(-0.16);
-    root.rotateY(i * 1.05 + 0.3);
-    parts.push(paint(root, bark0, bark0, 0, 1));
-  }
-  const blob = (x: number, y: number, z: number, rad: number, ry: number) => {
-    const b = new THREE.IcosahedronGeometry(1, 1);
-    b.scale(rad, ry, rad);
-    b.translate(x, y, z);
-    parts.push(paint(b, dark, light, y - ry, y + ry));
+  const add = (g: THREE.BufferGeometry) => {
+    const n = g.index ? g.toNonIndexed() : g;
+    n.deleteAttribute('uv');
+    parts.push(n);
   };
-  // Dallar: gövdenin üst yarısından dışa ve yukarı açılır, uçlarında yaprak kümesi.
-  for (const { y, a, len, up, blob: rad } of BRANCHES) {
-    const br = new THREE.CylinderGeometry(0.005, 0.013, len, 6);
-    br.translate(0, len / 2, 0);
-    br.rotateZ(-up);
-    br.rotateY(a);
-    br.translate(0, y, 0);
-    parts.push(paint(br, bark0, bark1, 0, 1));
-    const tx = Math.sin(up) * len;
-    const ty = y + Math.cos(up) * len;
-    // rotateY(a), +x yönündeki ucu (cos a, -sin a) yönüne çevirir.
-    blob(Math.cos(a) * tx, ty + 0.01, -Math.sin(a) * tx, rad, BLOB_RY);
+  const ball = (x: number, y: number, z: number, rx: number, ry: number) => {
+    const b = new THREE.IcosahedronGeometry(1, 1);
+    b.scale(rx, ry, rx);
+    b.translate(x, y, z);
+    add(b);
+  };
+  if (kind === 2) {
+    const trunk = new THREE.CylinderGeometry(GIANT_TRUNK * 0.48, GIANT_TRUNK, 0.92, 12, 1);
+    trunk.translate(0, 0.46, 0);
+    add(trunk);
+    for (const { y, a, len, up, blob } of BRANCHES) {
+      const br = new THREE.CylinderGeometry(0.005, 0.013, len, 6);
+      br.translate(0, len / 2, 0);
+      br.rotateZ(-up);
+      br.rotateY(a);
+      br.translate(0, y, 0);
+      add(br);
+      const tx = Math.sin(up) * len;
+      ball(Math.cos(a) * tx, y + Math.cos(up) * len + 0.01, -Math.sin(a) * tx, blob, BLOB_RY);
+    }
+    for (const [x, y, z, rad, ry] of CROWN) ball(x, y, z, rad, ry);
+  } else {
+    const trunk = new THREE.CylinderGeometry(0.3, 1.1, 0.9, 8, 1);
+    trunk.translate(0, 0.45, 0);
+    add(trunk);
+    if (kind === 0) {
+      const cone = new THREE.ConeGeometry(5, 0.72, 9, 1);
+      cone.translate(0, 0.64, 0);
+      add(cone);
+    } else {
+      ball(0, 0.75, 0, 4.4, 0.2);
+      ball(0, 0.63, 0, 5.4, 0.13);
+    }
   }
-  // Tepe tacı
-  for (const [x, y, z, rad, ry] of CROWN) blob(x, y, z, rad, ry);
   return mergeGeometries(parts)!;
 }
+
+/** Bu uzaklıktan sonra bölgeler az kartlı ağaçlarla çizilir (m). */
+const LOD_NEAR = LOW_POWER ? 90 : 420;
+
+/** Bölgelerin ayrıntı düzeyini oyuncuya göre seçer: yakında tam ağaç, uzakta sade sürümü. */
+export function updateForestLod(meshes: THREE.InstancedMesh[], x: number, z: number) {
+  for (const m of meshes) {
+    const s = m.boundingSphere!;
+    const near = Math.hypot(s.center.x - x, s.center.z - z) < LOD_NEAR + CHUNK * 0.5;
+    const geo = (near ? m.userData.near : m.userData.far) as THREE.BufferGeometry;
+    if (m.geometry !== geo) m.geometry = geo;
+  }
+}
+
+let forestMat: THREE.Material | null = null;
+let forestGeo: { near: THREE.BufferGeometry; far: THREE.BufferGeometry; solid: THREE.BufferGeometry }[] | null = null;
 
 export function buildForest(trees: Tree[], rng: Rng) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   // Ağaçlar rüzgârda tepeden sallanır (dev ağaçlar çok az).
-  applyWind(mat, 0.02, 45);
-  const kinds = [pineGeo(), leafyGeo(), giantGeo()];
+  const mat = (forestMat ??= treeMaterial(0.02, 45));
+  const shape = { trunk: GIANT_TRUNK, branches: BRANCHES, crown: CROWN, blobRy: BLOB_RY };
+  const kinds = (forestGeo ??= ([pineGeo, leafyGeo, (far: boolean) => giantGeo(shape, far)] as const).map((make, i) => ({
+    near: make(false),
+    far: make(true),
+    solid: solidGeo(i as 0 | 1 | 2),
+  })));
   const meshes: THREE.InstancedMesh[] = [];
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -355,7 +308,9 @@ export function buildForest(trees: Tree[], rng: Rng) {
     list.push(t);
   }
   for (const list of chunks.values()) {
-    const im = new THREE.InstancedMesh(kinds[list[0].kind], mat, list.length);
+    const kind = kinds[list[0].kind];
+    const im = new THREE.InstancedMesh(kind.far, mat, list.length);
+    im.userData = { near: kind.near, far: kind.far };
     list.forEach((t, i) => {
       const spin = rng() * 6.28;
       // Dev ağacın dönüşü sabittir: üstünde durulan dallar ve yaprak kümeleri aynı yerde hesaplanır.
@@ -374,6 +329,11 @@ export function buildForest(trees: Tree[], rng: Rng) {
     im.computeBoundingSphere();
     im.castShadow = true;
     im.receiveShadow = true;
+    // Kanca ışını sade biçime atılır; örnek yerleri aynı diziyi paylaşır (sökülen ağaç ikisinde de kaybolur).
+    const solid = new THREE.InstancedMesh(kind.solid, mat, list.length);
+    solid.instanceMatrix = im.instanceMatrix;
+    solid.boundingSphere = im.boundingSphere;
+    im.raycast = (ray, hits) => solid.raycast(ray, hits);
     meshes.push(im);
   }
   return meshes;
@@ -404,9 +364,8 @@ export function buildProps(trees: Tree[], rng: Rng) {
     const r = Math.hypot(sp.x, sp.z);
     return r > 345 && r < EDGE && wallDist(sp.x, sp.z) >= 12 && !onRoad(sp.x, sp.z, 7.5) && districtGap(sp.x, sp.z) > 2;
   });
-  const bushGeo = paint(new THREE.IcosahedronGeometry(1, 1), new THREE.Color(0x2f4f26), new THREE.Color(0x7a9a48), -1, 1);
-  const rockGeo = paint(new THREE.DodecahedronGeometry(1, 0), new THREE.Color(0x55524c), new THREE.Color(0x9c978c), -1, 1);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const bushMat = treeMaterial(0.04, 2);
+  const rockMat = rockMaterial({ vertexColors: true }, 0.42);
   const bushes = valid.filter((v) => !v.rock);
   const rocks = valid.filter((v) => v.rock);
   const m = new THREE.Matrix4();
@@ -427,7 +386,7 @@ export function buildProps(trees: Tree[], rng: Rng) {
     for (const list of chunks.values()) out.push(makeChunk(geo, list, rock));
   };
   const makeChunk = (geo: THREE.BufferGeometry, list: typeof valid, rock: boolean) => {
-    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    const im = new THREE.InstancedMesh(geo, rock ? rockMat : bushMat, list.length);
     list.forEach((sp, i) => {
       const k = rock ? 0.5 + rng() * 1.4 : 0.8 + rng() * 1.3;
       q.setFromEuler(e.set(rock ? rng() * 3 : 0, rng() * 6.28, rock ? rng() * 3 : 0));
@@ -442,7 +401,7 @@ export function buildProps(trees: Tree[], rng: Rng) {
     im.receiveShadow = true;
     return im;
   };
-  make(bushGeo, bushes, false);
-  make(rockGeo, rocks, true);
+  make(bushGeo(), bushes, false);
+  make(rockGeo(), rocks, true);
   return out;
 }

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { CFG } from './data/config';
 import { Input } from './core/input';
 import { GameAudio } from './core/audio';
+import { Blasts } from './core/blasts';
+import { Decals } from './core/decals';
 import { Particles } from './core/particles';
 import { SlashFx } from './core/slashfx';
 import { Shockwaves } from './core/shockwave';
@@ -41,7 +43,10 @@ import { Spawner } from './world/spawner';
 import { Stations } from './world/stations';
 import { TITAN_IDS, TITANS, type TitanId } from './data/titans';
 import { Grass } from './world/grass';
-import { SUN_DIR, buildEnvironment } from './world/terrain';
+import { tickWater } from './core/water';
+import { LOW_POWER } from './core/device';
+import { SUN_DIR } from './core/atmosphere';
+import { buildEnvironment } from './world/terrain';
 import { spawnable, zoneName } from './world/layout';
 import { Player } from './player/player';
 import { Horse } from './player/horse';
@@ -87,6 +92,9 @@ export class Game {
   readonly smoke: Particles;
   readonly slashes: SlashFx;
   readonly rings: Shockwaves;
+  /** Yerde kalan izler: kan, yanık, çatlak. */
+  readonly decals: Decals;
+  readonly blasts: Blasts;
   readonly spears: Spears;
   readonly cannons: Cannons;
   readonly boulders: Boulders;
@@ -202,7 +210,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement) {
     this.debug = new URLSearchParams(location.search).has('debug');
     // Dokunmatik cihazlar (tablet, telefon) çoğunlukla daha zayıf: çözünürlük ve gölge haritası küçülür.
-    const lowPower = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const lowPower = LOW_POWER;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     // Masaüstünde ekranın tam çözünürlüğüne (2 kata) kadar çıkılır; kare süresi uzarsa kendiliğinden düşer.
     const dpr = window.devicePixelRatio || 1;
@@ -214,14 +222,14 @@ export class Game {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const fogColor = new THREE.Color(0xbfd0de);
     this.scene.background = fogColor;
-    this.scene.fog = new THREE.Fog(fogColor, 160, 2200);
-    this.hemi = new THREE.HemisphereLight(0xd4e4f4, 0x6a6048, 1.15);
+    this.scene.fog = new THREE.Fog(fogColor, 90, 3400);
+    this.hemi = new THREE.HemisphereLight(0xc3d8f2, 0x7d7050, 1.3);
     this.scene.add(this.hemi);
     this.scene.environment = buildEnvironment(this.renderer);
     this.post = lowPower || new URLSearchParams(location.search).has('nopost') ? null : new PostFx(this.renderer, this.scene, this.camera);
     // Güneş: gölge haritası oyuncuyu izleyen alanı kapsar. Masaüstünde 400 m (uzaktaki devler ve ağaçlar da gölge düşürür),
     // zayıf cihazlarda 220 m; harita alanla birlikte büyür ki gölgenin keskinliği aynı kalsın.
-    this.sun = new THREE.DirectionalLight(0xfff0d6, 2.6);
+    this.sun = new THREE.DirectionalLight(0xffe3b8, 3.1);
     this.sun.castShadow = true;
     const shadowSize = lowPower ? 1024 : 4096;
     const shadowHalf = lowPower ? 110 : SHADOW_HALF;
@@ -242,6 +250,15 @@ export class Game {
     this.smoke = new Particles(this.scene, 900, true);
     this.slashes = new SlashFx(this.scene, 16);
     this.rings = new Shockwaves(this.scene);
+    const ground = (x: number, z: number) => this.world.heightAt(x, z);
+    this.decals = new Decals(this.scene, ground, lowPower ? 90 : 220);
+    this.blasts = new Blasts(this.scene, this.particles, this.smoke, this.decals, ground, lowPower);
+    this.particles.ground = ground;
+    this.smoke.ground = ground;
+    this.particles.onSplat = (x, _y, z, size) => {
+      // Her damla değil, irileri iz bırakır.
+      if (size > 0.24 && Math.random() < 0.3) this.decals.add('blood', x, z, 0.5 + size * 4 + Math.random() * 0.8, 35);
+    };
     this.spears = new Spears(this.scene);
     this.cannons = new Cannons(this.scene);
     this.boulders = new Boulders(this.scene);
@@ -264,7 +281,7 @@ export class Game {
     this.remains = new Remains(this);
     this.flares = new Flares(this);
     this.demolition = new Demolition(this);
-    this.grass = new Grass(this.scene, this.world);
+    this.grass = new Grass(this.scene, this.world, lowPower);
     this.quests = new QuestLog(this);
     this.story = new Story(this);
     this.npcs = new Npcs(this);
@@ -769,7 +786,9 @@ export class Game {
       // Hızlı geçiş: yol boyunca beyaz bir iz ve kısa bir parlama.
       for (let i = 0; i < 26; i++) {
         const along = -3 + i * 0.5;
-        this.particles.emit(at.x + look.x * along, at.y + look.y * along, at.z + look.z * along, look.x * 3, 0.5, look.z * 3, 0.35 + i * 0.012, 0xfff4e0);
+        const jx = (Math.random() - 0.5) * 1.6;
+        const jy = (Math.random() - 0.5) * 1.6;
+        this.particles.emit(at.x + look.x * along + jx, at.y + look.y * along + jy, at.z + look.z * along + jx, look.x * 34, look.y * 34, look.z * 34, 0.2 + Math.random() * 0.2, 0xfff4e0);
       }
       this.hud.flash('#ffffff', 0.12 + power * 0.14, 0.25);
     }
@@ -897,6 +916,9 @@ export class Game {
     this.particles.burst(target, 90, 40, 1.2, def.color, 8, 6);
     this.particles.burst(target, 30, 30, 0.4, 0xffffff, 3, 0, 1);
     this.particles.burst(target, 40, 24, 1.3, 0x7d7564, def.radius * 2, 2, 2.4, 1.4);
+    this.blasts.dustRing(p.x, p.z, def.radius * 1.5, 18 + def.height * 0.6, 0xa89a82, 34);
+    this.decals.add('scorch', p.x, p.z, 6 + def.height * 0.7, 70);
+    this.decals.add('crack', p.x, p.z, 8 + def.height * 0.9, 70);
     this.rings.spawn(p.x, p.y, p.z, 34 + def.height, def.color, 0.7);
     this.rings.spawn(p.x, p.y, p.z, 20, 0xffffff, 0.45);
     // Dönüşüm patlaması: form ne kadar iriyse o kadar geniş ve sert; dev yıkıcılarda dev gibi, bazen sur boyunda.
@@ -914,8 +936,8 @@ export class Game {
     this.audio.explosion(p.x, p.z);
     this.rings.spawn(p.x, p.y, p.z, R, 0xffe2a0, 0.9);
     this.rings.spawn(p.x, p.y, p.z, R * 0.6, 0xffffff, 0.6);
-    const n = Math.min(260, Math.round(R * 1.6));
-    this.particles.burst(target, n, R * 0.9, 1.4, 0xffb04a, R * 0.15, 4, 2 + R * 0.02);
+    this.blasts.explode(target, Math.min(20, 5 + R * 0.12));
+    this.particles.burst(target, 120, R * 0.9, 1.2, 0xffb04a, R * 0.1, 3);
     this.smoke.burst(target, Math.min(90, Math.round(R * 0.6)), R * 0.5, 3, 0xd8d2c8, R * 0.3, 5, 3 + R * 0.04, 2);
     if (def.colossal) {
       this.demolition.smash(p.x, p.z, R * 0.5, p);
@@ -1027,6 +1049,7 @@ export class Game {
     this.world.sky.position.copy(this.camera.position);
     this.world.mountains.position.set(this.camera.position.x, 0, this.camera.position.z);
     (this.world.sky.material as THREE.ShaderMaterial).uniforms.time.value = this.skyTime;
+    if (this.post) this.post.shafts.enabled = this.world.sky.visible;
     // Gölge haritası titremesin diye merkez birkaç metrelik adımlarla kayar.
     const cx = Math.round(p.x / 6) * 6;
     const cz = Math.round(p.z / 6) * 6;
@@ -1035,6 +1058,7 @@ export class Game {
     this.sun.position.set(cx + SUN_DIR.x * 350, cy + SUN_DIR.y * 350, cz + SUN_DIR.z * 350);
     this.sun.target.updateMatrixWorld();
     this.grass.update(p.x, p.z);
+    tickWater(dt);
     this.world.update(dt, p.x, p.z);
     this.gust = tickWind(dt);
   }
@@ -1250,6 +1274,8 @@ export class Game {
     this.smoke.update(sdt);
     this.slashes.update(sdt);
     this.rings.update(sdt);
+    this.decals.update(sdt);
+    this.blasts.update(sdt);
     this.spears.update(sdt, this);
     this.cannons.update(sdt, this);
     this.boulders.update(sdt, this);

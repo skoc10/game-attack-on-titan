@@ -357,7 +357,7 @@ Tırmanıcı ve Sürü Devi iri doğmaz; diğerleri bazen türünün 1,35–1,8 
 ## Devler, at ve görüntü
 
 - **Daha güçlü devler:** canları %40, vuruşları %30 arttı. Devlerin yaklaşık altıda biri türünün boyundan 1,35–1,8 kat iri doğar (canları da 1,6 kat); 20 m'yi aşan taşçılar ve zırhlılar görülebilir.
-- **Daha gerçekçi devler:** deri artık yumuşak, fiziksel gölgeyle çizilir: lekeli ve damarlı deri dokusu, ince kabartma, gökten yansıyan hafif parıltı, deri altından sızan sıcak kenar ışığı; konturlar inceldi. Her devin ten rengi biraz farklı; bazıları şişman ve göbekli, bazıları sıska, kol boyları değişir. Yürürken her adımda gövdeleri iner kalkar ve yükü taşıyan bacağa doğru yana yatar, başları avlarına döner.
+- **Daha gerçekçi devler:** deri artık yumuşak, fiziksel gölgeyle çizilir: lekeli ve damarlı deri dokusu, ince kabartma, gökten yansıyan hafif parıltı, deri altından sızan sıcak kenar ışığı. Gövde tek parçadır: göğüs, karın, omuz ve kalça kasları birbirine yumuşakça karışır, çizgi film konturu yoktur. Her devin ten rengi biraz farklı; bazıları şişman ve göbekli, bazıları sıska, kol boyları değişir. Yürürken her adımda gövdeleri iner kalkar ve yükü taşıyan bacağa doğru yana yatar, başları avlarına döner.
 - **At:** yeniden yapıldı. Derin göğüslü, dolgun sağrılı, kavisli boyunlu bir doru at: yele, dökülen kuyruk, alında beyaz akıtma, iki bacakta beyaz çorap, yular, dizgin, eyer ve üzengiler. Adım, tırıs ve dörtnalda bacaklar gerçek sırasıyla basar; ön bacakta diz geriye, arka bacakta sıçrama eklemi öne kırılır. Dururken ara sıra otlanır, kuyruğunu sallar.
 - **Sur tepeleri:** yürüme yolunda üst üste binen taşların titreşmesi giderildi; dış kenarda kesintisiz mazgallı korkuluk, iç kenarda alçak bir korkuluk var.
 - **Görüntü:** masaüstünde güneş, yıldırım ve parlak ışıklar hafifçe parıldar; renkler biraz daha doygun, gölgeler serin, ışıklar sıcak; ekran kenarları hafifçe kararır. Dokunmatik cihazlarda bu işlem kapalıdır; masaüstünde adrese `?nopost` eklenerek kapatılabilir.
@@ -544,7 +544,8 @@ Dokunmatikte görev ve bildirim yazılarındaki klavye tuşları ekran tuşları
 ## Geliştirme
 
 - `src/data/config.ts` — denge sayıları; `src/data/titans.ts` — dev formları (boy, hız, güçler, bar bedelleri).
-- `src/enemies/humanoid.ts` — eklemli karakter modeli ve kontur kurucu (`Rig`); `src/core/textures.ts` — kodla çizilen dokular.
+- `src/enemies/humanoid.ts` — eklemli karakter modeli; `src/enemies/anatomy.ts` — gövde, yüz, el ve ayakların biçimi; `src/core/sculpt.ts` — bu biçimleri tek parça yüzeye çeviren yontma aracı; `src/systems/gait.ts` — yürüme ve koşma eğrileri.
+- `src/core/paint.ts` — kodla çizilen dokular (çimen, taş, cephe, kiremit, deri, duman…); `src/core/masonry.ts` — yapı malzemeleri; `src/core/jobs.ts` ve `worker.ts` — yontma ve doku çizimini arka planda yapan iş sırası.
 - `src/world/` arazi, surlar, orman, harabeler, kutular, ikmal noktaları, dev üretici; dünyanın yerleşimi (sur yayları, kapılar, kasabalar, köyler, çarpışma) saf ve testli olarak `src/world/layout.ts` içinde · `src/player/` oyuncu, kanca, at, dev formu · `src/enemies/` devler · `src/systems/` saf oyun mantığı (testli) · `src/ui/` HUD, menü, mini harita, dokunmatik kontroller (`touch.ts`; düzen kuralları `src/systems/touchLayout.ts`).
 - `?debug` parametresi: `1` barı doldur, `2` her türden iğne ver, `3` Demir Sur'a ışınlan, `4` dev üret, `5` XP ver; `window.__game` konsoldan erişilir.
 
@@ -675,6 +676,13 @@ Devler yalnızca **Hücum Devi**'ne kendiliğinden saldırır. Başka bir forma 
 Oyun ekranın tam çözünürlüğüne (2 kata) kadar net çizilir. Kare süresi uzayıp oyun takılmaya başlarsa çözünürlük kendiliğinden düşer, akıcılık geri gelir; takıldığı düzeye bir daha çıkmaz. Yer, sur ve ev dokuları eğik açıdan bakınca da net kalır.
 
 Güneş gölgesi masaüstünde oyuncunun 200 m çevresini kapsar (önceden 110 m): uzaktaki devler, ağaçlar ve evler de gölge düşürür.
+
+- **Doğa:** ağaçların dalları ve yaprakları vardır, rüzgârda sallanır; çimen öbekleri, başaklı otlar ve çiçekler bölge bölge değişir, rüzgâr çayırın üstünden dalga dalga geçer. Hava uzakta puslanır, güneşe bakarken ısınır. Göldeki su dalgalanır, gökyüzünü yansıtır.
+- **Yapılar:** sur, ev, çatı, kaldırım ve tahtaların kabartması vardır; ışık yandan gelince taşların arası gölgelenir. Duvarlarda yağmur izi, yosun ve sıvası dökülmüş yerler görülür. Baskındaki yıkık evler örme taştır, duvar derzlerinden kırılır.
+- **Gövdeler:** insanlar ve devler tek parça yontulur, eklemleri kırılmadan bükülür. Canavar Dev'in kürkü, oyuncunun savrulan bir pelerini vardır.
+- **Hareket:** adım boyu hıza bağlıdır, ayak yerde kaymaz; kalça, bel, omuz ve ayak bileği ayrı ayrı çalışır. Oyuncu, devler, dönüştüğün formlar, askerler ve köylüler aynı yürüyüşü kullanır. Köylüler çekiç sallar, çapa yapar, süpürür, kasayı iki elle taşır.
+- **Efektler:** duman ve toz güneşten ışık alır; patlamada alev, duman, taş parçası ve şok halkası birlikte çıkar. Yıldırım dallanır, yerde çatlak, yanık ve kan izi kalır; kılıç ve kancanın ardında iz akar.
+- **Hız:** gövdeler ve dokular arka planda hazırlanır, yeni bir dev doğarken oyun beklemez. Telefon ve tablette ağaç ve gövde ayrıntısı daha azdır.
 
 ## Taş Sur Baskını
 

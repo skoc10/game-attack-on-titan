@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BEACON } from '../data/story';
-import { stoneTexture } from '../core/textures';
+import { masonryMaterial, stoneSurface } from '../core/masonry';
 import { heightAt } from './terrain';
 
 /** Sur ötesindeki Çağrı Kulesi: hikâyenin son durağı. Uzaktan görünsün diye tepesinde soluk bir ışık yanar. */
@@ -8,10 +8,8 @@ export function buildBeacon() {
   const [x, z] = BEACON;
   const g = new THREE.Group();
   g.position.set(x, heightAt(x, z), z);
-  const tex = stoneTexture();
-  tex.repeat.set(3, 6);
-  const stone = new THREE.MeshLambertMaterial({ color: 0x8d8a84, map: tex });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x4a4744 });
+  const stone = masonryMaterial(stoneSurface(5, 6), { color: 0xa8a49c, streaks: 0.4 });
+  const dark = masonryMaterial(stoneSurface(2, 0.5), { color: 0x6a665f });
   const bronze = new THREE.MeshLambertMaterial({ color: 0x8a6a34, emissive: 0x2a1c08 });
 
   const base = new THREE.Mesh(new THREE.CylinderGeometry(15, 17, 3, 12), dark);

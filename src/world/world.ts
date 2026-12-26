@@ -3,7 +3,7 @@ import { mulberry32 } from '../core/rng';
 import { buildMountains, buildSky, buildTerrain, heightAt } from './terrain';
 import { buildWalls } from './walls';
 import { wallPush, wallSolid, wallTopAt } from './layout';
-import { EDGE_FOREST, buildForest, buildProps, edgeForest, generateTrees, giantPerches, type Bough, type Canopy, type Tree } from './forest';
+import { EDGE_FOREST, buildForest, buildProps, edgeForest, generateTrees, giantPerches, updateForestLod, type Bough, type Canopy, type Tree } from './forest';
 import { buildRuins, generateBuildings, roofY, type Building, type HousePiece, type Village } from './ruins';
 import { buildLandmarks, type Landmark, type LandmarkPiece } from './landmarks';
 
@@ -51,6 +51,9 @@ export class World {
   private readonly pieces: Map<Building, HousePiece>;
   /** Kenar ormanının parçaları (uzaktakiler gizlenir). */
   private readonly edgeMeshes: THREE.InstancedMesh[];
+  private readonly forestMeshes: THREE.InstancedMesh[];
+  private lodX = Infinity;
+  private lodZ = Infinity;
 
   constructor(scene: THREE.Scene, fogColor: THREE.Color) {
     this.scene = scene;
@@ -66,6 +69,7 @@ export class World {
 
     this.trees = generateTrees(rng);
     const forest = buildForest(this.trees, rng);
+    this.forestMeshes = forest;
     scene.add(...forest, ...buildProps(this.trees, rng));
 
     const gen = generateBuildings(rng);
@@ -326,6 +330,12 @@ export class World {
       const c = m.boundingSphere!.center;
       m.visible = Math.hypot(c.x - x, c.z - z) < 2600 + m.boundingSphere!.radius;
     }
+    if (Math.hypot(x - this.lodX, z - this.lodZ) > 25) {
+      this.lodX = x;
+      this.lodZ = z;
+      updateForestLod(this.forestMeshes, x, z);
+      updateForestLod(this.edgeMeshes, x, z);
+    }
     for (const r of this.rotors) {
       if (Math.abs(r.position.x - x) > 900 || Math.abs(r.position.z - z) > 900) continue;
       r.rotation.z += dt * (r.userData.spin as number);
@@ -349,6 +359,8 @@ export class World {
 
   /** Buz Âlemi açıkken zemin her yerde bu yüksekliktedir (dünya aşağıda donmuş bekler). */
   realmY: number | null = null;
+  /** Çim bitmeyen yer (göl gibi); boşsa her yerde biter. */
+  bare: ((x: number, z: number) => boolean) | null = null;
 
   heightAt(x: number, z: number) {
     return this.realmY ?? heightAt(x, z);

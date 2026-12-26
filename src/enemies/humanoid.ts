@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { lerp, mulberry32 } from '../core/rng';
-import { muscleTexture, skinTexture, toonGradient } from '../core/textures';
+import { muscleTexture, skinTexture } from '../core/textures';
+import { bodyFur, furMaterial, growFur, headFur } from './fur';
+import { splitLean, type GaitPose } from '../systems/gait';
+import { bodyGeometry, bones, CHEST_Y, eyeSpot, footGeometry, fuseParts, handGeometry, headGeometry, JAW_AT, jawRestMatrix, restMatrices, roundShape, teethGeometry, type FaceShape, type Shape } from './anatomy';
 
 export type HairStyle = 'none' | 'short' | 'spiky' | 'long' | 'mane' | 'ponytail' | 'bob' | 'wild' | 'neat';
 export type BodyStyle = 'human' | 'giant' | 'titan';
@@ -31,8 +34,8 @@ export interface HumanoidOpts {
   /** Zırh plakalarının rengi. */
   plateColor?: number;
   cracks?: boolean;
-  /** Kontur kalınlığı (birim boy cinsinden). */
-  outline?: number;
+  /** Eller kabza tutan yumruk (kılıçlı avcı). */
+  grip?: boolean;
   /** Dev yüzü: 0 sırıtan, 1 ağzı açık, 2 küçük ağızlı iri gözlü, 3 gözleri kısık gülen. */
   face?: number;
   /** Sarkık göbek (0 yok, 1 iri): bazı devler şişman, bazıları sıska doğar. */
@@ -77,12 +80,16 @@ export interface HumanoidOpts {
   skeleton?: number;
 }
 
-/** Ten malzemesi: insanlarda çizgi film gölgesi, devlerde yumuşak, gerçekçi deri. */
-export type SkinMat = THREE.MeshToonMaterial | THREE.MeshStandardMaterial;
+export type SkinMat = THREE.MeshStandardMaterial;
 
 export interface Humanoid {
   root: THREE.Group;
+  /** Leğen: bütün gövde buna bağlıdır. */
   tilt: THREE.Group;
+  /** Göğüs eklemi: belin üstü (göğüs, kollar, baş) bunun çevresinde döner. */
+  chest: THREE.Group;
+  /** Göğse bağlı eşyanın asılacağı grup; koordinatları gövdeninkiyle aynıdır (0 = taban). */
+  torso: THREE.Group;
   head: THREE.Group;
   /** Alt çene: devlerde ağzı açmak için döner. */
   jaw: THREE.Group;
@@ -96,6 +103,9 @@ export interface Humanoid {
   legR: THREE.Group;
   shinL: THREE.Group;
   shinR: THREE.Group;
+  /** Ayak bilekleri. */
+  ankleL: THREE.Group;
+  ankleR: THREE.Group;
   nape: THREE.Object3D;
   /** İki gözün ortası (kılıçla göz kesiği için). */
   eyes: THREE.Object3D;
@@ -110,103 +120,173 @@ export interface Humanoid {
   /** Saçın tamamı (kapşon giyilince gizlenir). */
   hair: THREE.Group;
   mats: THREE.Material[];
+  skeletons: THREE.Skeleton[];
   skinMat: SkinMat;
   armMat: SkinMat;
   height: number;
 }
 
+/** Köşe rengi olmayan geometriye beyaz ekler (gövde malzemeleri kuytu gölgesini köşe renginden okur). */
+function white<T extends THREE.BufferGeometry>(g: T): T {
+  if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+  return g;
+}
+
 /** Ortak parça geometrileri (hepsi yarıçap 1 olacak şekilde kurulu). */
 export const GEO = {
-  sphere: new THREE.SphereGeometry(1, 16, 12),
+  sphere: white(new THREE.SphereGeometry(1, 16, 12)),
   /** Yarıçap 1, toplam boy 4. */
-  capsule: new THREE.CapsuleGeometry(1, 2, 5, 12),
+  capsule: white(new THREE.CapsuleGeometry(1, 2, 5, 12)),
   /** Üstü geniş, altı dar gövde. */
-  taper: new THREE.CylinderGeometry(1, 0.74, 1, 14),
-  box: new THREE.BoxGeometry(1, 1, 1),
-  cone: new THREE.ConeGeometry(1, 1, 7),
+  taper: white(new THREE.CylinderGeometry(1, 0.74, 1, 18)),
+  box: white(new THREE.BoxGeometry(1, 1, 1)),
+  cone: white(new THREE.ConeGeometry(1, 1, 9)),
   /** Saç için kafanın üst yarısını örten kabuk. */
-  cap: new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+  cap: white(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)),
+  /** Gözün öne bakan parçası: iris ve gözbebeği. */
+  iris: white(new THREE.SphereGeometry(1, 18, 5, 0, Math.PI * 2, 0, 0.6).rotateX(Math.PI / 2)),
 };
+/** Kaynatılabilen parçaların biçimi. */
+const KINDS = new Map<THREE.BufferGeometry, 'ball' | 'capsule' | 'taper' | 'cone' | 'box' | 'cap'>([
+  [GEO.sphere, 'ball'], [GEO.capsule, 'capsule'], [GEO.taper, 'taper'], [GEO.cone, 'cone'], [GEO.box, 'box'], [GEO.cap, 'cap'],
+]);
 
-/**
- * Kenar ışığı: bakış açısına teğet yüzeylerde ince, keskin kenarlı bir parlama.
- * Figürü arka plandan ayırır ve çizgi film gölgesine hacim katar.
- */
-function addRim(shader: { fragmentShader: string }) {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    '#include <opaque_fragment>',
-    `float rimF = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
-	outgoingLight += ( diffuseColor.rgb * 0.5 + vec3( 0.16 ) ) * smoothstep( 0.6, 0.74, rimF ) * 0.55;
-	#include <opaque_fragment>`,
-  );
+interface Look {
+  /** Yüzeye üç yönden giydirilen doku, sıklığı (birim boyda kaç kez) ve kabartısı. */
+  tex: THREE.Texture;
+  freq: number;
+  bump: number;
+  /** Deri: ince yerlerden ve kenardan sızan kızıl ışık. */
+  flesh: number;
+  /** Kor rengi çatlaklar. */
+  crack?: number;
+  /** Saç teli çizgileri. */
+  strand?: boolean;
 }
 
 /**
- * Deri için yumuşak kenar ışığı: ışığın derinin altından sızıyormuş gibi sıcak, geniş bir parıltı.
- * Çizgi film ışığının keskin kenarı yerine gövdeye hacim ve canlılık katar.
+ * Gövde yüzeyi: doku, dikişsiz olsun diye duruştan bağımsız üç yönden giydirilir; kabartı ışığı kırar.
+ * Deride gölge sınırı ve kenar, ışık derinin altından sızıyormuş gibi kızarır.
  */
-function addSkinRim(shader: { fragmentShader: string }) {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    '#include <opaque_fragment>',
-    `float rimF = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
-	outgoingLight += diffuseColor.rgb * vec3( 1.0, 0.78, 0.68 ) * smoothstep( 0.45, 1.0, rimF ) * 0.32;
-	#include <opaque_fragment>`,
-  );
+function dress(m: THREE.MeshStandardMaterial, look: Look, unit: number) {
+  m.vertexColors = true;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.dTex = { value: look.tex };
+    shader.uniforms.dUnit = { value: unit };
+    shader.uniforms.dSet = { value: new THREE.Vector3(look.freq, look.bump * unit, look.flesh) };
+    shader.uniforms.dCrack = { value: new THREE.Color(look.crack ?? 0) };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float dUnit;\nvarying vec3 vRest;\nvarying vec3 vRestN;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        // Birim küreden ölçeklenen küçük parçalarda da doku aynı sıklıkta kalsın.
+        vRest = position * vec3( length( modelMatrix[0].xyz ), length( modelMatrix[1].xyz ), length( modelMatrix[2].xyz ) ) / dUnit;
+        vRestN = normal;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vRest; varying vec3 vRestN;
+        uniform sampler2D dTex; uniform vec3 dSet; uniform vec3 dCrack;
+        float dH;
+        float h3( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+        float n3( vec3 p ) {
+          vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
+          return mix( mix( mix( h3( i ), h3( i + vec3( 1, 0, 0 ) ), f.x ), mix( h3( i + vec3( 0, 1, 0 ) ), h3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+            mix( mix( h3( i + vec3( 0, 0, 1 ) ), h3( i + vec3( 1, 0, 1 ) ), f.x ), mix( h3( i + vec3( 0, 1, 1 ) ), h3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
+        }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        look.strand
+          ? `{
+          // Saç telleri: baştan aşağı uzanan ince çizgiler.
+          float sa = atan( vRest.x, vRest.z + 0.01 );
+          float st = n3( vec3( sa * 26.0, vRest.y * 22.0, 1.0 ) ) * 0.6 + n3( vec3( sa * 70.0, vRest.y * 30.0, 7.0 ) ) * 0.4;
+          dH = st;
+          diffuseColor.rgb *= 0.55 + 0.75 * st;
+        }`
+          : `{
+          vec3 tw = pow( abs( vRestN ), vec3( 4.0 ) ); tw /= max( 1e-4, tw.x + tw.y + tw.z );
+          vec3 tp = vRest * dSet.x;
+          vec3 dt = texture2D( dTex, tp.zy ).rgb * tw.x + texture2D( dTex, tp.xz ).rgb * tw.y + texture2D( dTex, tp.xy ).rgb * tw.z;
+          dH = dot( dt, vec3( 0.4, 0.4, 0.2 ) );
+          diffuseColor.rgb *= dt;
+        }`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition );
+          vec3 r1 = cross( sy, normal ), r2 = cross( normal, sx );
+          float det = dot( sx, r1 ) * faceDirection;
+          vec3 gr = sign( det ) * ( dFdx( dH ) * r1 + dFdy( dH ) * r2 ) * dSet.y;
+          normal = normalize( abs( det ) * normal - gr );
+        }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+          float rimF = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
+          outgoingLight += diffuseColor.rgb * mix( vec3( 0.5 ), vec3( 1.0, 0.62, 0.48 ), dSet.z ) * smoothstep( 0.45, 1.0, rimF ) * 0.26;
+          #if NUM_DIR_LIGHTS > 0
+            // Işığın bittiği yerde deri kızarır.
+            float ndl = dot( normal, directionalLights[ 0 ].direction );
+            outgoingLight += diffuseColor.rgb * vec3( 0.5, 0.12, 0.06 ) * dSet.z * exp( - ndl * ndl * 14.0 ) * 0.5;
+          #endif
+          ${look.crack === undefined ? '' : `float cr = abs( n3( vRest * vec3( 17.0, 11.0, 17.0 ) ) + n3( vRest * 41.0 ) * 0.35 - 0.67 );
+          float cm = smoothstep( 0.45, 0.72, n3( vRest * 6.0 + 3.0 ) );
+          outgoingLight += dCrack * ( smoothstep( 0.022, 0.0, cr ) * 2.6 + smoothstep( 0.1, 0.0, cr ) * 0.32 ) * cm;`}
+        }
+        #include <opaque_fragment>`,
+      );
+  };
+  m.customProgramCacheKey = () => `dress${look.strand ? 1 : 0}${look.crack === undefined ? 0 : 1}`;
+  return m;
 }
 
-/**
- * Çizgi film gölgelendirmeli, konturlu model kurucu.
- * Kontur, parçanın siyah ve içi dışına çevrilmiş hafif büyük bir kopyasıdır.
- */
+/** Yumuşak, gerçekçi gölgelenen model kurucu. */
 export class Rig {
   readonly mats: THREE.Material[] = [];
-  readonly outlineMat: THREE.MeshBasicMaterial;
+  /** Kurulan parçalar: saç, kürk gibi öbekler bittiğinde tek yüzeye kaynatılır. */
+  private log: THREE.Mesh[] = [];
 
-  /** `soft`: deri ve kas malzemeleri gerçekçi (fiziksel) gölgelenir; dev gövdeleri için. */
-  constructor(
-    readonly thickness: number,
-    readonly soft = false,
-  ) {
-    this.outlineMat = new THREE.MeshBasicMaterial({ color: 0x17120f, side: THREE.BackSide });
-    this.mats.push(this.outlineMat);
-  }
+  /** `unit`: modelin gerçek boyu (m); kabartı derinliği buna göre ölçeklenir. */
+  constructor(readonly unit = 1.8) {}
 
-  toon(color: number) {
-    const m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
-    m.onBeforeCompile = addRim;
-    m.customProgramCacheKey = () => 'rim';
+  /** Mat, boyalı yüzey: kumaş, deri eşya, tahta. */
+  toon(color: number, rough = 0.82) {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, envMapIntensity: 0.55 });
     this.mats.push(m);
     return m;
   }
 
-  /** Ten/kas malzemesi: yumuşak kipte pürüzlü deri, değilse çizgi film. */
-  surf(color: number, rough = 0.78): SkinMat {
-    if (!this.soft) return this.toon(color);
-    const tex = skinTexture();
-    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, map: tex, bumpMap: tex, bumpScale: 0.6, envMapIntensity: 0.55 });
-    m.onBeforeCompile = addSkinRim;
-    m.customProgramCacheKey = () => 'skinrim';
+  /** Ten ve benzeri yüzey: gözenekli, ışığı içine alan. */
+  surf(color: number, rough = 0.62, o: { flesh?: number; crack?: number; bump?: number } = {}): SkinMat {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, envMapIntensity: 0.6 });
     this.mats.push(m);
-    return m;
+    return dress(m, { tex: skinTexture(), freq: 6.5, bump: o.bump ?? 0.0035, flesh: o.flesh ?? 0, crack: o.crack }, this.unit);
   }
 
   /** Dövme metal: parlak, ortamı yansıtan sert yüzey. */
   metal(color: number, rough = 0.32): SkinMat {
-    if (!this.soft) return this.toon(color);
     const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.78, envMapIntensity: 1.15 });
     this.mats.push(m);
     return m;
   }
 
-  /** Çıplak kas: lifli doku, derin tümsek ve hafif ıslak parlaklık. */
-  fiber(color: number): SkinMat {
-    if (!this.soft) return this.toon(color);
-    const tex = muscleTexture();
-    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.48, metalness: 0, map: tex, bumpMap: tex, bumpScale: 1.5, envMapIntensity: 0.75 });
-    m.onBeforeCompile = addSkinRim;
-    m.customProgramCacheKey = () => 'skinrim';
+  /** Çıplak kas: lifli doku, derin kabartı ve hafif ıslak parlaklık. */
+  fiber(color: number, crack?: number): SkinMat {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0, envMapIntensity: 0.8 });
     this.mats.push(m);
-    return m;
+    return dress(m, { tex: muscleTexture(), freq: 7.5, bump: 0.009, flesh: 0.7, crack }, this.unit);
+  }
+
+  /** Saç, kürk ve sakal. */
+  strands(color: number): SkinMat {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, envMapIntensity: 0.6 });
+    this.mats.push(m);
+    return dress(m, { tex: skinTexture(), freq: 1, bump: 0.0022, flesh: 0, strand: true }, this.unit);
   }
 
   basic(color: number) {
@@ -225,19 +305,39 @@ export class Rig {
     x: number,
     y: number,
     z: number,
-    outline = true,
+    shadow = true,
   ) {
-    const m = new THREE.Mesh(geo, mat);
+    const m = new THREE.Mesh(white(geo), mat);
     m.scale.set(sx, sy, sz);
     m.position.set(x, y, z);
-    m.castShadow = outline;
+    m.castShadow = shadow;
     parent.add(m);
-    if (outline && this.thickness > 0) {
-      const o = new THREE.Mesh(geo, this.outlineMat);
-      o.scale.set(1 + this.thickness / sx, 1 + this.thickness / sy, 1 + this.thickness / sz);
-      m.add(o);
-    }
+    this.log.push(m);
     return m;
+  }
+
+  /** Buraya dek kurulan parçaları unutur: sonraki `fuse` yalnızca bundan sonrakileri kaynatır. */
+  mark() {
+    this.log = [];
+  }
+
+  /** `mark`tan beri kurulan parçaları, bağlı oldukları gruba göre tek yüzeye kaynatır. Çok ince parçalar olduğu gibi kalır. */
+  fuse(cell: number, blend: number) {
+    const by = new Map<THREE.Object3D, THREE.Mesh[]>();
+    for (const m of this.log) {
+      if (!m.parent || m.children.length > 0 || !KINDS.has(m.geometry)) continue;
+      if (Math.min(m.scale.x, m.scale.y, m.scale.z) < cell * 0.75) continue;
+      const l = by.get(m.parent) ?? [];
+      l.push(m);
+      by.set(m.parent, l);
+    }
+    const out: THREE.Mesh[] = [];
+    for (const [parent, list] of by) {
+      const f = fuseParts(parent, list, KINDS, cell, blend);
+      if (f) out.push(f);
+    }
+    this.log = [];
+    return out;
   }
 }
 
@@ -268,107 +368,176 @@ const dirBuf = new THREE.Vector3();
 export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}): Humanoid {
   const style = o.style ?? 'human';
   const B = o.bulk ?? 1;
-  const sb = Math.sqrt(B);
   const hs = o.head ?? 1;
   const armK = o.arm ?? 1;
   const big = style !== 'human';
   // Dev gövdeleri yumuşak gölgeli deriyle ve ince konturla çizilir: daha gerçekçi, daha az çizgi film.
-  const rig = new Rig((o.outline ?? 0.004) * (big ? 0.5 : 1), big);
+  const rig = new Rig(height);
 
   const flesh = big && o.muscle === true;
-  const skinMat = rig.surf(pal.skin);
-  const armMat = flesh ? rig.fiber(pal.sleeve ?? pal.top) : rig.surf(pal.sleeve ?? pal.skin);
-  const topMat = flesh ? rig.fiber(pal.top) : rig.surf(pal.top);
-  const legMat = flesh ? rig.fiber(pal.legs) : rig.surf(pal.legs);
-  // Kirişler ve kasların arasındaki beyazımsı zar.
-  const sinewMat = flesh ? rig.fiber(blend(pal.top, 0xf0d8c8, 0.55)) : null;
-  const bootMat = pal.boots !== undefined ? rig.surf(pal.boots) : legMat;
-  const darkMat = rig.surf(0x1a1210, 0.5);
-  const whiteMat = rig.surf(0xf4efe6, 0.35);
+  const crack = o.cracks ? pal.glow : undefined;
+  const skinMat = rig.surf(pal.skin, big ? 0.58 : 0.66, { flesh: 1, bump: big ? undefined : 0.0012 });
+  // Çıplak devlerde kol, gövde ve bacak ten; insanlarda kumaş; derisiz formlarda lifli kas.
+  const cover = (c: number) => (flesh ? rig.fiber(c, crack) : big ? rig.surf(c, 0.6, { flesh: 1, crack }) : rig.surf(c, 0.88, { bump: 0.002 }));
+  const armMat = cover(pal.sleeve ?? pal.top);
+  const topMat = cover(pal.top);
+  const legMat = cover(pal.legs);
+  const bootMat = pal.boots !== undefined ? rig.surf(pal.boots, 0.5, { bump: 0.005 }) : legMat;
+  const darkMat = rig.toon(0x1a1210, 0.5);
+  const whiteMat = rig.toon(0xf1ece2, 0.16);
+  const toothMat = rig.toon(style === 'giant' ? 0xe9dfc8 : 0xf0e8d8, 0.3);
   const glowMat = pal.glow !== undefined ? rig.basic(pal.glow) : null;
-  // Kas ve yüz çizgileri için tenin koyu tonu; giysi dikişleri için kumaşın koyu tonu.
-  const inkMat = rig.surf(shade(pal.skin, big ? 0.72 : 0.6));
-  const trimMat = rig.surf(shade(pal.top, 0.68));
-  const lipMat = rig.surf(blend(pal.skin, 0x9a3a34, 0.42), 0.45);
+  const inkMat = rig.toon(shade(pal.skin, 0.5));
+  const trimMat = rig.toon(shade(pal.top, 0.62));
+  const lipMat = rig.surf(blend(pal.skin, big ? 0x9a3a34 : 0xa8382f, big ? 0.34 : 0.5), big ? 0.42 : 0.5, { flesh: 1, bump: big ? undefined : 0.0012 });
 
+  // Eklemler. Göğüs grubu belin üstünde döner; `torso` onun içinde, koordinatlar gövdeyle aynı kalsın diye kaydırılmıştır.
+  const shape: Shape = roundShape({ big, bulk: B, arm: armK, belly: o.belly ?? 0, female: o.female === true, muscle: flesh, feet: o.feet ?? 1 });
+  const K = bones(shape);
+  const { sb, S, upper: Lu, fore: Lf, thigh: Lt, shin: Ls, ru, rf, rt, rs } = K;
   const root = new THREE.Group();
   root.scale.setScalar(height);
-  const tilt = new THREE.Group();
-  root.add(tilt);
+  const joint = (parent: THREE.Object3D, x: number, y: number, z = 0) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    parent.add(g);
+    return g;
+  };
+  const tilt = joint(root, 0, 0);
+  const chest = joint(tilt, 0, CHEST_Y);
+  const torso = joint(chest, 0, -CHEST_Y);
+  const mkArm = (s: number) => {
+    const g = joint(torso, s * K.shoulderX, K.shoulderY);
+    const fore = joint(g, 0, -Lu);
+    const hand = new THREE.Object3D();
+    hand.position.set(0, -Lf - 0.02, 0);
+    fore.add(hand);
+    return { g, fore, hand, s };
+  };
+  const mkLeg = (s: number) => {
+    const g = joint(tilt, s * K.hipX, K.hipY);
+    const shin = joint(g, 0, -Lt);
+    const ankle = joint(shin, 0, -Ls);
+    const foot = new THREE.Object3D();
+    foot.position.set(0, -0.145, 0);
+    shin.add(foot);
+    return { g, shin, ankle, foot, s };
+  };
+  const aL = mkArm(-1);
+  const aR = mkArm(1);
+  const lL = mkLeg(-1);
+  const lR = mkLeg(1);
 
-  // ---- Gövde (insanlar devlere göre daha dar omuzlu ve ince)
-  const S = style === 'human' ? 0.84 : 1;
-  rig.part(tilt, GEO.sphere, legMat, 0.105 * B * S, 0.065, 0.078 * B * S, 0, 0.515, 0);
-  rig.part(tilt, GEO.taper, topMat, 0.128 * B * S, 0.25, 0.086 * B * S, 0, 0.655, 0);
-  rig.part(tilt, GEO.sphere, topMat, 0.15 * B * S, 0.045, 0.082 * B * S, 0, 0.765, 0);
-  if (B > 1.15) rig.part(tilt, GEO.sphere, topMat, 0.13 * B, 0.12, 0.105 * B, 0, 0.6, 0.03);
-  if (o.belly && o.belly > 0) {
-    // Sarkık göbek: karnın önünde aşağı doğru sarkan yumuşak bir kütle.
-    const k = o.belly;
-    rig.part(tilt, GEO.sphere, topMat, 0.1 * B * (1 + k * 0.25), 0.085 + k * 0.03, 0.06 * B + k * 0.05, 0, 0.575 - k * 0.012, 0.035 + k * 0.03, false);
+  // ---- Beden: tek parça yüzey, eklemlerin arasında yumuşak ağırlıklarla bükülür.
+  const skeletons: THREE.Skeleton[] = [];
+  const skinned = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mats: THREE.Material | THREE.Material[], bonesOf: THREE.Object3D[], rest: THREE.Matrix4[], r: number, cy: number) => {
+    const m = new THREE.SkinnedMesh(geo, mats);
+    const sk = new THREE.Skeleton(bonesOf as THREE.Bone[], rest.map((q) => q.clone().invert()));
+    skeletons.push(sk);
+    m.bind(sk, new THREE.Matrix4());
+    // Duruş değişse de gövdeyi içine alan sabit küre: her karede yeniden ölçülmez.
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, cy, 0), r);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.raycast = () => {};
+    parent.add(m);
+    return m;
+  };
+  const bodySkin = skinned(root, bodyGeometry(shape), [skinMat, topMat, legMat, armMat, bootMat], [tilt, chest, aL.g, aR.g, aL.fore, aR.fore, lL.g, lR.g, lL.shin, lR.shin], restMatrices(shape), 1.25, 0.55);
+  const solid = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x: number, y: number, z: number, k = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.scale.setScalar(k);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.raycast = () => {};
+    parent.add(m);
+    return m;
+  };
+  for (const a of [aL, aR]) solid(a.fore, handGeometry(a.s, o.grip === true), pal.sleeve !== undefined && !big ? skinMat : big && !flesh ? armMat : skinMat, 0, -Lf, 0, sb * (big ? 1.06 : 0.98));
+  for (const l of [lL, lR]) {
+    const k = o.feet ?? 1;
+    const f = solid(l.ankle, footGeometry(l.s, !big, k), !big ? [bootMat, darkMat] : [bootMat], 0, 0, 0, k);
+    // Genişliği gövdeyle artar; tabanı hep yere değer.
+    f.scale.set(k * sb, k, k * sb);
   }
-  rig.part(tilt, GEO.capsule, skinMat, 0.034, 0.02, 0.034, 0, 0.815, 0, false);
   if (big) {
-    // Kas yapısı: göğüs, köprücük kemikleri, omuz üstü ve kürek kemikleri.
-    for (const s of [-1, 1]) {
-      rig.part(tilt, GEO.sphere, topMat, 0.064 * B, 0.046, 0.032 * B, s * 0.06 * B, 0.716, 0.058 * B, false);
-      const clav = rig.part(tilt, GEO.box, inkMat, 0.07 * B, 0.005, 0.008, s * 0.062 * B, 0.772, 0.064 * B, false);
-      clav.rotation.z = s * -0.14;
-      rig.part(tilt, GEO.sphere, topMat, 0.056 * B, 0.03, 0.045, s * 0.07 * B, 0.796, -0.012, false);
-      rig.part(tilt, GEO.sphere, topMat, 0.052 * B, 0.062, 0.022 * B, s * 0.058 * B, 0.712, -0.066 * B, false);
-      rig.part(tilt, GEO.sphere, legMat, 0.058 * B, 0.058, 0.05 * B, s * 0.05 * B, 0.5, -0.04 * B, false); // kalça
+    // Kancanın ışını eti değil bu basit, görünmez biçimleri yoklar.
+    const proxy = (parent: THREE.Object3D, geo: THREE.BufferGeometry, sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
+      rig.part(parent, geo, darkMat, sx, sy, sz, x, y, z, false).visible = false;
+    };
+    proxy(tilt, GEO.sphere, 0.12 * B, 0.075, 0.09 * B, 0, 0.515, 0);
+    proxy(torso, GEO.taper, 0.135 * B, 0.27, 0.095 * B, 0, 0.665, 0);
+    proxy(torso, GEO.sphere, 0.07, 0.09, 0.08, 0, 0.9, 0);
+    for (const a of [aL, aR]) {
+      proxy(a.g, GEO.capsule, ru * 1.2, Lu / 4, ru * 1.2, 0, -Lu / 2, 0);
+      proxy(a.fore, GEO.capsule, rf * 1.2, Lf / 3.4, rf * 1.2, 0, -Lf * 0.6, 0);
     }
-    rig.part(tilt, GEO.box, inkMat, 0.006, 0.24, 0.008, 0, 0.66, -0.079 * B, false); // omurga
-    if (o.female) {
-      for (const s of [-1, 1]) rig.part(tilt, GEO.sphere, topMat, 0.048 * B, 0.044, 0.04 * B, s * 0.046 * B, 0.716, 0.072 * B, false);
-      rig.part(tilt, GEO.sphere, legMat, 0.128 * B, 0.07, 0.088 * B, 0, 0.51, -0.004, false); // geniş kalça
-    }
-    if (sinewMat) {
-      // Çıplak kas: boyun kirişleri, göğüs kafesinin yanındaki dişli kaslar, karın kenarı ve sırt kasları.
-      for (const s of [-1, 1]) {
-        const neck = rig.part(tilt, GEO.capsule, topMat, 0.011, 0.03, 0.011, s * 0.022, 0.81, 0.02, false);
-        neck.rotation.z = s * 0.35;
-        for (let i = 0; i < 3; i++) rig.part(tilt, GEO.sphere, topMat, 0.016, 0.012, 0.014, s * 0.105 * B, 0.69 - i * 0.03, 0.04 * B, false);
-        rig.part(tilt, GEO.box, sinewMat, 0.0035, 0.13, 0.006, s * 0.05 * B, 0.6, 0.074 * B, false); // karın kenarı
-        rig.part(tilt, GEO.sphere, topMat, 0.04 * B, 0.1, 0.03 * B, s * 0.04 * B, 0.64, -0.07 * B, false); // sırt kası
-      }
-      rig.part(tilt, GEO.box, sinewMat, 0.004, 0.17, 0.007, 0, 0.62, 0.078 * B, false); // karın orta çizgisi
-    }
-    if (B <= 1.15) {
-      // Karın kasları: orta çizgi ve iki yatay çizgi.
-      rig.part(tilt, GEO.box, inkMat, 0.006, 0.15, 0.008, 0, 0.615, 0.077 * B, false);
-      rig.part(tilt, GEO.box, inkMat, 0.082 * B, 0.005, 0.008, 0, 0.628, 0.076 * B, false);
-      rig.part(tilt, GEO.box, inkMat, 0.076 * B, 0.005, 0.008, 0, 0.584, 0.073 * B, false);
-      rig.part(tilt, GEO.sphere, inkMat, 0.006, 0.006, 0.004, 0, 0.548, 0.07 * B, false); // göbek
-    } else {
-      rig.part(tilt, GEO.sphere, inkMat, 0.008, 0.008, 0.005, 0, 0.56, 0.132 * B, false);
+    for (const l of [lL, lR]) {
+      proxy(l.g, GEO.capsule, rt * 1.15, Lt / 4, rt * 1.15, 0, -Lt / 2, 0);
+      proxy(l.shin, GEO.capsule, rs * 1.15, Ls / 3.6, rs * 1.15, 0, -Ls / 2, 0);
     }
   } else {
-    // Giysi ayrıntıları: yaka, ceket eteği, ön dikiş ve omuz dikişleri.
-    rig.part(tilt, GEO.taper, trimMat, 0.05, 0.034, 0.046, 0, 0.802, 0, false);
-    rig.part(tilt, GEO.taper, topMat, 0.118 * S, 0.06, 0.086 * S, 0, 0.548, 0);
-    rig.part(tilt, GEO.box, trimMat, 0.007, 0.21, 0.006, 0, 0.665, 0.074 * S, false);
-    rig.part(tilt, GEO.box, trimMat, 0.2 * S, 0.008, 0.012, 0, 0.523, 0.062 * S, false);
+    // Giysi ayrıntıları: ön dikiş, düğmeler, cep kapakları, kol ağzı ve çizme koncu.
+    for (let i = 0; i < 5; i++) rig.part(torso, GEO.sphere, trimMat, 0.0052, 0.0052, 0.003, 0, 0.765 - i * 0.04, 0.0735 * S, false);
     for (const s of [-1, 1]) {
-      rig.part(tilt, GEO.box, trimMat, 0.006, 0.05, 0.11 * S, s * 0.118 * S, 0.755, 0, false);
-      rig.part(tilt, GEO.box, trimMat, 0.03, 0.026, 0.006, s * 0.045, 0.715, 0.071 * S, false); // göğüs cebi
+      const flap = rig.part(torso, GEO.box, trimMat, 0.034, 0.014, 0.005, s * 0.045, 0.722, 0.0715 * S, false);
+      flap.rotation.set(-0.1, s * 0.42, 0);
     }
+    for (const a of [aL, aR]) rig.part(a.fore, GEO.taper, trimMat, rf * 1.06, 0.03, rf * 1.06, 0, -Lf + 0.016, 0, false);
+    for (const l of [lL, lR]) rig.part(l.shin, GEO.taper, bootMat, rs * 1.26, 0.02, rs * 1.26, 0, -0.047, -0.001, false);
   }
 
   // ---- Baş
-  const head = new THREE.Group();
-  head.position.set(0, 0.835, 0);
+  const head = joint(torso, 0, 0.835);
   head.scale.setScalar(hs);
-  tilt.add(head);
-  rig.part(head, GEO.sphere, skinMat, 0.07, 0.082, 0.076, 0, 0.078, 0);
-  for (const s of [-1, 1]) {
-    rig.part(head, GEO.sphere, skinMat, 0.011, big ? 0.026 : 0.02, 0.014, s * 0.071, 0.078, -0.004, false);
-    rig.part(head, GEO.sphere, inkMat, 0.005, 0.012, 0.008, s * 0.077, 0.078, -0.002, false);
+  const jaw = joint(head, JAW_AT.x, JAW_AT.y, JAW_AT.z);
+  const F = FACES[Math.max(0, Math.min(FACES.length - 1, Math.floor(o.face ?? 0)))];
+  const jawRest = style === 'giant' ? F.jaw : 0;
+  jaw.rotation.x = jawRest;
+  const face: FaceShape = {
+    style,
+    female: o.female === true,
+    eye: style === 'giant' ? F.eye : 1,
+    mouth: style === 'giant' ? F.mouth : 0.92,
+    grin: style === 'giant' && F.grin === true,
+    blind: style === 'giant' && F.blind === true,
+    brow: style === 'giant' ? F.brow : 0,
+    lid: style === 'giant' ? F.lid : style === 'titan' ? 0.45 : 0.3,
+  };
+  const eye = eyeSpot(face);
+  let headSkin: THREE.SkinnedMesh | null = null;
+  if (big) {
+    headSkin = skinned(head, headGeometry(face), [skinMat, lipMat], [head, jaw], [new THREE.Matrix4(), jawRestMatrix()], 0.24, 0.07);
+    solid(head, teethGeometry(face.mouth, face.grin, false), toothMat, 0, 0, 0);
+    solid(jaw, teethGeometry(face.mouth, face.grin, true), toothMat, 0, 0, 0);
+    rig.part(head, GEO.sphere, rig.toon(0x3a0f0e, 0.5), 0.032 * Math.min(1.25, face.mouth), 0.014, 0.022, 0, 0.037, 0.03, false); // ağzın karanlığı
+    rig.part(jaw, GEO.sphere, rig.toon(0x9a4040, 0.35), 0.017 * Math.min(1.2, face.mouth), 0.007, 0.03, 0, -0.017, 0.034, false); // dil
+  } else solid(head, headGeometry(face), [skinMat, lipMat], 0, 0, 0);
+
+  if (!face.blind) {
+    // Göz: ıslak, parlak küre; önünde iris ve gözbebeği. Kapaklar başla birlikte yontulur.
+    const irisMat = glowMat ?? rig.toon(style === 'giant' ? blend(pal.eye, 0x5a3a22, 0.55) : pal.eye, 0.12);
+    for (const s of [-1, 1]) {
+      const g = joint(head, s * eye.x, eye.y, eye.z);
+      g.rotation.y = s * 0.12;
+      rig.part(g, GEO.sphere, glowMat && style === 'titan' ? glowMat : whiteMat, eye.r, eye.r, eye.r, 0, 0, 0, false);
+      const look = -s * 0.1; // iki göz aynı uzak noktaya bakar
+      const ik = style === 'giant' ? 0.72 / face.eye : 0.98;
+      const iris = rig.part(g, GEO.iris, irisMat, eye.r * ik, eye.r * ik, eye.r * 1.035, 0, 0, 0, false);
+      iris.rotation.y = look;
+      const pupil = rig.part(g, GEO.iris, darkMat, eye.r * ik * 0.48, eye.r * ik * 0.48, eye.r * 1.06, 0, 0, 0, false);
+      pupil.rotation.y = look;
+      if (!big) {
+        // Kirpik çizgisi ve saç renginde kaş.
+        const lash = rig.part(head, GEO.capsule, darkMat, 0.0015, 0.0062, 0.0016, s * (eye.x + 0.001), eye.y + eye.r * 0.6, eye.z + eye.r * 0.93, false);
+        lash.rotation.set(0, s * 0.3, Math.PI / 2 - s * 0.1);
+        const brow = rig.part(head, GEO.capsule, rig.strands(shade(pal.hair ?? 0x3a2a20, 0.7)), 0.0027, 0.0068, 0.0028, s * 0.0285, eye.y + 0.0215, 0.0665, false);
+        brow.rotation.set(0, s * 0.45, Math.PI / 2 - s * 0.14);
+      }
+    }
   }
 
-  const jaw = new THREE.Group();
-  jaw.position.set(0, 0.05, 0);
-  head.add(jaw);
   if (o.ears !== undefined) {
     const em = rig.surf(o.ears);
     for (const s of [-1, 1]) {
@@ -377,7 +546,7 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     }
   }
   if (o.moustache !== undefined) {
-    const mm = rig.toon(o.moustache);
+    const mm = rig.strands(o.moustache);
     for (const s of [-1, 1]) {
       const m = rig.part(head, GEO.sphere, mm, 0.03, 0.011, 0.014, s * 0.026, 0.062, 0.076, false);
       m.rotation.z = s * -0.35;
@@ -400,111 +569,33 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     const shirt = rig.surf(o.suit.shirt);
     const tie = rig.surf(o.suit.tie);
     const lapel = rig.surf(shade(pal.top, 0.7));
-    rig.part(tilt, GEO.box, shirt, 0.07 * B, 0.13, 0.012, 0, 0.73, 0.094 * B, false);
-    rig.part(tilt, GEO.box, tie, 0.022, 0.12, 0.008, 0, 0.72, 0.103 * B, false);
-    rig.part(tilt, GEO.box, tie, 0.03, 0.022, 0.012, 0, 0.79, 0.103 * B, false);
+    rig.part(torso, GEO.box, shirt, 0.07 * B, 0.13, 0.012, 0, 0.73, 0.094 * B, false);
+    rig.part(torso, GEO.box, tie, 0.022, 0.12, 0.008, 0, 0.72, 0.103 * B, false);
+    rig.part(torso, GEO.box, tie, 0.03, 0.022, 0.012, 0, 0.79, 0.103 * B, false);
     for (const s of [-1, 1]) {
-      const l = rig.part(tilt, GEO.box, lapel, 0.04 * B, 0.15, 0.012, s * 0.05 * B, 0.725, 0.099 * B, false);
+      const l = rig.part(torso, GEO.box, lapel, 0.04 * B, 0.15, 0.012, s * 0.05 * B, 0.725, 0.099 * B, false);
       l.rotation.z = s * 0.3;
     }
-    for (const by of [0.63, 0.59]) rig.part(tilt, GEO.sphere, rig.surf(0x0c0c0c, 0.4), 0.008, 0.008, 0.006, 0, by, 0.1 * B, false);
+    for (const by of [0.63, 0.59]) rig.part(torso, GEO.sphere, rig.surf(0x0c0c0c, 0.4), 0.008, 0.008, 0.006, 0, by, 0.1 * B, false);
   }
   if (o.beard) {
     // Sakal: çeneyle birlikte oynar; yanaklarda favori, çenenin altında tutam.
-    const bm = rig.toon(o.beard.color);
+    const bm = rig.strands(o.beard.color);
+    rig.mark();
     rig.part(jaw, GEO.sphere, bm, 0.058, 0.03, 0.04, 0, -0.012, 0.036, false);
     for (const sd of [-1, 1]) rig.part(jaw, GEO.box, bm, 0.012, 0.05, 0.03, sd * 0.064, 0.02, 0.024, false);
     const tuft = rig.part(jaw, GEO.cone, bm, 0.04, o.beard.long ? 0.13 : 0.06, 0.03, 0, o.beard.long ? -0.09 : -0.055, 0.04, false);
     tuft.rotation.x = Math.PI;
-    rig.part(jaw, GEO.box, bm, 0.04, 0.008, 0.012, 0, 0.028, 0.07, false); // bıyık
-  }
-  const F = FACES[Math.max(0, Math.min(FACES.length - 1, Math.floor(o.face ?? 0)))];
-  let jawRest = 0;
-
-  // Dişli ağız: boşluk, üst ve alt dişler, dişleri ayıran çizgiler. `w` ağız genişliği oranıdır.
-  const teeth = (w: number) => {
-    rig.part(head, GEO.box, darkMat, 0.084 * w, 0.034, 0.02, 0, 0.036, 0.056, false);
-    rig.part(head, GEO.box, lipMat, 0.088 * w, 0.006, 0.014, 0, 0.0605, 0.064, false); // üst diş eti
-    rig.part(head, GEO.box, whiteMat, 0.08 * w, 0.009, 0.012, 0, 0.0545, 0.066, false);
-    rig.part(jaw, GEO.sphere, skinMat, 0.058, 0.03, 0.062, 0, -0.03, 0.012, false);
-    rig.part(jaw, GEO.box, whiteMat, 0.07 * w, 0.007, 0.01, 0, -0.003, 0.064, false);
-    for (const tx of [-0.027, -0.009, 0.009, 0.027]) {
-      rig.part(head, GEO.box, darkMat, 0.0018, 0.009, 0.004, tx * w, 0.0545, 0.0722, false);
-      rig.part(jaw, GEO.box, darkMat, 0.0018, 0.007, 0.004, tx * w, -0.003, 0.0692, false);
-    }
-  };
-  if (style === 'giant') {
-    // İri, boş bakan gözler; yüz tipine göre göz kapağı, kaş ve ağız değişir.
-    jawRest = F.jaw;
-    for (const s of [-1, 1]) {
-      rig.part(head, GEO.sphere, inkMat, 0.026 * F.eye, 0.025 * F.eye, 0.008, s * 0.031, 0.09, 0.063, false); // göz çukuru
-      if (F.blind) {
-        // Göz yok: çukurun üstünü gergin, soluk bir deri kapatır.
-        rig.part(head, GEO.sphere, skinMat, 0.022 * F.eye, 0.02 * F.eye, 0.007, s * 0.031, 0.09, 0.066, false);
-        continue;
-      }
-      rig.part(head, GEO.sphere, whiteMat, 0.02 * F.eye, 0.02 * F.eye, 0.008, s * 0.031, 0.09, 0.065, false);
-      rig.part(head, GEO.sphere, darkMat, 0.0065, 0.0065, 0.005, s * 0.031, 0.09, 0.0715, false);
-      if (F.lid > 0) rig.part(head, GEO.sphere, skinMat, 0.023 * F.eye, 0.02 * F.eye * F.lid, 0.011, s * 0.031, 0.09 + 0.02 * F.eye * (1 - F.lid * 0.6), 0.066, false);
-      const brow = rig.part(head, GEO.box, inkMat, 0.034, 0.007, 0.01, s * 0.032, 0.09 + 0.026 * F.eye, 0.064, false);
-      brow.rotation.z = s * -F.brow;
-      rig.part(head, GEO.sphere, skinMat, 0.02, 0.015, 0.012, s * 0.047, 0.06, 0.054, false); // elmacık kemiği
-    }
-    rig.part(head, GEO.sphere, skinMat, 0.013, 0.017, 0.013, 0, 0.07, 0.074, false); // burun
-    rig.part(head, GEO.box, inkMat, 0.016, 0.003, 0.004, 0, 0.0605, 0.0775, false);
-    teeth(F.mouth);
-    if (F.grin) {
-      // Abartılı sırıtış: iki sıra iri diş, yanaklara doğru kıvrılan ağız köşeleri, şişkin yanaklar.
-      rig.part(head, GEO.box, whiteMat, 0.082 * F.mouth, 0.02, 0.012, 0, 0.049, 0.067, false);
-      rig.part(head, GEO.box, darkMat, 0.084 * F.mouth, 0.0022, 0.004, 0, 0.0475, 0.0735, false);
-      for (let i = -4; i <= 4; i++) rig.part(head, GEO.box, darkMat, 0.0018, 0.02, 0.004, i * 0.0145, 0.049, 0.0735, false);
-      for (const s of [-1, 1]) {
-        const corner = rig.part(head, GEO.box, darkMat, 0.026, 0.02, 0.016, s * 0.07, 0.058, 0.052, false);
-        corner.rotation.z = s * 0.75;
-        const lip = rig.part(head, GEO.box, lipMat, 0.03, 0.006, 0.016, s * 0.073, 0.07, 0.052, false);
-        lip.rotation.z = s * 0.75;
-        rig.part(head, GEO.sphere, skinMat, 0.024, 0.02, 0.016, s * 0.052, 0.078, 0.056, false);
-      }
-    }
-  } else {
-    rig.part(head, GEO.sphere, skinMat, 0.05, 0.04, 0.055, 0, 0.032, 0.012, false); // çene
-    // Burun: kemer, uç ve altındaki gölge.
-    rig.part(head, GEO.box, skinMat, 0.008, 0.03, 0.01, 0, 0.073, 0.073, false);
-    rig.part(head, GEO.sphere, skinMat, 0.0095, 0.008, 0.01, 0, 0.058, 0.0785, false);
-    rig.part(head, GEO.box, inkMat, 0.012, 0.0022, 0.004, 0, 0.0515, 0.0755, false);
-    const irisMat = glowMat ?? rig.toon(pal.eye);
-    // İnsanlarda kaş saç renginin koyusudur; yanaklarda hafif bir pembelik olur.
-    const browMat = !big && pal.hair !== undefined ? rig.toon(shade(pal.hair, 0.62)) : darkMat;
-    const blushMat = big ? null : rig.toon(blend(pal.skin, 0xe0705e, 0.3));
-    for (const s of [-1, 1]) {
-      // Gerçeğe yakın oranlarda göz: ak, iris, gözbebeği, parıltı, üst kirpik çizgisi.
-      rig.part(head, GEO.sphere, glowMat ?? whiteMat, 0.0145, 0.0105, 0.005, s * 0.029, 0.084, 0.0675, false);
-      if (!glowMat) {
-        rig.part(head, GEO.sphere, irisMat, 0.0078, 0.0088, 0.004, s * 0.029, 0.084, 0.0708, false);
-        rig.part(head, GEO.sphere, darkMat, 0.0036, 0.0042, 0.003, s * 0.029, 0.084, 0.0732, false);
-        rig.part(head, GEO.sphere, whiteMat, 0.002, 0.002, 0.002, s * 0.029 + 0.003, 0.0872, 0.0748, false);
-      }
-      const lash = rig.part(head, GEO.box, darkMat, 0.031, 0.0036, 0.006, s * 0.029, 0.0945, 0.0685, false);
-      lash.rotation.z = s * -0.08;
-      const brow = rig.part(head, GEO.box, browMat, 0.03, 0.0055, 0.007, s * 0.03, 0.106, 0.069, false);
-      brow.rotation.z = s * (big ? 0.3 : -0.12);
-      if (blushMat) rig.part(head, GEO.sphere, blushMat, 0.013, 0.0075, 0.004, s * 0.042, 0.063, 0.0625, false);
-      if (!big) rig.part(head, GEO.box, skinMat, 0.03, 0.0045, 0.006, s * 0.029, 0.0985, 0.0672, false); // üst göz kapağı
-      if (big) rig.part(head, GEO.sphere, skinMat, 0.016, 0.012, 0.01, s * 0.043, 0.06, 0.056, false); // elmacık kemiği
-    }
-    if (style === 'titan') {
-      teeth(0.9); // dev formları dişlerini gösterir
-    } else {
-      rig.part(head, GEO.box, lipMat, 0.025, 0.0042, 0.005, 0, 0.0405, 0.0715, false); // üst dudak
-      rig.part(head, GEO.box, lipMat, 0.018, 0.0042, 0.005, 0, 0.0358, 0.071, false); // alt dudak
-      rig.part(head, GEO.box, inkMat, 0.014, 0.002, 0.004, 0, 0.029, 0.069, false); // çene çukuru
+    rig.fuse(0.0046, 0.008);
+    for (const sd of [-1, 1]) {
+      const mo = rig.part(head, GEO.capsule, bm, 0.0055, 0.009, 0.0055, sd * 0.015, 0.0565, 0.0735, false); // bıyık
+      mo.rotation.z = Math.PI / 2 - sd * 0.3;
     }
   }
-
   // ---- Gözler: kılıç hedefi ve kesilince görünen yara (kızıl, buharı tüten göz kapakları).
   const giantEyes = style === 'giant';
-  const eyeY = giantEyes ? 0.09 : 0.084;
-  const eyeZ = giantEyes ? 0.066 : 0.068;
+  const eyeY = eye.y;
+  const eyeZ = eye.z + eye.r;
   const eyes = new THREE.Object3D();
   eyes.position.set(0, eyeY, eyeZ);
   head.add(eyes);
@@ -517,7 +608,7 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     const cut = new THREE.MeshBasicMaterial({ color: 0xff4a32 });
     rig.mats.push(raw, cut);
     for (const s of [-1, 1]) {
-      const ex = s * (giantEyes ? 0.031 : 0.029);
+      const ex = s * eye.x;
       rig.part(wound, GEO.sphere, raw, 0.02 * ew, 0.017 * ew, 0.01, ex, eyeY, eyeZ + 0.003, false);
       const slit = rig.part(wound, GEO.box, cut, 0.05 * ew, 0.0045, 0.006, ex, eyeY, eyeZ + 0.011, false);
       slit.rotation.z = s * 0.35;
@@ -531,9 +622,10 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
   const hairRoot = new THREE.Group();
   head.add(hairRoot);
   if (hairStyle !== 'none' && pal.hair !== undefined) {
-    const hairMat = rig.toon(pal.hair);
+    const hairMat = rig.strands(pal.hair);
+    rig.mark();
     const cap = rig.part(hairRoot, GEO.cap, hairMat, 0.076, 0.088, 0.084, 0, 0.08, -0.004);
-    cap.rotation.x = -0.36;
+    cap.rotation.x = -0.66;
     // Arka hacim ve favoriler: saç kafaya yapışık bir kabuk gibi görünmesin.
     rig.part(hairRoot, GEO.sphere, hairMat, 0.071, 0.066, 0.05, 0, 0.082, -0.036, false);
     for (const s of [-1, 1]) rig.part(hairRoot, GEO.box, hairMat, 0.009, 0.04, 0.024, s * 0.069, 0.074, 0.018, false);
@@ -546,23 +638,19 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
       }
     }
     if (hairStyle === 'spiky') {
-      const dirs: [number, number, number, number][] = [
-        [0, 0.95, -0.3, 0.07],
-        [0.5, 0.82, -0.25, 0.06],
-        [-0.5, 0.82, -0.25, 0.06],
-        [0, 0.55, -0.83, 0.075],
-        [0.6, 0.45, -0.66, 0.065],
-        [-0.6, 0.45, -0.66, 0.065],
-        [0.85, 0.3, -0.3, 0.05],
-        [-0.85, 0.3, -0.3, 0.05],
-        [0, 0.1, -1, 0.06],
-        [0.3, 0.9, 0.3, 0.045],
-        [-0.3, 0.9, 0.3, 0.045],
-      ];
-      for (const [dx, dy, dz, len] of dirs) {
-        dirBuf.set(dx, dy, dz).normalize();
-        const spike = rig.part(hairRoot, GEO.cone, hairMat, 0.024, len, 0.024, dirBuf.x * 0.07, 0.08 + dirBuf.y * 0.08, -0.004 + dirBuf.z * 0.074, false);
-        spike.quaternion.setFromUnitVectors(UP, dirBuf);
+      // Dağınık kısa saç: tepeden arkaya ve yanlara yatan, uçları hafifçe kalkan yassı tutamlar.
+      const rnd = mulberry32(3307);
+      for (let i = 0; i < 30; i++) {
+        const a = i * 2.39996; // altın açı: tutamlar tepeye eşit dağılır
+        const q = Math.sqrt((i + 0.5) / 30);
+        const nx = Math.sin(a) * q;
+        const nz = Math.cos(a) * q * 0.95 - 0.2;
+        const ny = Math.sqrt(Math.max(0.05, 1 - nx * nx - nz * nz));
+        dirBuf.set(nx * 0.75 + (rnd() - 0.5) * 0.5, ny * 0.42 - q * 0.25, nz * 0.5 - 0.75 + (rnd() - 0.5) * 0.4).normalize();
+        const len = 0.05 + rnd() * 0.03;
+        const w = 0.019 + rnd() * 0.007;
+        const lock = rig.part(hairRoot, GEO.cone, hairMat, w, len, w * 0.62, nx * 0.07 + dirBuf.x * len * 0.35, 0.086 + ny * 0.074 + dirBuf.y * len * 0.35, -0.006 + nz * 0.074 + dirBuf.z * len * 0.35, false);
+        lock.quaternion.setFromUnitVectors(UP, dirBuf);
       }
     } else if (hairStyle === 'long') {
       rig.part(hairRoot, GEO.capsule, hairMat, 0.066, 0.044, 0.026, 0, 0.0, -0.058);
@@ -589,10 +677,10 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
         [0.048, 0.055, 0.52, back * 1.02],
         [0.038, 0.05, 0.44, back],
       ];
-      fall.forEach(([fw, fh, fy, fz], i) => rig.part(tilt, GEO.capsule, hairMat, fw * w, fh, 0.02, 0, fy, fz, i === 0));
+      fall.forEach(([fw, fh, fy, fz], i) => rig.part(torso, GEO.capsule, hairMat, fw * w, fh, 0.02, 0, fy, fz, i === 0));
       // Uçlar: kalçaya doğru incelen üç tutam.
       for (const [tx, len] of [[-0.022, 0.09], [0, 0.13], [0.022, 0.09]] as const) {
-        const tip = rig.part(tilt, GEO.cone, hairMat, 0.018 * w, len, 0.014, tx * w, 0.4 - len / 2, back, false);
+        const tip = rig.part(torso, GEO.cone, hairMat, 0.018 * w, len, 0.014, tx * w, 0.4 - len / 2, back, false);
         tip.rotation.x = Math.PI;
       }
     } else if (hairStyle === 'ponytail') {
@@ -660,108 +748,30 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     }
   }
 
+  if (hairStyle !== 'none') rig.fuse(0.0046, 0.007);
+
   // ---- Ense (zayıf nokta)
   let nape: THREE.Object3D;
   if (pal.nape !== undefined) {
-    nape = rig.part(tilt, GEO.box, rig.toon(pal.nape), 0.07, 0.056, 0.02, 0, 0.803, -0.036 - 0.012 * B, false);
+    nape = rig.part(torso, GEO.sphere, rig.surf(pal.nape, 0.35), 0.034, 0.028, 0.012, 0, 0.812, -0.043 * sb - 0.006, false);
   } else {
     nape = new THREE.Object3D();
     nape.position.set(0, 0.803, -0.04);
-    tilt.add(nape);
+    torso.add(nape);
   }
-
-  // ---- Kollar: omuz → dirsek → el
-  const Lu = 0.2 * armK;
-  const Lf = 0.19 * armK;
-  const ru = 0.036 * sb;
-  const rf = 0.03 * sb;
-  const mkArm = (s: number) => {
-    const g = new THREE.Group();
-    g.position.set(s * (0.15 * B * S + 0.026), 0.77, 0);
-    tilt.add(g);
-    rig.part(g, GEO.capsule, armMat, ru, Lu / 4, ru, 0, -Lu / 2, 0);
-    const delt = big ? 1.38 : 1.1;
-    rig.part(g, GEO.sphere, armMat, ru * delt, ru * delt, ru * delt, s * 0.004, -0.006, 0, false); // omuz kası
-    if (big) rig.part(g, GEO.sphere, armMat, ru * 1.12, Lu * 0.3, ru * 1.15, 0, -Lu * 0.45, ru * 0.3, false); // pazı
-    if (sinewMat) {
-      rig.part(g, GEO.sphere, armMat, ru * 1.05, Lu * 0.32, ru, 0, -Lu * 0.5, -ru * 0.35, false); // arka kol
-      rig.part(g, GEO.box, sinewMat, ru * 0.25, Lu * 0.24, ru * 0.25, 0, -Lu * 0.86, ru * 0.75, false); // dirsek kirişi
-    }
-    const fore = new THREE.Group();
-    fore.position.set(0, -Lu, 0);
-    g.add(fore);
-    rig.part(fore, GEO.sphere, armMat, rf * 1.14, rf * 1.14, rf * 1.14, 0, 0, 0, false); // dirsek
-    rig.part(fore, GEO.capsule, armMat, rf, Lf / 4, rf, 0, -Lf / 2, 0);
-    if (sinewMat) {
-      rig.part(fore, GEO.sphere, armMat, rf * 1.15, Lf * 0.26, rf * 1.1, s * rf * 0.2, -Lf * 0.3, 0, false); // ön kol kası
-      rig.part(fore, GEO.box, sinewMat, rf * 0.18, Lf * 0.36, rf * 0.22, 0, -Lf * 0.72, rf * 0.82, false); // bilek kirişleri
-    }
-    if (!big) rig.part(fore, GEO.taper, trimMat, rf * 1.18, 0.022, rf * 1.18, 0, -Lf + 0.012, 0, false); // kol ağzı
-    // El: avuç, hafif kıvrık parmaklar ve başparmak.
-    const handMat = pal.sleeve !== undefined ? skinMat : armMat;
-    rig.part(fore, GEO.sphere, handMat, 0.028 * sb, 0.03 * sb, 0.02 * sb, 0, -Lf - 0.012, 0);
-    const fingers = rig.part(fore, GEO.capsule, handMat, 0.024 * sb, 0.0115 * sb, 0.0125 * sb, 0, -Lf - 0.05 * sb, 0.006, false);
-    fingers.rotation.x = 0.4;
-    for (const fx of [-0.008, 0.008]) rig.part(fingers, GEO.box, inkMat, 0.05, 1.6, 0.4, fx / (0.024 * sb), -0.4, 0.75, false);
-    const thumb = rig.part(fore, GEO.capsule, handMat, 0.0095 * sb, 0.008 * sb, 0.0095 * sb, s * -0.006, -Lf - 0.024 * sb, 0.026 * sb, false);
-    thumb.rotation.x = -0.7;
-    const hand = new THREE.Object3D();
-    hand.position.set(0, -Lf - 0.02, 0);
-    fore.add(hand);
-    return { g, fore, hand };
-  };
-  const aL = mkArm(-1);
-  const aR = mkArm(1);
-
-  // ---- Bacaklar: kalça → diz → ayak
-  const Lt = 0.245;
-  const Ls = 0.215;
-  const rt = 0.05 * sb;
-  const rs = 0.04 * sb;
-  const mkLeg = (s: number) => {
-    const g = new THREE.Group();
-    g.position.set(s * 0.058 * B, 0.5, 0);
-    tilt.add(g);
-    rig.part(g, GEO.capsule, legMat, rt, Lt / 4, rt, 0, -Lt / 2, 0);
-    if (sinewMat) {
-      rig.part(g, GEO.sphere, legMat, rt * 0.95, Lt * 0.32, rt * 0.9, 0, -Lt * 0.5, rt * 0.4, false); // ön uyluk
-      rig.part(g, GEO.sphere, legMat, rt * 0.7, Lt * 0.3, rt * 0.75, -s * rt * 0.45, -Lt * 0.42, 0, false); // iç uyluk
-      rig.part(g, GEO.box, sinewMat, rt * 0.3, Lt * 0.16, rt * 0.3, 0, -Lt * 0.9, rt * 0.85, false); // diz kirişi
-    }
-    const shin = new THREE.Group();
-    shin.position.set(0, -Lt, 0);
-    g.add(shin);
-    rig.part(shin, GEO.sphere, legMat, rs * 1.16, rs * 1.16, rs * 1.2, 0, 0, rs * 0.12, false); // diz kapağı
-    rig.part(shin, GEO.capsule, bootMat, rs, Ls / 4, rs, 0, -Ls / 2, 0);
-    rig.part(shin, GEO.sphere, bootMat, 0.04 * sb, 0.022, 0.07 * sb, 0, -Ls - 0.012, 0.026);
-    if (big) {
-      rig.part(shin, GEO.sphere, bootMat, rs * 1.1, Ls * 0.3, rs * 1.12, 0, -Ls * 0.36, -rs * 0.32, false); // baldır
-      if (sinewMat) rig.part(shin, GEO.box, sinewMat, rs * 0.3, Ls * 0.5, rs * 0.3, 0, -Ls * 0.55, -rs * 0.9, false); // topuk kirişi
-      rig.part(shin, GEO.sphere, bootMat, 0.044 * sb, 0.015, 0.024 * sb, 0, -Ls - 0.017, 0.088 * sb, false); // parmaklar
-      for (const tx of [-0.014, 0, 0.014]) rig.part(shin, GEO.box, inkMat, 0.0025, 0.012, 0.03 * sb, tx * sb, -Ls - 0.012, 0.094 * sb, false);
-    } else {
-      // Çizme: koncu, tabanı ve burnu.
-      rig.part(shin, GEO.taper, trimMat, rs * 1.24, 0.034, rs * 1.24, 0, -0.03, 0, false);
-      rig.part(shin, GEO.box, darkMat, 0.07 * sb, 0.01, 0.13 * sb, 0, -Ls - 0.031, 0.026, false);
-    }
-    const foot = new THREE.Object3D();
-    foot.position.set(0, -0.145, 0);
-    shin.add(foot);
-    return { g, shin, foot };
-  };
-  const lL = mkLeg(-1);
-  const lR = mkLeg(1);
 
   if (o.armor) {
     // Zırh: kemik gibi sert, hafif parlak plakalar (yumuşak kipte deriden daha pürüzsüz).
-    const plate = big ? rig.surf(o.plateColor ?? 0x8f8a80, 0.42) : rig.toon(o.plateColor ?? 0xa3a8b0);
-    rig.part(tilt, GEO.box, plate, 0.13, 0.1, 0.03, 0, 0.803, -0.05 - 0.012 * B);
-    rig.part(tilt, GEO.sphere, plate, 0.11 * B, 0.1, 0.03, 0, 0.68, 0.078 * B);
+    const plate = rig.surf(o.plateColor ?? 0x8f8a80, 0.36, { bump: 0.01 });
+    rig.mark();
+    rig.part(torso, GEO.box, plate, 0.13, 0.1, 0.03, 0, 0.803, -0.05 - 0.012 * B);
+    rig.part(torso, GEO.sphere, plate, 0.11 * B, 0.1, 0.03, 0, 0.68, 0.078 * B);
     for (const a of [aL, aR]) {
       rig.part(a.g, GEO.sphere, plate, 0.062 * sb, 0.04, 0.062 * sb, 0, 0.008, 0);
       rig.part(a.fore, GEO.capsule, plate, rf * 1.3, Lf / 6, rf * 1.3, 0, -Lf / 2, 0);
     }
     for (const l of [lL, lR]) rig.part(l.shin, GEO.capsule, plate, rs * 1.3, Ls / 6, rs * 1.3, 0, -Ls / 2, 0.006);
+    rig.fuse(0.0075, 0.006);
   }
 
   if (o.plating) {
@@ -770,19 +780,20 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     const plate = rig.metal(P.color);
     const trim = rig.metal(P.trim, 0.26);
     const seam = rig.basic(P.glow);
+    rig.mark();
     // Göğüs: iki büyük plaka, ortada parlayan dikiş; altında bölümlü karın bantları.
     for (const s of [-1, 1]) {
-      const pec = rig.part(tilt, GEO.box, plate, 0.09 * B, 0.1, 0.034, s * 0.052 * B, 0.722, 0.08 * B);
+      const pec = rig.part(torso, GEO.box, plate, 0.09 * B, 0.1, 0.034, s * 0.052 * B, 0.722, 0.08 * B);
       pec.rotation.y = s * 0.28;
     }
-    rig.part(tilt, GEO.box, seam, 0.006, 0.11, 0.01, 0, 0.722, 0.1 * B, false);
+    rig.part(torso, GEO.box, seam, 0.006, 0.11, 0.01, 0, 0.722, 0.1 * B, false);
     for (let i = 0; i < 3; i++) {
-      rig.part(tilt, GEO.box, i === 1 ? trim : plate, (0.15 - i * 0.012) * B, 0.03, 0.03, 0, 0.635 - i * 0.036, 0.08 * B);
-      rig.part(tilt, GEO.box, seam, (0.13 - i * 0.012) * B, 0.003, 0.012, 0, 0.618 - i * 0.036, 0.094 * B, false);
+      rig.part(torso, GEO.box, i === 1 ? trim : plate, (0.15 - i * 0.012) * B, 0.03, 0.03, 0, 0.635 - i * 0.036, 0.08 * B);
+      rig.part(torso, GEO.box, seam, (0.13 - i * 0.012) * B, 0.003, 0.012, 0, 0.618 - i * 0.036, 0.094 * B, false);
     }
-    rig.part(tilt, GEO.box, plate, 0.21 * B, 0.2, 0.03, 0, 0.68, -0.082 * B); // sırt plakası
-    rig.part(tilt, GEO.box, trim, 0.012, 0.2, 0.012, 0, 0.68, -0.1 * B, false); // omurga sırtı
-    rig.part(tilt, GEO.taper, trim, 0.052, 0.04, 0.05, 0, 0.8, 0); // boyunluk
+    rig.part(torso, GEO.box, plate, 0.21 * B, 0.2, 0.03, 0, 0.68, -0.082 * B); // sırt plakası
+    rig.part(torso, GEO.box, trim, 0.012, 0.2, 0.012, 0, 0.68, -0.1 * B, false); // omurga sırtı
+    rig.part(torso, GEO.taper, trim, 0.052, 0.04, 0.05, 0, 0.8, 0); // boyunluk
     rig.part(tilt, GEO.box, plate, 0.2 * B, 0.05, 0.12 * B, 0, 0.5, 0); // kalça plakası
     for (const a of [aL, aR]) {
       // İki katlı iri omuzluk, pazı plakası, eldiven ve dirseklik.
@@ -821,46 +832,21 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     rig.part(head, GEO.taper, plate, 0.062, 0.03, 0.05, 0, 0.022, 0.04);
     for (const vx of [-0.03, -0.01, 0.01, 0.03]) rig.part(head, GEO.box, seam, 0.004, 0.022, 0.006, vx, 0.05, 0.087, false);
     for (const s of [-1, 1]) rig.part(head, GEO.box, seam, 0.034, 0.008, 0.01, s * 0.03, 0.09, 0.087, false);
+    rig.fuse(0.0062, 0.0015);
   }
 
   if (o.fur) {
-    // Kürk: üst üste binen, aşağı sarkan uzun tutamlar (ince uzun yuvarlaklar); konumlar sabit tohumla dağıtılır.
-    const F = o.fur;
-    const furA = rig.surf(F.color, 0.95);
-    const furB = rig.surf(F.tip, 0.95);
-    const rnd = mulberry32(5151);
-    const tuft = (parent: THREE.Object3D, x: number, y: number, z: number, w: number, len: number, out: number) => {
-      // Tutam bağlandığı yerden aşağı sarkar; yana doğru hafifçe kabarır.
-      const t = rig.part(parent, GEO.sphere, rnd() < 0.55 ? furA : furB, w, len, w * 0.75, x, y - len * 0.55, z, false);
-      t.rotation.set((rnd() - 0.5) * 0.35, rnd() * 6.28, out * 0.35 + (rnd() - 0.5) * 0.25);
-      return t;
-    };
-    // Sırt ve omuzlar: gür bir yele.
-    for (let i = 0; i < 56; i++) {
-      const a = Math.PI * (0.3 + rnd() * 1.4);
-      const y = 0.64 + rnd() * 0.2;
-      tuft(tilt, Math.sin(a) * 0.15 * B, y, Math.cos(a) * 0.095 * B, 0.03 + rnd() * 0.016, 0.045 + rnd() * 0.035, Math.sin(a));
-    }
-    // Göğüs yelesi
-    for (let i = 0; i < 16; i++) tuft(tilt, (rnd() - 0.5) * 0.19 * B, 0.72 + rnd() * 0.09, 0.08 * B, 0.026, 0.04 + rnd() * 0.03, 0);
-    for (const a of [aL, aR]) {
-      for (let i = 0; i < 12; i++) tuft(a.g, (rnd() - 0.5) * ru * 1.6, -Lu * (0.05 + rnd() * 0.85), (rnd() - 0.6) * ru * 1.8, ru * 0.6, 0.035 + rnd() * 0.02, 0);
-      for (let i = 0; i < 6; i++) tuft(a.fore, (rnd() - 0.5) * rf * 1.5, -Lf * (0.05 + rnd() * 0.6), -rf * 0.7 + (rnd() - 0.5) * rf, rf * 0.55, 0.03 + rnd() * 0.015, 0);
-    }
-    for (const l of [lL, lR]) {
-      for (let i = 0; i < 9; i++) tuft(l.g, (rnd() - 0.5) * rt * 1.6, -Lt * (0.02 + rnd() * 0.5), (rnd() - 0.5) * rt * 1.8, rt * 0.5, 0.04 + rnd() * 0.025, 0);
-    }
-    // Başın arkası ve yanları; çeneden sarkan uzun sakal.
-    for (let i = 0; i < 14; i++) {
-      const a = Math.PI * (0.45 + rnd() * 1.1);
-      tuft(head, Math.sin(a) * 0.07, 0.11 + rnd() * 0.06, Math.cos(a) * 0.07, 0.026, 0.045 + rnd() * 0.03, Math.sin(a));
-    }
-    for (let i = 0; i < 10; i++) tuft(jaw, (rnd() - 0.5) * 0.075, -0.02, 0.035 + rnd() * 0.035, 0.022, 0.05 + rnd() * 0.04, 0);
+    // Kürk: gövdenin ve başın üstünde kat kat teller; sırtta, omuzlarda ve kollarda gür, yüzde ve göğüste seyrek.
+    const mat = furMaterial(o.fur.color, o.fur.tip, 0.05);
+    rig.mats.push(mat);
+    growFur(bodySkin, bodyFur, mat);
+    if (headSkin) growFur(headSkin, headFur, mat);
   }
 
   if (o.boneFace !== undefined) {
     // Kemik maske: alnı, burnu, elmacıkları ve çeneyi örten sert plakalar; göz çukurları karanlıkta kalır.
     const bone = rig.surf(o.boneFace, 0.5);
+    rig.mark();
     const ink = rig.surf(shade(o.boneFace, 0.45), 0.6);
     rig.part(head, GEO.sphere, bone, 0.074, 0.03, 0.05, 0, 0.115, 0.04, false); // alın
     rig.part(head, GEO.box, bone, 0.02, 0.05, 0.02, 0, 0.075, 0.078, false); // burun sırtı
@@ -870,13 +856,15 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     }
     rig.part(jaw, GEO.sphere, bone, 0.062, 0.022, 0.06, 0, -0.03, 0.03, false); // çene kemiği
     for (const tx of [-0.03, -0.015, 0, 0.015, 0.03]) rig.part(jaw, GEO.cone, bone, 0.006, 0.016, 0.006, tx, -0.006, 0.07, false); // sivri dişler
+    rig.fuse(0.0045, 0.005);
   }
 
   if (o.mane) {
     // Aslan yelesi: başın çevresinde ve boynun üstünde gür, dışa kabaran tutamlar.
     const M = o.mane;
-    const mA = rig.surf(M.color, 0.95);
-    const mB = rig.surf(M.tip, 0.95);
+    rig.mark();
+    const mA = rig.strands(M.color);
+    const mB = rig.strands(M.tip);
     let seed = 991;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 40; i++) {
@@ -887,9 +875,10 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     }
     for (let i = 0; i < 24; i++) {
       const a = Math.PI * (0.2 + rnd() * 1.6);
-      const t = rig.part(tilt, GEO.sphere, rnd() < 0.5 ? mA : mB, 0.035, 0.06 + rnd() * 0.03, 0.025, Math.sin(a) * 0.07, 0.8 + rnd() * 0.05, Math.cos(a) * 0.06, false);
+      const t = rig.part(torso, GEO.sphere, rnd() < 0.5 ? mA : mB, 0.035, 0.06 + rnd() * 0.03, 0.025, Math.sin(a) * 0.07, 0.8 + rnd() * 0.05, Math.cos(a) * 0.06, false);
       t.rotation.set(Math.cos(a) * 0.5, a, Math.sin(a) * 0.5);
     }
+    rig.fuse(0.0068, 0.008);
   }
 
   if (o.claws !== undefined) {
@@ -908,7 +897,7 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     const bone = rig.surf(o.ribs, 0.5);
     for (const s of [-1, 1]) {
       for (let i = 0; i < 5; i++) {
-        const r = rig.part(tilt, GEO.capsule, bone, 0.009, 0.022, 0.009, s * 0.105 * B, 0.74 - i * 0.03, 0.035 * B, false);
+        const r = rig.part(torso, GEO.capsule, bone, 0.009, 0.022, 0.009, s * 0.105 * B, 0.74 - i * 0.03, 0.035 * B, false);
         r.rotation.z = s * (1.15 - i * 0.05);
         r.rotation.y = s * 0.4;
       }
@@ -938,16 +927,10 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     }
   }
 
-  if (o.feet !== undefined && o.feet !== 1) {
-    // İri ayaklar: ayakların büyüklüğü (yürüyüşte yere basan alan da büyür).
-    for (const l of [lL, lR]) {
-      rig.part(l.shin, GEO.sphere, bootMat, 0.05 * sb * o.feet, 0.026 * o.feet, 0.085 * sb * o.feet, 0, -Ls - 0.012, 0.03 * o.feet);
-    }
-  }
-
   if (o.horns !== undefined) {
     // Kıvrık boynuzlar: başın iki yanından geriye ve aşağı dolanan, uca doğru incelen bir sarmal (kapsül parçaları).
     const horn = rig.surf(o.horns, 0.55);
+    rig.mark();
     const ring = rig.surf(shade(o.horns, 0.78), 0.6);
     const UP = new THREE.Vector3(0, 1, 0);
     const N = 8;
@@ -969,15 +952,7 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
         seg.quaternion.setFromUnitVectors(UP, d.normalize());
       }
     }
-  }
-
-  if (o.cracks && glowMat) {
-    // Dev formunun kor rengi çatlakları
-    rig.part(tilt, GEO.box, glowMat, 0.012, 0.2, 0.03, -0.05 * B, 0.66, 0.066 * B, false);
-    rig.part(tilt, GEO.box, glowMat, 0.012, 0.14, 0.03, 0.06 * B, 0.62, 0.062 * B, false);
-    rig.part(tilt, GEO.box, glowMat, 0.1 * B, 0.012, 0.03, 0.01, 0.7, 0.072 * B, false);
-    for (const a of [aL, aR]) rig.part(a.fore, GEO.box, glowMat, 0.01, Lf * 0.7, 0.014, 0, -Lf / 2, rf * 0.95, false);
-    for (const l of [lL, lR]) rig.part(l.g, GEO.box, glowMat, 0.01, Lt * 0.7, 0.014, 0.01, -Lt / 2, rt * 0.95, false);
+    rig.fuse(0.0048, 0.006);
   }
 
   if (o.skeleton !== undefined) {
@@ -997,8 +972,8 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     // Omurga: leğenden boyna dizili omurlar; her birinin arkasında diken çıkıntı.
     for (let i = 0; i < 13; i++) {
       const y = 0.515 + i * 0.0235;
-      rig.part(tilt, GEO.sphere, bone, 0.017, 0.0105, 0.016, 0, y, -0.03, i % 3 === 0);
-      rig.part(tilt, GEO.box, shadeBone, 0.006, 0.008, 0.024, 0, y, -0.052, false);
+      rig.part(torso, GEO.sphere, bone, 0.017, 0.0105, 0.016, 0, y, -0.03, i % 3 === 0);
+      rig.part(torso, GEO.box, shadeBone, 0.006, 0.008, 0.024, 0, y, -0.052, false);
     }
     // Leğen: iki kanat, kuyruk sokumu ve önde birleşen kemik.
     for (const s of [-1, 1]) {
@@ -1015,17 +990,17 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
       const w = 0.088 + Math.sin(((i + 1) / 10) * Math.PI) * 0.034; // ortada en geniş
       const depth = 0.058 + Math.sin(((i + 0.5) / 10) * Math.PI) * 0.02;
       for (const s of [-1, 1]) {
-        const rib = rig.part(tilt, ribGeo, i % 2 ? shadeBone : bone, w, w, depth, 0, y, 0.006, false);
+        const rib = rig.part(torso, ribGeo, i % 2 ? shadeBone : bone, w, w, depth, 0, y, 0.006, false);
         // Yarım halka yatay düzleme yatırılır ve bir yana bakar; uçlar hafifçe aşağı eğilir.
         rib.rotation.set(Math.PI / 2 + 0.22, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2, 'ZXY');
         rib.castShadow = true;
       }
     }
-    rig.part(tilt, GEO.box, bone, 0.022, 0.12, 0.012, 0, 0.71, 0.07, false); // göğüs kemiği
+    rig.part(torso, GEO.box, bone, 0.022, 0.12, 0.012, 0, 0.71, 0.07, false); // göğüs kemiği
     for (const s of [-1, 1]) {
-      const clav = rig.part(tilt, GEO.capsule, bone, 0.0085, 0.036, 0.0085, s * 0.075, 0.782, 0.04, false); // köprücük
+      const clav = rig.part(torso, GEO.capsule, bone, 0.0085, 0.036, 0.0085, s * 0.075, 0.782, 0.04, false); // köprücük
       clav.rotation.set(0.3, 0, s * 1.35);
-      const blade = rig.part(tilt, GEO.cone, shadeBone, 0.045, 0.08, 0.008, s * 0.085, 0.72, -0.058, false); // kürek kemiği
+      const blade = rig.part(torso, GEO.cone, shadeBone, 0.045, 0.08, 0.008, s * 0.085, 0.72, -0.058, false); // kürek kemiği
       blade.rotation.set(Math.PI, 0, s * -0.25);
     }
     // Kollar: pazı kemiği, ön kolda yan yana iki kemik, uzun parmaklı el.
@@ -1067,12 +1042,14 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     for (const s of [-1, 1]) rig.part(jaw, GEO.box, bone, 0.012, 0.05, 0.022, s * 0.041, -0.02, 0.006, false);
     for (let t = 0; t < 7; t++) rig.part(jaw, GEO.box, bone, 0.0085, 0.014, 0.006, (t - 3) * 0.011, -0.03, 0.066 - Math.abs(t - 3) * 0.004, false);
     // Boyun omurları.
-    for (let i = 0; i < 3; i++) rig.part(tilt, GEO.sphere, bone, 0.014, 0.01, 0.014, 0, 0.822 + i * 0.016, -0.02, false);
+    for (let i = 0; i < 3; i++) rig.part(torso, GEO.sphere, bone, 0.014, 0.01, 0.014, 0, 0.822 + i * 0.016, -0.02, false);
   }
 
   return {
     root,
     tilt,
+    chest,
+    torso,
     head,
     jaw,
     jawRest,
@@ -1084,6 +1061,8 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     legR: lR.g,
     shinL: lL.shin,
     shinR: lR.shin,
+    ankleL: lL.ankle,
+    ankleR: lR.ankle,
     nape,
     eyes,
     eyeWound: wound,
@@ -1094,6 +1073,7 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     hairTail,
     hair: hairRoot,
     mats: rig.mats,
+    skeletons,
     skinMat,
     armMat,
     height,
@@ -1105,6 +1085,8 @@ export interface BendOverride {
   elbowR?: number;
   kneeL?: number;
   kneeR?: number;
+  ankleL?: number;
+  ankleR?: number;
 }
 
 /**
@@ -1118,8 +1100,70 @@ export function autoBend(h: Humanoid, k: number, o: BendOverride = {}) {
   h.shinR.rotation.x = lerp(h.shinR.rotation.x, o.kneeR ?? knee(h.legR.rotation.x), k);
   h.foreL.rotation.x = lerp(h.foreL.rotation.x, o.elbowL ?? elbow(h.armL.rotation.x), k);
   h.foreR.rotation.x = lerp(h.foreR.rotation.x, o.elbowR ?? elbow(h.armR.rotation.x), k);
+  // Ayak bileği, bacağın eğimini dengeler: taban yere yakın açıda kalır, havadaki ayağın ucu sarkar.
+  const ankle = (leg: number, shin: number) => Math.max(-0.55, Math.min(0.5, -(leg + shin) * 0.6));
+  h.ankleL.rotation.x = lerp(h.ankleL.rotation.x, o.ankleL ?? ankle(h.legL.rotation.x, h.shinL.rotation.x), k);
+  h.ankleR.rotation.x = lerp(h.ankleR.rotation.x, o.ankleR ?? ankle(h.legR.rotation.x, h.shinR.rotation.x), k);
+}
+
+/** Gövdeyi öne (artı) ya da geriye eğer: hafif eğilmede sırt bükülür, yatarken bütün gövde döner. */
+export function setLean(h: Humanoid, x: number, k: number) {
+  const q = splitLean(x);
+  h.tilt.rotation.x = lerp(h.tilt.rotation.x, q.hip, k);
+  h.chest.rotation.x = lerp(h.chest.rotation.x, q.chest, k);
+}
+
+/** Yürüyüşün bıraktığı leğen kaymasını ve bacak yatıklığını sıfırlar (`y`: istenen leğen yüksekliği). */
+export function settleHips(h: Humanoid, k: number, y = 0) {
+  h.tilt.position.y = lerp(h.tilt.position.y, y, k);
+  h.tilt.position.x = lerp(h.tilt.position.x, 0, k);
+  h.legL.rotation.z = lerp(h.legL.rotation.z, 0, k);
+  h.legR.rotation.z = lerp(h.legR.rotation.z, 0, k);
+}
+
+/** Omuz çizgisini kalçaya göre döndürür (`twist`) ve gövdeyi yana yatırır (`bank`): dönüş kalçadan omza doğru büyür. */
+export function setTwist(h: Humanoid, twist: number, bank: number, k: number) {
+  h.tilt.rotation.y = lerp(h.tilt.rotation.y, twist * 0.35, k);
+  h.chest.rotation.y = lerp(h.chest.rotation.y, twist * 0.72, k);
+  h.tilt.rotation.z = lerp(h.tilt.rotation.z, bank, k);
+  h.chest.rotation.z = lerp(h.chest.rotation.z, -bank * 0.35, k);
+}
+
+/**
+ * Yürüyüş/koşu pozunu gövdeye uygular: bacaklar, bilekler, leğen, omurga ve (istenirse) kollar.
+ * `lean` ek öne eğilme, `bank` dönüşün içine yatma. Baş, gövdenin dönüşünü dengeleyip ileri bakar.
+ */
+export function applyGait(h: Humanoid, g: GaitPose, k: number, o: { arms?: boolean; lean?: number; bank?: number } = {}) {
+  const q = splitLean(g.lean + (o.lean ?? 0));
+  const bank = o.bank ?? 0;
+  h.tilt.position.y = lerp(h.tilt.position.y, g.y, k);
+  // Gövde yerden (iki ayağın arasından) yatar; leğenin yana yatması kalçayı savurmasın diye geri alınır.
+  h.tilt.position.x = lerp(h.tilt.position.x, g.x + g.roll * 0.5, k);
+  h.tilt.rotation.x = lerp(h.tilt.rotation.x, q.hip, k);
+  h.tilt.rotation.y = lerp(h.tilt.rotation.y, g.yaw, k);
+  h.tilt.rotation.z = lerp(h.tilt.rotation.z, g.roll + bank, k);
+  h.chest.rotation.x = lerp(h.chest.rotation.x, q.chest, k);
+  h.chest.rotation.y = lerp(h.chest.rotation.y, g.chestYaw, k);
+  h.chest.rotation.z = lerp(h.chest.rotation.z, g.chestRoll - bank * 0.3, k);
+  // Bacak açıları yere göredir: leğenin eğimi geri alınır, yoksa ayak yere gömülür.
+  h.legL.rotation.x = lerp(h.legL.rotation.x, g.legL - q.hip, k);
+  h.legR.rotation.x = lerp(h.legR.rotation.x, g.legR - q.hip, k);
+  h.legL.rotation.z = lerp(h.legL.rotation.z, -g.roll, k);
+  h.legR.rotation.z = lerp(h.legR.rotation.z, -g.roll, k);
+  h.shinL.rotation.x = lerp(h.shinL.rotation.x, g.kneeL, k);
+  h.shinR.rotation.x = lerp(h.shinR.rotation.x, g.kneeR, k);
+  h.ankleL.rotation.x = lerp(h.ankleL.rotation.x, g.ankleL, k);
+  h.ankleR.rotation.x = lerp(h.ankleR.rotation.x, g.ankleR, k);
+  if (o.arms === false) return;
+  h.armL.rotation.x = lerp(h.armL.rotation.x, g.armL, k);
+  h.armR.rotation.x = lerp(h.armR.rotation.x, g.armR, k);
+  h.armL.rotation.z = lerp(h.armL.rotation.z, -0.09, k);
+  h.armR.rotation.z = lerp(h.armR.rotation.z, 0.09, k);
+  h.foreL.rotation.x = lerp(h.foreL.rotation.x, g.elbowL, k);
+  h.foreR.rotation.x = lerp(h.foreR.rotation.x, g.elbowR, k);
 }
 
 export function disposeHumanoid(h: Humanoid) {
   for (const m of h.mats) m.dispose();
+  for (const k of h.skeletons) k.dispose();
 }

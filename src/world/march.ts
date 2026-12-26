@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../game';
+import { KIND } from '../systems/fxRules';
 import { CFG } from '../data/config';
 import { BOSSES } from '../enemies/giantTypes';
 import { Giant } from '../enemies/giant';
@@ -127,7 +128,7 @@ export class March {
     const guide = buildHumanoid(
       1.8,
       { skin: 0xe6eef2, top: 0xb8d4e2, sleeve: 0xb8d4e2, legs: 0x6f8a9a, boots: 0x4a5a66, hair: 0xf4fafc, hairStyle: 'ponytail', eye: 0x5fd8ff },
-      { style: 'human', outline: 0.0048, head: 1.03 },
+      { style: 'human', head: 1.03 },
     );
     group.add(guide.root);
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, fog: false }));
@@ -419,7 +420,7 @@ export class March {
         this.snowT = 0.03;
         const a = Math.random() * Math.PI * 2;
         const r = 4 + Math.random() * 40;
-        g.particles.emit(p.pos.x + Math.sin(a) * r, p.pos.y + 6 + Math.random() * 16, p.pos.z + Math.cos(a) * r, 1.5, -3 - Math.random() * 2, 0.5, 4, 0xffffff, 0, 1.2, 0);
+        g.particles.emit(p.pos.x + Math.sin(a) * r, p.pos.y + 6 + Math.random() * 16, p.pos.z + Math.cos(a) * r, 1.5, -3 - Math.random() * 2, 0.5, 4, 0xffffff, 0, 1.2, 0, KIND.glow);
       }
       return;
     }

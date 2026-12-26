@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rockMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import type { Giant, TitanHitOpts } from '../enemies/giant';
 import type { Player } from './player';
@@ -6,13 +7,13 @@ import type { Tether } from '../world/crystals';
 import { angDiff, lerp } from '../core/rng';
 import { CFG } from '../data/config';
 import { FORMS, TITAN_IDS, type Ability, type FormId, type TitanDef, type TitanId, TITANS } from '../data/titans';
-import { autoBend, buildHumanoid, type Humanoid } from '../enemies/humanoid';
+import { applyGait, autoBend, buildHumanoid, setLean, setTwist, settleHips, type Humanoid } from '../enemies/humanoid';
 import { buildHaulerGear, recoilGun, type HaulerGear } from './haulerGear';
 import type { Tree } from '../world/forest';
 import { animateCollapse, newCollapse, resetPose, type Collapse } from '../enemies/collapse';
 import { skinFor } from '../data/titanSkins';
 import { holeRadius } from '../systems/bricks';
-import { kneeFlex, landCrouch, runBlend } from '../systems/gait';
+import { gaitPose, landCrouch, noise1, runAmount, stepIndex, strideLength, type GaitPose } from '../systems/gait';
 
 const v = new THREE.Vector3();
 const look = new THREE.Vector3();
@@ -74,7 +75,6 @@ export class TitanForm {
   private tetherWarnT = 0;
   private hammerMesh: THREE.Object3D | null = null;
   /** Dev yıkıcı: ayak izine kalan yol. */
-  private stepLeft = 0;
   /** Kükreyiş: kalan süre ve efekt zamanlayıcısı (önce nefes alır, sonra kükrer). */
   roarT = 0;
   private roarFxT = 0;
@@ -117,6 +117,8 @@ export class TitanForm {
   private wasAir = false;
   private landT = -1;
   private leanZ = 0;
+  private gaze = 0;
+  private stepNo = 0;
   private prevYaw = 0;
   private idleT = 0;
   private warnT = 0;
@@ -134,7 +136,7 @@ export class TitanForm {
 
   constructor(private readonly game: Game) {
     const geo = new THREE.DodecahedronGeometry(2.4, 0);
-    this.boulder = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x77736a, flatShading: true }));
+    this.boulder = new THREE.Mesh(geo, rockMaterial({ color: 0xa09a8c }, 0.5, 0));
     this.boulder.castShadow = true;
     this.boulder.visible = false;
     game.scene.add(this.boulder);
@@ -154,7 +156,7 @@ export class TitanForm {
       b = { model, armBase: model.armMat.color.clone() };
       if (d.hauler) {
         b.gear = buildHaulerGear(d.hauler.wood);
-        model.tilt.add(b.gear.root);
+        model.torso.add(b.gear.root);
       }
       this.bodies.set(key, b);
     }
@@ -1046,22 +1048,18 @@ export class TitanForm {
     }
   }
 
-  /** Dev yıkıcı form: gövdesinden kaynar buhar tüter, çevresindeki devleri haşlar; yürürken ayak izi bırakır. */
-  private updateColossal(dt: number, p: Player) {
-    const C = this.def.colossal;
-    if (!C || this.emerging) return;
-    const g = this.game;
+  /** Dev formunun ayağı yere bastı: bastığı yerden toz kalkar; dev yıkıcı form ayak izi de bırakır. */
+  private stepDust(p: Player, right: boolean) {
     const d = this.def;
-    // Buhar kendiliğinden çalışmaz: yalnızca R'ye basınca fışkırır (ve bu formda çok daha güçlüdür).
-    const sp = Math.hypot(p.vel.x, p.vel.z);
-    if (p.onGround && sp > 0.5) {
-      this.stepLeft -= sp * dt;
-      if (this.stepLeft <= 0) {
-        this.stepLeft = d.height * 0.35;
-        const side = Math.random() < 0.5 ? -1 : 1;
-        g.footprints.add(p.pos.x + Math.cos(p.faceYaw) * side * d.radius * 0.5, p.pos.z - Math.sin(p.faceYaw) * side * d.radius * 0.5, d.height * 0.11 * ((d.opts.feet as number | undefined) ?? 1), p.faceYaw);
-      }
+    const g = this.game;
+    (right ? this.body.footR : this.body.footL).getWorldPosition(v);
+    v.y = p.pos.y + 0.3;
+    const h = d.height;
+    if (h >= 8) {
+      g.smoke.burst(v, 3, 2.5 + h * 0.13, 1.2, 0xa39a86, h * 0.055, 0.8, 1.5 + h * 0.12, 1.4);
+      g.particles.burst(v, 5, 3 + h * 0.22, 0.6, 0x8c8272, h * 0.045, -6);
     }
+    if (d.colossal) g.footprints.add(v.x, v.z, h * 0.11 * ((d.opts.feet as number | undefined) ?? 1), p.faceYaw);
   }
 
   private get mult() {
@@ -1208,7 +1206,6 @@ export class TitanForm {
       }
     }
     this.updateCrystal(dt, p);
-    this.updateColossal(dt, p);
     if (this.rushT > 0 && this.rush) {
       this.rushT -= dt;
       const hits = this.hitArea(p, p.pos.x, p.pos.z, this.rush.hitRadius, this.rush.dmg * this.mult, this.rush.armorBreak || this.stone, 0, this.rushHit);
@@ -1355,7 +1352,12 @@ export class TitanForm {
     b.root.rotation.y = p.faceYaw;
     b.root.scale.setScalar(d.height * (this.emerging ? this.emergeScale() : 1));
     const hs = Math.hypot(p.vel.x, p.vel.z);
-    if (moving && p.onGround) this.phase += (hs * dt) / (d.height * 0.2);
+    if (moving && p.onGround) this.phase += d.crawl ? (hs * dt) / (d.height * 0.2) : (hs * dt * Math.PI * 2) / strideLength(hs, d.height);
+    const stepNo = stepIndex(this.phase);
+    if (stepNo !== this.stepNo) {
+      this.stepNo = stepNo;
+      if (moving && p.onGround && !this.emerging && !d.crawl) this.stepDust(p, (stepNo & 1) === 0);
+    }
     const swing = moving && p.onGround ? Math.sin(this.phase) * 0.7 : 0;
     let aL = -swing * 0.6;
     let aR = swing * 0.6;
@@ -1562,52 +1564,57 @@ export class TitanForm {
     }
     let kneeL: number | undefined;
     let gaitKneeR: number | undefined;
-    let gaitElbowL: number | undefined;
-    let gaitElbowR: number | undefined;
+    let gait: GaitPose | null = null;
     let bobY = 0;
     let rollZ = 0;
     let twistY = 0;
     let headY = 0;
-    let headZ = 0;
     let leanTo = 0;
     const heavyK = Math.min(1, d.height / 14);
-    if (plain && moving) {
+    // Bacaklar adım eğrilerini izler; yumruk atarken ve gardda yürürken de adımlar sürer, yalnızca kollar ayrılır.
+    const legsFree = p.onGround && moving && !this.emerging && this.roarT <= 0 && !d.crawl && this.kickT < 0 && this.biteT < 0 && (this.guarding || (lL === baseLL && lR === baseLR));
+    if (legsFree) {
       this.idleT = 0;
-      const run = runBlend(hs, d.speed, d.sprint);
-      const s = Math.sin(this.phase);
-      const [kl, kr] = kneeFlex(this.phase);
-      // Savrulan bacağın dizi bükülür; koşuda topuk daha çok kalkar.
-      kneeL = kl * (1 + run * G.runKnee);
-      gaitKneeR = kr * (1 + run * G.runKnee);
-      if (!d.erratic) {
-        // Öne giden kolun dirseği kapanır; koşuda kollar bükülü pompalar.
-        gaitElbowL = -(0.25 + run * G.runElbow + Math.max(0, s) * 0.5);
-        gaitElbowR = -(0.25 + run * G.runElbow + Math.max(0, -s) * 0.5);
-        aL *= 1 + run * 0.5;
-        aR *= 1 + run * 0.5;
-        tilt += 0.04 + run * G.runLean;
+      const run = this.rushT > 0 ? 1 : runAmount(hs, d.height);
+      gait = gaitPose(this.phase, run, Math.min(1, hs / (d.height * 0.16)));
+      if (plain && !d.erratic) {
+        aL = gait.armL;
+        aR = gait.armR;
+        guardElbowL = gait.elbowL;
+        guardElbowR = gait.elbowR;
+        armOut = 0.1;
+        tilt = gait.lean;
       }
-      // Ağırlık: her adımda gövde iner kalkar, yük taşıyan bacağa yatar; omuzlar kalçanın tersine döner, baş dengeler.
-      bobY = -Math.abs(s) * G.bob * heavyK * (1 + run);
-      rollZ = s * G.roll * heavyK;
-      twistY = -s * G.twist;
-      headY = s * G.twist * 0.7;
-      headZ = -s * 0.04;
+      // Ağırlık: gövde yük taşıyan bacağa yatar; iri form daha çok salınır.
+      const heavy = 1 + heavyK * 0.5;
+      gait.x *= heavy;
+      gait.roll *= heavy;
+      gait.chestRoll *= heavy;
       const rate = dt > 0 ? angDiff(p.faceYaw, this.prevYaw) / dt : 0;
       leanTo = Math.max(-G.lean, Math.min(G.lean, -rate * 0.07));
-    } else if (plain) {
+    } else if (plain && !moving) {
       // Dururken: ağırlığını bir bacaktan öbürüne verir, yük taşımayan diz gevşer, baş ağır ağır çevreyi tarar.
       this.idleT += dt;
       const sway = Math.sin(this.idleT * 0.45) * G.idleSway;
       rollZ = sway;
+      twistY = noise1(this.idleT * 0.3) * 0.1;
       kneeL = 0.1 + Math.max(0, sway) * 6;
       gaitKneeR = 0.1 + Math.max(0, -sway) * 6;
+      lL = 0.03;
+      lR = -0.07;
       headY = Math.sin(this.idleT * 0.31) * G.idleLook;
-      armOut = 0.05 + Math.sin(this.idleT * 1.3) * 0.03;
+      armOut = 0.1 + Math.sin(this.idleT * 1.3) * 0.03;
+    }
+    // Yumrukta omuzlar vuran kolun arkasından döner: önce geri çekilir, sonra savrulur.
+    if (this.punchT >= 0) {
+      const u = this.punchT / this.punchDur;
+      const wind = u < 0.3 ? -(u / 0.3) * 0.32 : u < 0.55 ? lerp(-0.32, 0.5, (u - 0.3) / 0.25) : lerp(0.5, 0, (u - 0.55) / 0.45);
+      twistY = this.punchArm > 0 ? wind : -wind;
     }
     if (plain && this.landT >= 0) {
       // İniş: dizler darbeyi karşılar, gövde öne çöker, kollar dengeye açılır.
       const c = landCrouch(this.landT);
+      gait = null;
       lL = lR = -c * 0.55;
       kneeL = gaitKneeR = c * 1.2;
       tilt += c * 0.28;
@@ -1618,18 +1625,24 @@ export class TitanForm {
     this.prevYaw = p.faceYaw;
     this.leanZ = lerp(this.leanZ, leanTo, 1 - Math.exp(-dt * 4));
     const k = 1 - Math.exp(-dt * 18);
-    b.tilt.position.y = lerp(b.tilt.position.y, bobY, k);
-    b.tilt.rotation.z = lerp(b.tilt.rotation.z, rollZ + this.leanZ, k);
-    b.tilt.rotation.y = lerp(b.tilt.rotation.y, twistY, k);
-    b.head.rotation.y = lerp(b.head.rotation.y, headY, 1 - Math.exp(-dt * 6));
-    b.head.rotation.z = lerp(b.head.rotation.z, headZ, k);
+    if (gait) {
+      if (twistY) gait.chestYaw = twistY;
+      applyGait(b, gait, k, { arms: false, bank: this.leanZ, lean: tilt - gait.lean });
+    } else {
+      settleHips(b, k, bobY);
+      setTwist(b, twistY, rollZ + this.leanZ, k);
+      setLean(b, tilt, 1 - Math.exp(-dt * tiltRate));
+      b.legL.rotation.x = lerp(b.legL.rotation.x, lL, k);
+      b.legR.rotation.x = lerp(b.legR.rotation.x, lR, k);
+    }
+    // Baş, omuzların dönüşünü dengeleyip ileri bakar.
+    this.gaze = lerp(this.gaze, headY, 1 - Math.exp(-dt * 6));
+    b.head.rotation.y = this.gaze - (b.tilt.rotation.y + b.chest.rotation.y) * 0.85;
+    b.head.rotation.z = lerp(b.head.rotation.z, gait ? -(b.tilt.rotation.z + b.chest.rotation.z) * 0.8 : 0, k);
     b.armL.rotation.x = lerp(b.armL.rotation.x, aL, k);
     b.armR.rotation.x = lerp(b.armR.rotation.x, aR, k);
-    b.legL.rotation.x = lerp(b.legL.rotation.x, lL, k);
-    b.legR.rotation.x = lerp(b.legR.rotation.x, lR, k);
     // Kopan ayak: sağ baldır ve ayak yeniden çıkana dek görünmez.
     b.shinR.scale.setScalar(p.footOffT > 0 ? 0.001 : 1);
-    b.tilt.rotation.x = lerp(b.tilt.rotation.x, tilt, 1 - Math.exp(-dt * tiltRate));
     b.head.rotation.x = lerp(b.head.rotation.x, headX, k);
     b.jaw.rotation.x = lerp(b.jaw.rotation.x, jaw, 1 - Math.exp(-dt * 26));
     b.armL.rotation.z = lerp(b.armL.rotation.z, -armOut, k);
@@ -1637,10 +1650,12 @@ export class TitanForm {
     b.armL.rotation.y = lerp(b.armL.rotation.y, inL, k);
     b.armR.rotation.y = lerp(b.armR.rotation.y, inR, k);
     autoBend(b, k, {
-      elbowL: (this.punchArm > 0 ? guardElbowL : (punchElbow ?? guardElbowL)) ?? gaitElbowL,
-      elbowR: (this.punchArm > 0 ? (punchElbow ?? guardElbowR) : guardElbowR) ?? gaitElbowR,
-      kneeL,
-      kneeR: kneeR ?? gaitKneeR,
+      elbowL: this.punchArm > 0 ? guardElbowL : (punchElbow ?? guardElbowL),
+      elbowR: this.punchArm > 0 ? (punchElbow ?? guardElbowR) : guardElbowR,
+      kneeL: gait?.kneeL ?? kneeL,
+      kneeR: gait?.kneeR ?? kneeR ?? gaitKneeR,
+      ankleL: gait?.ankleL,
+      ankleR: gait?.ankleR,
     });
   }
 }

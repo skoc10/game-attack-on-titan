@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { woodMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { mulberry32 } from '../core/rng';
@@ -71,7 +72,7 @@ export class Crates {
 
   constructor(scene: THREE.Scene, villages: { x: number; z: number }[]) {
     const rng = mulberry32(4242);
-    const wood = new THREE.MeshLambertMaterial({ color: 0x6b4a2b });
+    const wood = woodMaterial(0x6b4a2b);
     const band = new THREE.MeshLambertMaterial({ color: 0x2c2c30 });
     const boxGeo = new THREE.BoxGeometry(1.5, 1.1, 1.1);
     const lidGeo = new THREE.BoxGeometry(1.6, 0.22, 1.2);

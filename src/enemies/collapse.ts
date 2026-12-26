@@ -128,7 +128,12 @@ export function animateCollapse(b: Humanoid, t: number, dt: number, h: number, c
   // İlk anda önceki duruştan yumuşak geçiş, sonra poz doğrudan uygulanır.
   b.tilt.rotation.x = t < 0.2 ? lerp(b.tilt.rotation.x, tilt, k) : tilt;
   b.tilt.rotation.z = roll;
-  b.tilt.position.y = -drop;
+  b.tilt.rotation.y = lerp(b.tilt.rotation.y, 0, k);
+  b.tilt.position.set(0, -drop, 0);
+  // Yıkılırken sırt önce kamburlaşır, yere varınca düzleşir.
+  b.chest.rotation.x = lerp(b.chest.rotation.x, since > 0 ? 0 : Math.min(0.35, Math.abs(tilt) * 0.3), k);
+  b.chest.rotation.y = lerp(b.chest.rotation.y, 0, k);
+  b.chest.rotation.z = lerp(b.chest.rotation.z, 0, k);
   b.head.rotation.x = lerp(b.head.rotation.x, head, k);
   b.armL.rotation.x = lerp(b.armL.rotation.x, aL, k);
   b.armR.rotation.x = lerp(b.armR.rotation.x, aR, k);
@@ -144,6 +149,6 @@ export function animateCollapse(b: Humanoid, t: number, dt: number, h: number, c
 /** Yıkılıştan sonra modeli yeniden kullanılabilir duruşa getirir. */
 export function resetPose(b: Humanoid) {
   b.tilt.rotation.set(0, 0, 0);
-  b.tilt.position.y = 0;
-  for (const j of [b.head, b.armL, b.armR, b.legL, b.legR, b.shinL, b.shinR, b.foreL, b.foreR, b.jaw]) j.rotation.set(0, 0, 0);
+  b.tilt.position.set(0, 0, 0);
+  for (const j of [b.head, b.chest, b.ankleL, b.ankleR, b.armL, b.armR, b.legL, b.legR, b.shinL, b.shinR, b.foreL, b.foreR, b.jaw]) j.rotation.set(0, 0, 0);
 }

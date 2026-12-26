@@ -31,7 +31,7 @@ export const HUNTRESS: TitanDef = {
   weight: 0,
   // Gövde derisiz: kaslar dışarıda (koyu kızıl lifler, beyaz kirişler); yüz ve eller ten rengi. Saçı sıkı topuz değil, kısa at kuyruğu.
   palette: { skin: 0xc0907a, top: 0xb4544a, legs: 0xa24a42, sleeve: 0xaa4e44, hair: 0x24140e, hairStyle: 'ponytail', eye: 0x7dff9a, glow: 0x7dff9a },
-  opts: { style: 'titan', outline: 0.0022, bulk: 0.88, head: 0.92, arm: 1.08, female: true, muscle: true },
+  opts: { style: 'titan', bulk: 0.88, head: 0.92, arm: 1.08, female: true, muscle: true },
 };
 
 /** Kız Dev'in türü: hızlı döner, ormanın her yerinden fark eder, üç ense kesiği ister. */

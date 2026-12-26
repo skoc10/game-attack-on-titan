@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { woodMaterial } from '../core/masonry';
 import { Giant } from '../enemies/giant';
 import { shifterType } from '../enemies/giantTypes';
 import type { Game } from '../game';
 import { CFG } from '../data/config';
-import { angDiff } from '../core/rng';
-import { buildHumanoid, disposeHumanoid, type HairStyle, type Humanoid } from '../enemies/humanoid';
+import { angDiff, lerp } from '../core/rng';
+import { applyGait, autoBend, buildHumanoid, disposeHumanoid, setLean, setTwist, settleHips, type HairStyle, type Humanoid } from '../enemies/humanoid';
+import { gaitPose, noise1, runAmount, strideLength } from '../systems/gait';
 import { DISTRICTS, type Village } from './layout';
 import { rollTitan, TITANS, type TitanId } from '../data/titans';
 
@@ -57,6 +59,8 @@ interface Villager {
 const SKINS = [0xf2cfae, 0xe8c4a0, 0xd9a982, 0xc99a78, 0xb98a68];
 const CLOTH = [0x7a5a3a, 0x5a6a4a, 0x8a3a2a, 0x4a5a7a, 0x9a8a6a, 0x6a4a5a];
 const HAIRS: HairStyle[] = ['short', 'long', 'bob', 'ponytail', 'short'];
+/** Kasa taşırken kollar: üst kol aşağıda, dirsek dik, eller kasanın iki yanında. */
+const HOLD = { arm: -0.28, fore: -1.35, in: 0.06 };
 const v = new THREE.Vector3();
 
 /**
@@ -146,7 +150,7 @@ export class Villagers {
           hairStyle: HAIRS[Math.floor(r() * HAIRS.length)],
           eye: 0x3a2a1a,
         },
-        { style: 'human', outline: 0.0048, head: 1.03, female },
+        { style: 'human', head: 1.03, female },
       );
       let x = vl.x;
       let z = vl.z;
@@ -194,14 +198,14 @@ export class Villagers {
   /** İşin eşyası: çekiç, kasa, süpürge ya da çapa (sağ elde ya da kucakta). */
   private makeProp(job: Job, h: Humanoid) {
     if (job === 'walk') return null;
-    const wood = new THREE.MeshLambertMaterial({ color: 0x7a5a3a });
+    const wood = woodMaterial(0x7a5a3a);
     const iron = new THREE.MeshLambertMaterial({ color: 0x6a6e74 });
     const g = new THREE.Group();
     if (job === 'carry') {
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.12), wood);
       box.position.set(0, 0.62, 0.11);
       g.add(box);
-      h.tilt.add(g);
+      h.torso.add(g);
       return g;
     }
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, job === 'hammer' ? 0.16 : 0.5, 5), wood);
@@ -397,7 +401,7 @@ export class Villagers {
       pos.z += Math.cos(c.yaw) * sp * dt;
       g.world.resolve(pos, 0.35, { trees: true, buildings: true });
       pos.y = g.world.heightAt(pos.x, pos.z);
-      c.phase += dt * sp * 3.2;
+      c.phase += (dt * sp * Math.PI * 2) / strideLength(sp, 1.7);
     } else if (!c.flee && d <= 0.6 && !working) {
       c.waitT = c.job === 'carry' ? 1 : 2 + Math.random() * 6;
       if (c.job === 'carry') {
@@ -408,36 +412,86 @@ export class Villagers {
         c.tz = Math.abs(fx - c.wx) + Math.abs(fz - c.wz) < 1 ? c.bz : c.wz;
       } else this.pickTarget(c);
     }
-    // Yürüyüş: bacaklar ve kollar sallanır; kaçarken daha hızlı.
-    const s = sp > 0 ? Math.sin(c.phase) * (sp > V.walk ? 0.9 : 0.5) : 0;
     const b = c.h;
+    const now = performance.now() * 0.001;
+    const walks = sp > 0 && d > 0.6;
+    const k = 1 - Math.exp(-dt * (walks ? 40 : 10));
     b.root.rotation.y = c.yaw;
-    b.legL.rotation.x = s;
-    b.legR.rotation.x = -s;
-    b.armL.rotation.x = c.flee ? -2.4 + s * 0.4 : -s * 0.7;
-    b.armR.rotation.x = c.flee ? -2.4 - s * 0.4 : s * 0.7;
-    b.tilt.rotation.x = 0;
-    if (c.job === 'carry' && !c.flee) {
-      // Kucakta kasa: iki kol önde.
-      b.armL.rotation.x = b.armR.rotation.x = -1.2;
+    if (walks) {
+      // Yürür ya da kaçar: gerçek adım eğrileri; kucağında kasa varsa kollar önde kalır.
+      const run = runAmount(sp, 1.7);
+      const q = gaitPose(c.phase, run);
+      const carry = c.job === 'carry' && !c.flee;
+      applyGait(b, q, k, { arms: !carry, lean: carry ? -0.06 : 0 });
+      if (carry) {
+        b.armL.rotation.x = b.armR.rotation.x = HOLD.arm;
+        b.foreL.rotation.x = b.foreR.rotation.x = HOLD.fore;
+        b.armL.rotation.z = HOLD.in;
+        b.armR.rotation.z = -HOLD.in;
+      }
+      b.head.rotation.y = lerp(b.head.rotation.y, -q.yaw - q.chestYaw, k);
+      b.head.rotation.x = lerp(b.head.rotation.x, c.flee ? -0.12 : -0.02, k);
+      return;
+    }
+    // Durur ya da çalışır: nefes alır, ağırlığını değiştirir, çevresine bakınır.
+    const t = now + c.phase;
+    const br = Math.sin(t * 1.6);
+    const w = Math.sin(t * 0.45);
+    let aL = 0.05 + br * 0.03;
+    let aR = 0.03 - br * 0.02;
+    let eL: number | undefined = -0.3;
+    let eR: number | undefined = -0.34;
+    let lean = 0.03 + br * 0.014;
+    let twist = noise1(t * 0.3) * 0.08;
+    let head = noise1(t * 0.22 + 9) * 0.5;
+    let nod = 0.03;
+    let out = 0.09;
+    if (c.job === 'carry') {
+      aL = aR = HOLD.arm;
+      eL = eR = HOLD.fore;
+      out = -HOLD.in;
     } else if (working && d <= 0.8) {
       // İş: çekiç iner kalkar, süpürge yana savrulur, çapa toprağa vurur.
-      const t = performance.now() * 0.001 + c.phase;
+      head = 0;
+      nod = 0.35;
       if (c.job === 'hammer') {
-        b.armR.rotation.x = -1.6 + Math.sin(t * 6) * 0.9;
-        b.tilt.rotation.x = 0.25;
+        // Kaldırırken yavaş, vururken hızlı.
+        const u = (t * 1.05) % 1;
+        const lift = u < 0.68 ? Math.sin((u / 0.68) * Math.PI * 0.5) : 1 - ((u - 0.68) / 0.32) ** 2;
+        aR = -0.75 - lift * 1.35;
+        eR = -0.55 - lift * 1.1;
+        aL = -0.6;
+        eL = -0.7;
+        lean = 0.32 - lift * 0.12;
+        twist = -0.1 + lift * 0.22;
       } else if (c.job === 'sweep') {
-        b.armR.rotation.x = -0.6;
-        b.armL.rotation.x = -0.6;
-        b.root.rotation.y = c.yaw + Math.sin(t * 2.5) * 0.5;
-        b.tilt.rotation.x = 0.2;
+        const s = Math.sin(t * 2.5);
+        aR = -0.62 + s * 0.12;
+        aL = -0.72 - s * 0.12;
+        eL = eR = -0.55;
+        lean = 0.24;
+        twist = s * 0.42;
       } else if (c.job === 'farm') {
-        const sw = Math.sin(t * 3);
-        b.armR.rotation.x = -2.2 + Math.max(0, sw) * 1.8;
-        b.armL.rotation.x = -2 + Math.max(0, sw) * 1.6;
-        b.tilt.rotation.x = 0.15 + Math.max(0, sw) * 0.4;
+        const u = (t * 0.55) % 1;
+        const lift = u < 0.65 ? Math.sin((u / 0.65) * Math.PI * 0.5) : Math.max(0, 1 - ((u - 0.65) / 0.16) ** 2);
+        aR = -0.55 - lift * 1.7;
+        aL = -0.45 - lift * 1.55;
+        eL = eR = -0.35 - lift * 0.5;
+        lean = 0.5 - lift * 0.4;
       }
     }
+    b.armL.rotation.x = lerp(b.armL.rotation.x, aL, k);
+    b.armR.rotation.x = lerp(b.armR.rotation.x, aR, k);
+    b.armL.rotation.z = lerp(b.armL.rotation.z, -out, k);
+    b.armR.rotation.z = lerp(b.armR.rotation.z, out, k);
+    b.legL.rotation.x = lerp(b.legL.rotation.x, 0.05 - lean * 0.35, k);
+    b.legR.rotation.x = lerp(b.legR.rotation.x, -0.08 - lean * 0.35, k);
+    b.head.rotation.y = lerp(b.head.rotation.y, head - twist, 1 - Math.exp(-dt * 3));
+    b.head.rotation.x = lerp(b.head.rotation.x, nod, k);
+    settleHips(b, k);
+    setLean(b, lean, k);
+    setTwist(b, twist, w * 0.02, k);
+    autoBend(b, k, { elbowL: eL, elbowR: eR, kneeL: 0.06 + Math.max(0, w) * 0.2, kneeR: 0.1 + Math.max(0, -w) * 0.2 });
   }
 
   /** Dev köylüyü eline alıp ağzına götürür ve yer; bitince true döner. */

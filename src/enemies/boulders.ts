@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rockMaterial } from '../core/masonry';
 import type { Game } from '../game';
 
 const G = 30;
@@ -41,7 +42,7 @@ export class Boulders {
   constructor(scene: THREE.Scene) {
     this.scene = scene;
     const geo = new THREE.DodecahedronGeometry(1.7, 0);
-    const mat = new THREE.MeshLambertMaterial({ color: 0x6f6a60, flatShading: true });
+    const mat = rockMaterial({ color: 0x9a9384 }, 0.5, 0);
     this.geo = geo;
     this.mat = mat;
     const shardGeo = new THREE.DodecahedronGeometry(1, 0);
