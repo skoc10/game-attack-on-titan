@@ -263,7 +263,7 @@ Fıstık yeşili ışıklı **teçhizat sandıkları** (yaklaşık her 12 sandı
 
 ## Eriyen devler ve kemikler
 
-Ölen dev yere serildikten sonra hemen kaybolmaz: yaklaşık 6,5 saniye boyunca gür buhar çıkararak yavaşça erir. Eti inceldikçe altından iskeleti belirir (kafatası, kaburgalar, omurga, kol ve bacak kemikleri). İskelet yaklaşık yarım dakika yerde tüter, sonra o da buharlaşıp kaybolur. Dev formundan çıktığında geride bıraktığın boş gövde de aynı biçimde erir ve kemiklerini bırakır. Aynı anda en çok 12 iskelet kalır.
+Ölen dev yere serildikten sonra hemen kaybolmaz: yaklaşık 6,5 saniye boyunca gür buhar çıkararak yavaşça erir. Eti inceldikçe altından iskeleti belirir (kafatası, kaburgalar, omurga, kol ve bacak kemikleri). İskelet yaklaşık yarım dakika yerde tüter, sonra o da buharlaşıp kaybolur. Dev formundan çıktığında geride bıraktığın boş gövde de aynı biçimde erir ve kemiklerini bırakır. Aynı anda en çok 12 iskelet kalır. Kan da yerde kalmaz: düştüğü yerde tüter, 2–3 saniyede buharlaşıp uçar.
 
 ## Dönüşüm hareketi
 

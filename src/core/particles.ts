@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { KIND, KIND_PHYS, particleKind, type Kind } from '../systems/fxRules';
+import { isPuff, KIND, KIND_PHYS, particleKind, type Kind } from '../systems/fxRules';
 import { SUN_DIR } from './atmosphere';
 import { spriteAtlas } from './textures';
 
@@ -90,7 +90,7 @@ export class Particles {
           mvPosition.xy += off;
           vLift = (iPos.y + off.y * viewMatrix[1][1] - iGnd) / max(0.2, size);
           gl_Position = projectionMatrix * mvPosition;
-          if (kind == 2.0 || kind == 3.0) {
+          if (kind == 2.0 || kind == 3.0 || kind == 7.0) {
             // Öbek, derinlikte kendi yarıçapı kadar öne alınır: yere ve gövdeye değdiği yerde keskin bir kesik oluşmaz.
             vec4 f = projectionMatrix * vec4(mvPosition.xy, min(-0.6, mvPosition.z + size * 0.45), 1.0);
             gl_Position.z = f.z / f.w * gl_Position.w;
@@ -126,10 +126,10 @@ export class Particles {
             vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
             float ndl = max(0.0, dot(N, L) * 0.6 + 0.4);
             vec3 light = vec3(1.0, 0.86, 0.66) * ndl * 0.95 + mix(vec3(0.24, 0.21, 0.17), vec3(0.32, 0.38, 0.46), dot(N, up) * 0.5 + 0.5);
-            if (vKind < 2.5) {
+            if (vKind < 2.5 || vKind > 6.5) {
               // Duman ve toz: yaşlandıkça önce incelen yerlerinden dağılır.
               float thin = smoothstep(vAge * 0.75 - 0.12, vAge * 0.75 + 0.38, t.b);
-              a = t.a * mix(1.0, thin, 0.8) * min(1.0, vAge * 7.0 + 0.05) * pow(max(0.0, 1.0 - vAge), 1.1) * 0.8;
+              a = t.a * mix(1.0, thin, 0.8) * min(1.0, vAge * 7.0 + 0.05) * pow(max(0.0, 1.0 - vAge), 1.1) * (vKind > 6.5 ? 0.3 : 0.8);
               col = vTint * light * (0.86 + t.b * 0.3);
               // Güneşe karşı bakınca ince duman aydınlanır.
               col += vTint * vec3(1.0, 0.85, 0.62) * pow(max(0.0, -L.z), 3.0) * (1.0 - t.a) * 0.6;
@@ -149,7 +149,7 @@ export class Particles {
               a = smoothstep(0.35, 0.65, t.a) * smoothstep(1.0, 0.86, vAge);
             }
           }
-          if (vKind > 1.5 && vKind < 3.5) a *= smoothstep(-0.04, 0.24, vLift);
+          if ((vKind > 1.5 && vKind < 3.5) || vKind > 6.5) a *= smoothstep(-0.04, 0.24, vLift);
           a *= vNear;
           if (a < 0.003) discard;
           gl_FragColor = vec4(col, 1.0);
@@ -177,13 +177,13 @@ export class Particles {
    */
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, color: number, rise = 0, size?: number, grow?: number, kind?: Kind) {
     const k = kind ?? (this.smoke ? KIND.smoke : particleKind(color, rise, size));
-    const soft = k === KIND.smoke || k === KIND.flame;
+    const soft = isPuff(k);
     const s = size ?? (rise > 0 ? 2.1 : 1.7);
     const g = grow ?? (soft ? 1.5 : rise > 0 && k === KIND.glow ? 1 : -0.35);
     if (k === KIND.blood && kind === undefined) {
-      // Tek bir damla yerine irili ufaklı üç damla ve arada ince bir kan buğusu.
-      for (let i = 0; i < 3; i++) {
-        const j = 0.75 + Math.random() * 0.5;
+      // Tek bir damla yerine irili ufaklı iki damla ve arada ince bir kan buğusu. Damlalar fazla uzağa saçılmaz.
+      for (let i = 0; i < 2; i++) {
+        const j = 0.5 + Math.random() * 0.4;
         const w = Math.hypot(vx, vy, vz) * 0.16;
         this.put(x, y, z, vx * j + (Math.random() - 0.5) * w, vy * j + (Math.random() - 0.5) * w, vz * j + (Math.random() - 0.5) * w, life * 2.4, 0x7a0a08, Math.min(rise, -15), s * (0.35 + Math.random() * Math.random() * 1.5), 0, KIND.blood);
       }
@@ -213,7 +213,7 @@ export class Particles {
     this.rise[i] = rise;
     this.size0[i] = size * KIND_PHYS[kind].size;
     this.grow[i] = grow;
-    this.gnd[i] = this.ground && (kind === KIND.smoke || kind === KIND.flame) ? this.ground(x, z) : -1e4;
+    this.gnd[i] = this.ground && isPuff(kind) ? this.ground(x, z) : -1e4;
     this.spin[i] = (Math.random() - 0.5) * (kind === KIND.chunk ? 12 : kind === KIND.leaf ? 5 : 0.7);
     const d = i * 4;
     this.dat[d] = this.size0[i];
@@ -276,7 +276,7 @@ export class Particles {
       this.pos[j + 2] += this.vel[j + 2] * dt;
       const f = 1 - this.life[i] / this.maxLife[i];
       // Duman hızla açılır, sonra ağır ağır yayılır.
-      const g = kind === KIND.smoke || kind === KIND.flame ? 1 - (1 - f) * (1 - f) : f;
+      const g = isPuff(kind) ? 1 - (1 - f) * (1 - f) : f;
       this.dat[d] = this.size0[i] * Math.max(0.2, 1 + this.grow[i] * g);
       this.dat[d + 1] += this.spin[i] * dt;
       this.dat[d + 2] = f;

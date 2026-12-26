@@ -14,8 +14,13 @@ export const KIND = {
   chunk: 5,
   /** Süzülen yaprak. */
   leaf: 6,
+  /** İnce buhar: arkasını gösteren, hızla dağılan seyrek duman. */
+  mist: 7,
 } as const;
 export type Kind = (typeof KIND)[keyof typeof KIND];
+
+/** Öbek olarak çizilen, açılarak yayılan türler. */
+export const isPuff = (k: Kind) => k === KIND.smoke || k === KIND.flame || k === KIND.mist;
 
 /**
  * Verilen renge ve hareketine göre parçacığın türü. `rise` dikey ivmedir: eksi değerler ağır, düşen
@@ -50,4 +55,16 @@ export const KIND_PHYS: Record<Kind, { drag: number; size: number; ground: boole
   [KIND.blood]: { drag: 0.7, size: 0.13, ground: true },
   [KIND.chunk]: { drag: 0.5, size: 0.26, ground: true },
   [KIND.leaf]: { drag: 2.2, size: 0.34, ground: true },
+  [KIND.mist]: { drag: 0.9, size: 1.25, ground: false },
 };
+
+/** Dev kanı yerde kalmaz: iner inmez tütmeye başlar, `min`–`max` saniyede buharlaşıp uçar. `puff`: iki tütüş arası (sn). */
+export const BLOOD = { min: 2, max: 3, puff: 0.3 };
+
+/**
+ * Yerdeki izin görünürlüğü (1 taze, 0 yok). Kan ömrünün ilk üçte birinde durur, kalanında kuruyup uçar;
+ * yanık ve çatlak son 8 saniyede solar.
+ */
+export function stainFade(blood: boolean, t: number, life: number) {
+  return Math.min(1, Math.max(0, (life - t) / (blood ? life * 0.67 : 8)));
+}

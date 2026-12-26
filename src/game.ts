@@ -20,6 +20,7 @@ import { combatIntensity } from './core/audioMath';
 import { clearSave, loadSave, storeSave } from './core/save';
 import { Camps } from './world/camps';
 import { Bloodline } from './player/bloodline';
+import { BLOOD, KIND } from './systems/fxRules';
 import { Flares } from './player/flares';
 import { Crystals } from './world/crystals';
 import { Villagers } from './world/villagers';
@@ -257,7 +258,12 @@ export class Game {
     this.smoke.ground = ground;
     this.particles.onSplat = (x, _y, z, size) => {
       // Her damla değil, irileri iz bırakır.
-      if (size > 0.24 && Math.random() < 0.3) this.decals.add('blood', x, z, 0.5 + size * 4 + Math.random() * 0.8, 35);
+      if (size > 0.24 && Math.random() < 0.3) this.decals.add('blood', x, z, 0.4 + size * 3 + Math.random() * 0.6, BLOOD.min + Math.random() * (BLOOD.max - BLOOD.min));
+    };
+    // Kan yerde tüter: ince buhar yükselir, leke kurudukça ağarır ve seyrelir.
+    this.decals.onSteam = (x, y, z, size, left) => {
+      const r = size * 0.22;
+      this.smoke.emit(x + (Math.random() - 0.5) * r, y + 0.15, z + (Math.random() - 0.5) * r, (Math.random() - 0.5) * 0.4, 1.2 + Math.random() * 0.8, (Math.random() - 0.5) * 0.4, 1.3 + Math.random() * 0.7, left > 0.75 ? 0xecd6ce : 0xf2efea, 1.4, size * (0.34 + left * 0.12), 1.8, KIND.mist);
     };
     this.spears = new Spears(this.scene);
     this.cannons = new Cannons(this.scene);
