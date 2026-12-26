@@ -13,7 +13,7 @@ import { huntable } from '../world/hunters';
 import { HATED_FORM, ignoresTitan } from '../enemies/giantTypes';
 import { BRICK, breakBricks, holeRadius, houseBricks } from './bricks';
 import { chestHit, RaidState } from './raidState';
-import { HOP_LAND, HOP_OFF, hopPose, kneeFlex } from './gait';
+import { HOP_LAND, HOP_OFF, hopPose, kneeFlex, landCrouch, runBlend } from './gait';
 import { tuneQuality } from './quality';
 import { RAID_BY_ID, tierRaid, waveSize } from '../data/raids';
 import { buyTitanPack, pickTitanSkin, skinFor, TITAN_PACK_PRICE, TITAN_SKINS } from '../data/titanSkins';
@@ -404,5 +404,23 @@ describe('görüntü kalitesi', () => {
   });
   it('arada kalan kare süresinde değişmez', () => {
     expect(tuneQuality({ ratio: 1.5, ceiling: 2 }, 20)).toEqual({ ratio: 1.5, ceiling: 2 });
+  });
+});
+
+describe('dev formunun insansı yürüyüşü', () => {
+  it('yürüyüşte koşu payı yok, tam koşuda dolu, arada artar', () => {
+    expect(runBlend(0, 15, 22)).toBe(0);
+    expect(runBlend(12, 15, 22)).toBe(0);
+    expect(runBlend(22, 15, 22)).toBe(1);
+    expect(runBlend(30, 15, 22)).toBe(1);
+    expect(runBlend(19, 15, 22)).toBeGreaterThan(runBlend(16, 15, 22));
+    expect(runBlend(16, 15, 15)).toBe(1);
+  });
+  it('inişte hızla çömelir, sonra doğrulur', () => {
+    expect(landCrouch(0)).toBe(0);
+    expect(landCrouch(1)).toBe(0);
+    expect(landCrouch(0.25)).toBeCloseTo(1, 5);
+    expect(landCrouch(0.1)).toBeGreaterThan(0.5);
+    expect(landCrouch(0.6)).toBeGreaterThan(landCrouch(0.9));
   });
 });
