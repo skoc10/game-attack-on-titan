@@ -674,6 +674,8 @@ Devler yalnızca **Hücum Devi**'ne kendiliğinden saldırır. Başka bir forma 
 
 Oyun ekranın tam çözünürlüğüne (2 kata) kadar net çizilir. Kare süresi uzayıp oyun takılmaya başlarsa çözünürlük kendiliğinden düşer, akıcılık geri gelir; takıldığı düzeye bir daha çıkmaz. Yer, sur ve ev dokuları eğik açıdan bakınca da net kalır.
 
+Güneş gölgesi masaüstünde oyuncunun 200 m çevresini kapsar (önceden 110 m): uzaktaki devler, ağaçlar ve evler de gölge düşürür.
+
 ## Taş Sur Baskını
 
 Baskınlar sayfasındaki dördüncü baskın, Demir Suru'nun içinde geçer.
