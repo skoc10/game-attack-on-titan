@@ -7,6 +7,8 @@ import { FREE_HUNT } from '../systems/quests';
 import { SPEAKERS, withHero } from '../data/story';
 import { touchText } from '../systems/touchLayout';
 import { TECH_IDS, TECHS, techBlock } from '../data/techniques';
+import { RARITY } from '../data/rareSkins';
+import { powerPoints } from '../systems/mastery';
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -59,6 +61,7 @@ export class Hud {
       <div class="inv skills" data-id="skills"></div>
       <div class="inv skills trials" data-id="trials"></div>
       <div class="inv skills tech" data-id="tech"></div>
+      <div class="inv skills tech power" data-id="power"></div>
       <div class="techBar" data-id="techBar"></div>
       <button class="trialBtn" data-id="trialBtn" data-key="KeyO">⚔ BASKINLAR <kbd>O</kbd></button>
       <div class="streak" data-id="streak"><b data-id="streakN"></b><small data-id="streakM"></small><div class="bar"><i data-id="streakT"></i></div></div>
@@ -272,6 +275,16 @@ export class Hud {
       const skins = kv.skins.map((r) => `<button class="skin ${r.state}" data-key="${r.code}"><i style="background:${r.color ?? 'linear-gradient(135deg,#7a2230,#34506e)'}"></i><b>${esc(r.name)}</b><em>${esc(r.tag)}</em></button>`).join('');
       this.html('tech', `<div class="npcHead"><b>ÖZELLİKLER</b><span>◆ ${kv.coins} av puanı · dev öldürdükçe kazanılır</span></div><div class="techCols"><ul><li class="branch">TEKNİKLER — <kbd>Y</kbd> kullan · <kbd>E</kbd> değiştir</li>${kv.techs.slice(0, 4).map(li).join('')}</ul><ul><li class="branch">&nbsp;</li>${kv.techs.slice(4).map(li).join('')}</ul></div><ul><li class="branch">SOĞUKKANLILIK</li>${li(kv.calm)}</ul><div class="branchLabel">KOSTÜMLER — tıkla ya da <kbd>0</kbd> ile sıradakine geç</div><div class="skinRow">${skins}</div><div class="branchLabel">DEV KOSTÜMLERİ — ${kv.pack ? 'tıkla: al / giy / çıkar' : 'önce paketi aç: <kbd>P</kbd> ya da karta tıkla'}</div><div class="skinRow">${kv.titanSkins.map((r) => `<button class="skin ${r.state}" data-key="${r.code}"><i style="background:${r.color}"></i><b>${esc(r.name)}</b><small>${esc(r.sub)}</small><em>${esc(r.tag)}</em></button>`).join('')}</div><div class="npcKeys" data-key="Escape"><kbd>U</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
     }
+    // Dev Güçleri sayfası: form sekmeleri, ustalık, açılan güçler ve şansla çıkan görünüşler.
+    const pv = g.powerPage.view();
+    this.el.power.classList.toggle('show', pv !== null);
+    if (pv) {
+      const li = (r: (typeof pv.rows)[number]) => `<li class="${r.state}" data-key="${r.code}"><kbd>${r.key}</kbd><div><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div><em>${esc(r.tag)}</em></li>`;
+      const tabs = pv.tabs.map((x) => `<button class="ptab ${x.sel ? 'sel' : ''} ${x.own ? 'own' : ''}" style="--c:${x.color}" data-key="${x.code}">${esc(x.name)}${x.level > 0 ? ` <i>${x.level}</i>` : ''}</button>`).join('');
+      const fill = pv.max ? 100 : Math.round(((pv.points - pv.from) / (pv.next - pv.from)) * 100);
+      const cards = pv.rares.map((r) => `<button class="skin ${r.state}" data-key="${r.code}"><i style="background:${r.color}"></i><b>${esc(r.name)}</b><small style="color:${r.rarityColor}">${esc(r.rarity)}</small><em>${esc(r.tag)}</em></button>`).join('');
+      this.html('power', `<div class="npcHead"><b>DEV GÜÇLERİ</b><span>ısırdıkça ve güç kullandıkça ustalaşırsın</span></div><div class="ptabs">${tabs}</div><div class="pform" style="--c:${pv.color}"><div><b>${esc(pv.name)}</b><small>${esc(pv.tagline)} · ${pv.height}</small></div><div class="plevel"><span>USTALIK ${pv.level}${pv.max ? ' · EN YÜKSEK' : ` · ${pv.points}/${pv.next}`}</span><div class="bar"><i style="width:${fill}%"></i></div><small>darbeler +%${pv.bonus} · <b>${pv.pts}</b> güç puanı</small></div></div><div class="techCols"><ul>${pv.rows.slice(0, 3).map(li).join('')}</ul><ul>${pv.rows.slice(3).map(li).join('')}</ul></div><div class="branchLabel">ÖZEL GÖRÜNÜŞLER — parayla alınmaz: dönüşünce şansla çıkar, çıkınca <kbd>L</kbd> ile al</div><div class="skinRow">${cards}</div><div class="npcKeys" data-key="Escape"><kbd>9</kbd> / <kbd>0</kbd> önceki · sonraki dev &nbsp; <kbd>L</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
+    }
     // Alttaki teknik barı: alınan teknikler, seçili olan çerçeveli; bekleme ve eksik kaynak soluk gösterilir.
     const owned2 = TECH_IDS.filter((id) => g.save.techs.includes(id));
     const barOn = owned2.length > 0 && p.mode !== 'titan';
@@ -345,8 +358,9 @@ export class Hud {
       (id) => `<span class="nd ${id === m.selected ? 'sel' : ''}" style="--c:${hex(TITANS[id].color)}">${TITANS[id].name.replace(' Devi', '')} ×${m.needles[id]}</span>`,
     );
     // Karakterin kendi formu: iğne sayısı yerine yıldızla gösterilir.
+    for (const id of m.learned) if (id !== m.innate) chips.push(`<span class="nd ${id === m.selected ? 'sel' : ''}" style="--c:${hex(FORMS[id].color)}">${FORMS[id].name.replace(' Devi', '')} ✦</span>`);
     if (m.innate) chips.push(`<span class="nd ${m.usesInnate ? 'sel' : ''}" style="--c:${hex(FORMS[m.innate].color)}">${FORMS[m.innate].name.replace(' Devi', '')} ★</span>`);
-    this.html('needles', chips.length === 0 ? 'İĞNE YOK' : chips.join('') + (chips.length > 1 && !titan ? '<kbd>Tab</kbd>' : ''));
+    this.html('needles', chips.length === 0 ? 'İĞNE YOK' : chips.join('') + (m.options().length > 1 && !titan ? '<kbd>Tab</kbd>' : ''));
     const sel = FORMS[m.selected];
     const formName = (titan ? p.titan.def.name : sel.name).toLocaleUpperCase('tr');
     this.text('titanLabel', titan ? `${formName} · kalan bar ${Math.max(0, Math.ceil(m.value))}${p.titanResting ? ' · DİNLENİYOR' : ''}` : `DEV BARI · ${Math.floor(m.value)}/${m.max}`);
@@ -378,6 +392,9 @@ export class Hud {
         pw('Sol tık', d.punch.name, d.punch.cost) +
           pw('Q', d.q.name, d.q.cost, d.q.kind === 'buff' && t.stone ? ' <b>AKTİF</b>' : cd(t.qCd)) +
           pw('E', d.e.name, d.e.cost, d.e.kind === 'buff' && t.stone ? ' <b>AKTİF</b>' : cd(t.eCd)) +
+          (d.x ? pw('X', d.x.name, d.x.cost, cd(t.xCd)) : '') +
+          (d.napeLeap ? `<span class="${t.aimed && t.leapCd <= 0 ? '' : 'off'}"><kbd>Space</kbd> Enseye atla <i>%50</i>${cd(t.leapCd)}</span>` : '') +
+          (d.flight ? '<span><kbd>Space</kbd> havada basılı: uç</span>' : '') +
           (t.carried ? `<span><kbd>F</kbd> <b>AĞZINDA: ${t.carried.type.name}</b> — bırak: fırlat</span>` : pw('F', d.carry ? 'Isırık (basılı tut: ağza al)' : 'Isırık', CFG.titan.bite.cost, cd(t.biteCd))) +
           pw('R', CFG.titan.steam.name, CFG.titan.steam.cost, t.steamT > 0 ? ' <b>AKTİF</b>' : cd(t.steamCd)) +
           pw('V', 'Tekme', CFG.kick.cost, cd(t.kickCd)) +
@@ -387,6 +404,7 @@ export class Hud {
           (d.onslaught ? `<span>Hücum Ruhu${t.heat > 0 ? ` <b>×${t.heat} · +%${Math.round(t.heat * d.onslaught.chain * 100)}</b>` : ''}</span>` : '') +
           (p.footOffT > 0 ? `<span><b style="color:#ff5a3a">AYAK KOPUK ${Math.ceil(p.footOffT)}</b></span>` : '') +
           (p.blindT > 0 ? `<span><b style="color:#ff5a3a">KÖR ${Math.ceil(p.blindT)}</b></span>` : '') +
+          (t.claimable ? `<span><b style="color:${RARITY[t.rare!.rarity].color}"><kbd>L</kbd> ${esc(t.rare!.name)} görünüşünü al</b></span>` : `<span><kbd>L</kbd> Güçler${powerPoints(g.save, d.id) > 0 ? ` <b>${powerPoints(g.save, d.id)}</b>` : ''}</span>`) +
           '<span><kbd>T</kbd> Çık</span>',
       );
     } else if (m.canTransform()) {
@@ -408,6 +426,8 @@ export class Hud {
         ` &nbsp; <kbd>J</kbd> Fişek <b class="n">${g.flares.count}</b>` +
         (p.has('girdap') ? ` &nbsp; <kbd>Z</kbd> Girdap${p.girdapCd > 0 ? ` <b>${Math.ceil(p.girdapCd)}</b>` : ''}` : '') +
         (p.has('kacis') ? ` &nbsp; <kbd>X</kbd> Kaçış${p.dashCd > 0 ? ` <b>${Math.ceil(p.dashCd)}</b>` : ''}` : '') +
+        (p.hookOff > 0 ? ` &nbsp; <span class="hoodTag seen">KANCA KIRIK ${Math.ceil(p.hookOff)}</span>` : '') +
+        ` &nbsp; <kbd>L</kbd> Dev güçleri` +
         ` &nbsp; <kbd>K</kbd> Beceriler${g.save.skillPts > 0 ? ` <b class="n">${g.save.skillPts}</b>` : ''}` +
         (g.blood.blood === 'celik' ? ` &nbsp; <kbd>B</kbd> Uyanış${g.blood.awake ? ` <b style="color:#ff5a3a">${Math.ceil(g.blood.awakeT)}</b>` : g.blood.awakeCd > 0 ? ` <b>${Math.ceil(g.blood.awakeCd)}</b>` : ''}` : '') +
         ` &nbsp; <kbd>H</kbd> Sargı <b class="n">${g.save.inv.sargi}</b> &nbsp; <kbd>I</kbd> Çanta` +

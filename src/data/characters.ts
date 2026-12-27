@@ -2,8 +2,8 @@ import type { HairStyle } from '../enemies/humanoid';
 import type { FormId } from './titans';
 import type { BloodId } from '../player/bloodline';
 
-export type CharId = 'aras' | 'defne' | 'bora' | 'ilkim' | 'kuzey' | 'zeren' | 'tugrul' | 'ece' | 'mete' | 'aybuke' | 'nehir' | 'kaan' | 'sena' | 'alp' | 'yigit' | 'oguz' | 'cem' | 'arda' | 'elif' | 'toprak' | 'bulut' | 'poyraz';
-export const CHAR_IDS: CharId[] = ['aras', 'defne', 'bora', 'ilkim', 'kuzey', 'zeren', 'tugrul', 'ece', 'mete', 'aybuke', 'poyraz', 'nehir', 'kaan', 'sena', 'alp', 'yigit', 'oguz', 'cem', 'arda', 'elif', 'toprak', 'bulut'];
+export type CharId = 'aras' | 'defne' | 'bora' | 'ilkim' | 'kuzey' | 'zeren' | 'tugrul' | 'ece' | 'mete' | 'aybuke' | 'nehir' | 'kaan' | 'sena' | 'alp' | 'yigit' | 'oguz' | 'cem' | 'arda' | 'elif' | 'toprak' | 'bulut' | 'poyraz' | 'tuna' | 'sahin' | 'ural';
+export const CHAR_IDS: CharId[] = ['aras', 'defne', 'bora', 'ilkim', 'kuzey', 'zeren', 'tugrul', 'ece', 'mete', 'aybuke', 'poyraz', 'nehir', 'kaan', 'sena', 'alp', 'yigit', 'oguz', 'cem', 'tuna', 'arda', 'elif', 'sahin', 'toprak', 'bulut', 'ural'];
 
 /**
  * Av puanıyla alınan karakter. Sayılar sınıfın değerleriyle çarpılır (1 = değişmez).
@@ -325,6 +325,48 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     meter: 1.2,
     titan: 'dag',
     look: { skin: 0xe0b896, hair: 0x1a1410, hairStyle: 'neat', top: 0x3a2a2a, cloak: 0x9a3a2a, eye: 0xd87a3a },
+  },
+  tuna: {
+    ...base,
+    id: 'tuna',
+    name: 'Tuna',
+    title: 'Kapan Kurucu',
+    bio: 'Avını kovalamaz; nereye kaçacağını bilir, orada bekler.',
+    perk: 'Hız +%10 · dev barı %10 hızlı dolar · kendi formu: Kapan Devi (yerde deli gibi koşan çene anormali)',
+    price: 13200,
+    level: 15,
+    speed: 1.1,
+    meter: 1.1,
+    titan: 'kapan',
+    look: { skin: 0xdcb08c, hair: 0x5a3220, hairStyle: 'wild', top: 0x5a3a2a, cloak: 0xa8502a, eye: 0xe08a4a },
+  },
+  sahin: {
+    ...base,
+    id: 'sahin',
+    name: 'Şahin',
+    title: 'Gök Gözcüsü',
+    bio: 'Surun en yüksek kulesinde büyüdü; yere inmeyi hiç sevmedi.',
+    perk: 'Kanca çekişi +%15 · gaz +%15 · kendi formu: Kanat Devi (uçan çene anormali)',
+    price: 17500,
+    level: 18,
+    reel: 1.15,
+    gas: 1.15,
+    titan: 'kanat',
+    look: { skin: 0xe4c0a4, hair: 0x2a2230, hairStyle: 'spiky', top: 0x3e3450, cloak: 0x5a4a80, eye: 0xa88aff },
+  },
+  ural: {
+    ...base,
+    id: 'ural',
+    name: 'Ural',
+    title: 'Son Kükreyiş',
+    bio: 'Saçını ilk surun yıkıldığı gün uzatmaya başladı; o gün bugündür kesmedi.',
+    perk: 'Can +%35 · dev barı %15 hızlı dolar · kendi formu: Ulu Dev (uzun saçlı, en büyük yıkıcı)',
+    price: 27000,
+    level: 22,
+    hp: 1.35,
+    meter: 1.15,
+    titan: 'ulu',
+    look: { skin: 0xcfa07c, hair: 0x9a948a, hairStyle: 'long', top: 0x3a2622, cloak: 0x7a2a1a, eye: 0xffa04a },
   },
   poyraz: {
     ...base,

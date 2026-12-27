@@ -110,6 +110,7 @@ export class Trials {
     if (inp.pressed('KeyO')) {
       this.open = !this.open;
       g.skillTree.open = false;
+      g.powerPage.open = false;
       g.audio.pickup();
     }
     if (!this.open) return;

@@ -7,11 +7,19 @@ import type { Tether } from '../world/crystals';
 import { angDiff, lerp } from '../core/rng';
 import { CFG } from '../data/config';
 import { FORMS, TITAN_IDS, type Ability, type FormId, type TitanDef, type TitanId, TITANS } from '../data/titans';
-import { applyGait, autoBend, buildHumanoid, setLean, setTwist, settleHips, type Humanoid } from '../enemies/humanoid';
+import { applyGait, autoBend, buildHumanoid, setLean, setMood, setTwist, setWings, settleHips, type Humanoid } from '../enemies/humanoid';
 import { buildHaulerGear, recoilGun, type HaulerGear } from './haulerGear';
 import type { Tree } from '../world/forest';
 import { animateCollapse, newCollapse, resetPose, type Collapse } from '../enemies/collapse';
 import { skinFor } from '../data/titanSkins';
+import { RARITY, rareFor, claimRare, type RareSkin } from '../data/rareSkins';
+import { FORM_TRAITS, rollSize, scaleDef } from '../data/formTraits';
+import { addMastery, hasPower, MASTERY_GAIN, masteryLevel, masteryMult, NODE_EFFECT, upgradeAbility } from '../systems/mastery';
+import { canLeapTo, leapHeight, leapPlan, NAPE_LEAP, napeHits } from '../systems/napeLeap';
+import { WALL_HIT, WALL_TOTAL, wallPose, type WallPose } from '../systems/wallScene';
+import { armDrop, standGap, wallCrumbs, wallFront, type WallFront } from '../world/wallFront';
+import { wallPush } from '../world/layout';
+import { storeSave } from '../core/save';
 import { holeRadius } from '../systems/bricks';
 import { gaitPose, landCrouch, noise1, runAmount, stepIndex, strideLength, type GaitPose } from '../systems/gait';
 
@@ -36,9 +44,25 @@ interface Body {
 export class TitanForm {
   def: TitanDef = FORMS.ofke;
   punchT = -1;
-  /** Q ve E güçlerinin bekleme süreleri. */
+  /** Q, E ve X (özel güç) güçlerinin bekleme süreleri. */
   qCd = 0;
   eCd = 0;
+  xCd = 0;
+  /** Bu dönüşümde şansla çıkan (ya da giyili) özel görünüş ve gövdenin boy çarpanı. */
+  rare: RareSkin | null = null;
+  sizeK = 1;
+  /** Nişanlı ense atlayışı: sürüyorsa yolu; bekleme süresi ve kırmızı imlecin gösterdiği hedef. */
+  leap: { t: number; dur: number; rise: number; from: THREE.Vector3; to: THREE.Vector3; gi: Giant | null } | null = null;
+  leapCd = 0;
+  aimed: { gi: Giant | null; at: THREE.Vector3 } | null = null;
+  private readonly aimAt = new THREE.Vector3();
+  private readonly cursor: THREE.Group;
+  private cursorMat: THREE.MeshBasicMaterial;
+  /** Kanatlı form: çırpış evresi ve şu an yükselip yükselmediği. */
+  private wingT = 0;
+  flapping = false;
+  /** Sur kırma sahnesi: `t` < 0 iken sura yürür; sonra bastırır, gerilir, tekmeler. */
+  wall: { t: number; front: WallFront; hit: boolean; crumbT: number } | null = null;
   /** Güçlendirme (taş yumruk) kalan süresi. */
   buffT = 0;
   /** Atılım sürüyorsa kalan süre; oyuncu bu sırada ileri savrulur. */
@@ -140,11 +164,27 @@ export class TitanForm {
     this.boulder.castShadow = true;
     this.boulder.visible = false;
     game.scene.add(this.boulder);
+    // Atlayış imleci: kırmızı halka, içinde nokta, dört yanında çentik.
+    this.cursorMat = new THREE.MeshBasicMaterial({ color: 0xff2a1e, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    this.cursor = new THREE.Group();
+    const part = (geo: THREE.BufferGeometry, x = 0, y = 0) => {
+      const m = new THREE.Mesh(geo, this.cursorMat);
+      m.position.set(x, y, 0);
+      m.renderOrder = 30;
+      m.raycast = () => {};
+      this.cursor.add(m);
+    };
+    part(new THREE.RingGeometry(0.82, 1, 40));
+    part(new THREE.CircleGeometry(0.13, 16));
+    for (const [x, y] of [[1.12, 0], [-1.12, 0], [0, 1.12], [0, -1.12]]) part(new THREE.PlaneGeometry(x ? 0.42 : 0.1, x ? 0.1 : 0.42), x, y);
+    this.cursor.visible = false;
+    game.scene.add(this.cursor);
   }
 
   /** Formun modeli ilk dönüşümde kurulur, sonra saklanır. */
   private ensureBody(id: FormId) {
-    const skin = skinFor(this.game.save, id);
+    // Şansla çıkan özel görünüş, satın alınmış kostümün yerine geçer.
+    const skin = this.rare?.form === id ? this.rare : skinFor(this.game.save, id);
     const key = `${id}:${skin?.id ?? ''}`;
     let b = this.bodies.get(key);
     if (!b) {
@@ -174,7 +214,14 @@ export class TitanForm {
 
   enter(id: FormId) {
     if (this.husk) this.clearHusk(); // eski gövde hâlâ yerdeyse kaldır
-    this.def = FORMS[id];
+    const save = this.game.save;
+    this.rare = rareFor(save, id, Math.random());
+    this.sizeK = rollSize(FORM_TRAITS[id].size, Math.random(), Math.random()) * (this.rare?.size ?? 1);
+    this.def = this.tuned(id);
+    this.xCd = 0;
+    this.leap = null;
+    this.leapCd = 0;
+    this.wall = null;
     this.ensureBody(id).model.root.visible = true;
     this.punchT = -1;
     this.qCd = 0;
@@ -216,6 +263,58 @@ export class TitanForm {
       for (const l of gear.logs) l.visible = false;
       recoilGun(gear, 0);
     }
+  }
+
+  /** Formun bu dönüşümdeki hâli: boyu, açılmış güçleri ve ustalıkları işlenmiş sayılar. */
+  private tuned(id: FormId): TitanDef {
+    const s = this.game.save;
+    const has = (n: Parameters<typeof hasPower>[2]) => hasPower(s, id, n);
+    const d = scaleDef(FORMS[id], this.sizeK);
+    const hard = has('vur') ? NODE_EFFECT.vur : 1;
+    return {
+      ...d,
+      q: has('q') ? upgradeAbility(d.q) : d.q,
+      e: has('e') ? upgradeAbility(d.e) : d.e,
+      x: has('ozel') ? FORM_TRAITS[id].special : undefined,
+      armor: d.armor * (has('deri') ? NODE_EFFECT.deri : 1),
+      drain: d.drain * (has('soluk') ? NODE_EFFECT.soluk : 1),
+      punch: { ...d.punch, dmg: d.punch.dmg * hard },
+      slam: { ...d.slam, dmg: d.slam.dmg * hard },
+    };
+  }
+
+  /** Dev Güçleri sayfasında bir güç açılınca, dönüşmüş form da hemen güçlenir. */
+  refreshPowers() {
+    this.def = this.tuned(this.def.id);
+  }
+
+  /** Üstündeki özel görünüş henüz alınmamış mı (L ile alınır). */
+  get claimable() {
+    return this.rare !== null && !this.game.save.rareOwned.includes(this.rare.id);
+  }
+
+  /** L: üstündeki özel görünüşü kalıcı olarak alır. */
+  claim() {
+    const r = this.rare;
+    const g = this.game;
+    if (!r || !claimRare(g.save, r.id)) return false;
+    storeSave(g.save);
+    g.audio.pickup();
+    g.hud.flash(RARITY[r.rarity].color, 0.3, 0.5);
+    g.hud.banner(`${r.name.toLocaleUpperCase('tr')} SENİN`, `${RARITY[r.rarity].name} görünüş kaydedildi — L ile Dev Güçleri sayfasından giy, hep bu görünüşle dönüş`);
+    return true;
+  }
+
+  /** Ustalık: ısırdıkça ve güç kullandıkça formun puanı artar; seviye atlayınca darbeler sertleşir. */
+  gain(kind: keyof typeof MASTERY_GAIN) {
+    const g = this.game;
+    const up = addMastery(g.save, this.def.id, MASTERY_GAIN[kind]);
+    if (up <= 0) return;
+    const lv = masteryLevel(g.save.mastery[this.def.id] ?? 0);
+    g.hud.callout(`USTALIK ${lv}`);
+    g.hud.toast(`${this.def.name} ustalığı ${lv} — darbeler +%${Math.round((masteryMult(g.save.mastery[this.def.id] ?? 0) - 1) * 100)}, 1 güç puanı kazandın (L)`);
+    g.audio.pickup();
+    storeSave(g.save);
   }
 
   /** Dönüşüm sürüyor mu (gövde yükselir ve kükrer; bu sırada hareket ve güç yok). */
@@ -307,14 +406,14 @@ export class TitanForm {
     this.breathT += dt * (resting ? 1.6 : 2.6);
     const exhale = Math.sin(this.breathT) > 0.35;
     if (exhale && !this.exhaling) {
-      this.puff(p, 10, 2 + d.height * 0.22, 0.9 + d.height * 0.07);
+      this.puff(p, 6, 3 + d.height * 0.3, 0.5 + d.height * 0.038);
       if (resting) this.game.audio.exhale(Math.min(1.4, d.height / 14));
     }
     this.exhaling = exhale;
     this.smokeT -= dt;
     if (this.smokeT > 0) return;
-    this.smokeT = exhale ? 0.05 : 0.16;
-    this.puff(p, 1, exhale ? 1.5 + d.height * 0.15 : 0.6 + d.height * 0.05, 0.6 + d.height * 0.05);
+    this.smokeT = exhale ? 0.09 : 0.3; // ince: yüz ifadesi dumanın ardında kaybolmaz
+    this.puff(p, 1, exhale ? 2.5 + d.height * 0.22 : 1 + d.height * 0.08, 0.32 + d.height * 0.026);
   }
 
   /** Formdan çıkış: gövde olduğu yerde kalır ve ölen bir dev gibi yıkılır. */
@@ -338,6 +437,10 @@ export class TitanForm {
     this.rushT = 0;
     this.guarding = false;
     this.kickT = -1;
+    this.leap = null;
+    this.wall = null;
+    this.aimed = null;
+    this.cursor.visible = false;
     this.emergeT = -1;
     const body = this.ensureBody(this.def.id);
     body.model.root.scale.setScalar(this.def.height);
@@ -456,7 +559,7 @@ export class TitanForm {
 
   /** Bir saldırı animasyonu sürüyor mu (yumruk, ısırık, atılım, tekme). */
   get busy() {
-    return this.punchT >= 0 || this.biteT >= 0 || this.rushT > 0 || this.kickT >= 0;
+    return this.punchT >= 0 || this.biteT >= 0 || this.rushT > 0 || this.kickT >= 0 || this.leap !== null || this.wall !== null;
   }
 
   /** G basılı mı: yerdeyken ve başka bir saldırı (yumruk dışında) sürmüyorken gard alınır. */
@@ -517,6 +620,18 @@ export class TitanForm {
     if (this.def.hauler) return; // Taşıyıcı yalnızca kol savurur ve ısırır
     if (this.busy || this.kickCd > 0 || !p.onGround || this.emerging) return;
     if (!this.pay(K.cost)) return;
+    // Dev yıkıcı surun önündeyse: önce ellerini sura dayayıp bastırır, sonra bacağını gerip tekmeler.
+    if (this.def.colossal) {
+      const f = wallFront(p.pos.x, p.pos.z, this.def.punch.reach * K.reach + this.def.radius + 18);
+      if (f && Math.abs(angDiff(f.yaw, this.game.aimYaw())) < 1.3) {
+        this.wall = { t: -1, front: f, hit: false, crumbT: 0 };
+        this.guarding = false;
+        this.kickGuard = false;
+        this.kickCd = K.cd + WALL_TOTAL;
+        this.game.audio.giant('growl', this.def.height, p.pos.x, p.pos.z, 2.4);
+        return;
+      }
+    }
     this.kickT = 0;
     this.kickDone = false;
     this.kickCd = K.cd;
@@ -585,8 +700,9 @@ export class TitanForm {
       gm.audio.hit();
       if (man.shifter) {
         gm.meter.addNeedle(man.shifter);
+        const fresh = this.learn(man.shifter);
         gm.hud.callout('GÜÇ SENDE');
-        gm.hud.toast(`Yediğin insan bir dönüşümcüydü — ${TITANS[man.shifter].name} iğnesi kazandın`);
+        gm.hud.toast(`Yediğin insan bir dönüşümcüydü — ${TITANS[man.shifter].name} ${fresh ? 'artık senin: bar dolunca iğnesiz dönüşürsün' : 'iğnesi kazandın'}`);
       } else gm.hud.toast('Bir insanı yedin — dev barı doldu');
       return;
     }
@@ -611,17 +727,25 @@ export class TitanForm {
   /** Yakında, henüz erimemiş, yenilmiş bir düşman dönüşümcü gövdesi var mı. */
   corpseNear(p: Player) {
     for (const gi of this.game.giants) {
-      if (gi.alive || gi.gone || gi.eaten || gi.ally || !gi.form) continue;
+      if (gi.alive || gi.gone || gi.eaten || gi.ally || !gi.powerOf) continue;
       if (Math.hypot(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z) < this.def.height * 0.7 + gi.h * 0.8) return gi;
     }
     return null;
+  }
+
+  /** Yenen devin formunu kalıcı olarak öğrenir; zaten varsa false döner. */
+  private learn(id: FormId) {
+    const g = this.game;
+    if (!g.meter.learn(id)) return false;
+    storeSave(g.save);
+    return true;
   }
 
   /** Yenilmiş dönüşümcüyü yer: gövde yok olur, gücü oyuncuya geçer. */
   private devour(p: Player, gi: Giant) {
     const g = this.game;
     const D = CFG.devour;
-    const f = gi.form!;
+    const f = FORMS[gi.powerOf!];
     gi.eaten = true;
     gi.gone = true;
     p.faceYaw = Math.atan2(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z);
@@ -640,6 +764,8 @@ export class TitanForm {
     this.buffT = Math.max(this.buffT, D.dur);
     this.buffMult = Math.max(this.buffMult, D.buff);
     this.setStone(true);
+    this.gain('devour');
+    const fresh = this.learn(f.id);
     let gain: string;
     if ((TITAN_IDS as string[]).includes(f.id)) {
       g.meter.addNeedle(f.id as TitanId);
@@ -648,6 +774,7 @@ export class TitanForm {
       g.grantCoins(D.coins);
       gain = `+${D.coins} av puanı`;
     }
+    if (fresh) gain = `${f.name} artık senin: dolu barla iğnesiz dönüşürsün (Tab)`;
     g.hud.banner(`${f.name.toLocaleUpperCase('tr')}’Nİ YEDİN`, `Gücü sana geçti: bar doldu · ${D.dur} sn darbelerin ${String(D.buff).replace('.', ',')} kat sert · ${gain}`);
   }
 
@@ -710,12 +837,16 @@ export class TitanForm {
     }
   }
 
-  /** Q ya da E gücünü kullanır. */
-  cast(slot: 'q' | 'e', p: Player) {
+  /** Q, E ya da X (özel) gücünü kullanır. */
+  cast(slot: 'q' | 'e' | 'x', p: Player) {
     const ab = this.def[slot];
-    const cd = slot === 'q' ? this.qCd : this.eCd;
+    const cd = slot === 'q' ? this.qCd : slot === 'e' ? this.eCd : this.xCd;
     const g = this.game;
-    if (cd > 0 || this.rushT > 0 || this.biteT >= 0) return;
+    if (!ab) {
+      g.hud.toast(`Özel güç kapalı: ${FORM_TRAITS[this.def.id].special.name} — L ile Dev Güçleri sayfasından aç`);
+      return;
+    }
+    if (cd > 0 || this.rushT > 0 || this.biteT >= 0 || this.leap || this.wall) return;
     // Taşıyıcı: mermi yoksa ya da sökülecek ağaç yoksa bar harcanmaz.
     let tree: Tree | null = null;
     if (ab.kind === 'shot' && this.ammo <= 0) {
@@ -736,7 +867,12 @@ export class TitanForm {
     }
     if (!this.pay(ab.cost)) return;
     if (slot === 'q') this.qCd = ab.cd;
-    else this.eCd = ab.cd;
+    else if (slot === 'e') this.eCd = ab.cd;
+    else {
+      this.xCd = ab.cd;
+      g.hud.callout(ab.name.toLocaleUpperCase('tr'));
+    }
+    this.gain('power');
     const H = this.def.height;
     switch (ab.kind) {
       case 'stun': {
@@ -1065,7 +1201,7 @@ export class TitanForm {
   private get mult() {
     const os = this.def.onslaught;
     const rage = this.berserk && this.def.berserk ? this.def.berserk.dmg : 1;
-    return (this.stone ? this.buffMult : 1) * (os ? 1 + os.chain * this.heat : 1) * rage;
+    return (this.stone ? this.buffMult : 1) * (os ? 1 + os.chain * this.heat : 1) * rage * masteryMult(this.game.save.mastery[this.def.id] ?? 0);
   }
 
   /** Çıldırırken yumruk süresinin katı (küçük = hızlı). */
@@ -1183,6 +1319,10 @@ export class TitanForm {
     }
     if (this.qCd > 0) this.qCd -= dt;
     if (this.eCd > 0) this.eCd -= dt;
+    if (this.xCd > 0) this.xCd -= dt;
+    if (this.leapCd > 0) this.leapCd -= dt;
+    this.updateCursor(p);
+    this.updateWall(dt, p);
     if (this.slamCd > 0) this.slamCd -= dt;
     if (this.warnT > 0) this.warnT -= dt;
     if (this.kickCd > 0) this.kickCd -= dt;
@@ -1232,6 +1372,7 @@ export class TitanForm {
         g.demolition.smash(cx, cz, d.punch.range * 0.6, p.pos);
         if (hits > 0) {
           this.landed();
+          this.gain('punch');
           g.audio.hit();
           g.shakeCam(this.finisher ? 0.9 : 0.6);
           // Sert yumruk devi yere serebilir: aparkat her zaman, sıradan yumruk ara sıra.
@@ -1262,28 +1403,7 @@ export class TitanForm {
       this.kickT += dt;
       if (!this.kickDone && this.kickT >= this.kickDur * 0.5) {
         this.kickDone = true;
-        const reach = d.punch.reach * K.reach;
-        const cx = p.pos.x + Math.sin(p.faceYaw) * reach;
-        const cz = p.pos.z + Math.cos(p.faceYaw) * reach;
-        const hits = this.hitArea(p, cx, cz, d.punch.range * K.range, d.punch.dmg * K.dmg * this.mult * this.melee(this.kickGuard), d.punch.armorBreak || this.stone, K.stun, undefined, { melee: true, guardBreak: true, push: K.push });
-        if (hits > 0) this.landed();
-        v.set(cx, p.pos.y + d.height * 0.35, cz);
-        if (hits > 0) {
-          g.audio.hit();
-          g.audio.stomp();
-          g.shakeCam(0.8);
-          look.set(Math.sin(p.faceYaw), 0.25, Math.cos(p.faceYaw));
-          g.slashes.spawn(v, look, d.height * 0.25 + 1.5, this.stone ? 0xbfe0ff : d.color, 0, 0.3);
-        }
-        g.smoke.burst(v, 6, 6, 1.1, 0xa39a86, d.radius, 1.5, 2 + d.height * 0.15, 1.3);
-        // Tekme evlere ve yapılara da değer: değdiği yerleri yıkar.
-        g.demolition.smash(cx, cz, d.punch.range * K.range * 0.8 + d.radius * 0.5, p.pos);
-        // Dev yıkıcının tekmesi suru deler.
-        if (d.colossal) {
-          g.breaker.playerRam(cx, cz, d.radius + 18, null, 24);
-          g.rings.spawn(cx, p.pos.y, cz, d.height * 1.2, 0xd8cdb4, 0.7);
-          g.shakeCam(1.4);
-        }
+        this.landKick(p);
       }
       if (this.kickT >= this.kickDur) this.kickT = -1;
     }
@@ -1308,6 +1428,7 @@ export class TitanForm {
             if (d.carry && g.input.down('KeyF') && gi.alive) g.hud.toast(`${gi.type.name} ağzına sığmaz`);
           }
           this.landed();
+          this.gain('bite');
           if (!gi.alive) {
             g.meter.refund(B.refund);
             g.hud.toast(`Isırık — bar +${B.refund}`);
@@ -1321,6 +1442,246 @@ export class TitanForm {
       if (this.biteT >= B.time) this.biteT = -1;
     }
     this.updateBoulder(dt, p);
+  }
+
+  /** Tekmenin değdiği an: önündekini savurur, gardı kırar, yapıları yıkar; dev yıkıcının tekmesi suru deler. */
+  private landKick(p: Player) {
+    const K = CFG.kick;
+    const g = this.game;
+    const d = this.def;
+    const reach = d.punch.reach * K.reach;
+    const cx = p.pos.x + Math.sin(p.faceYaw) * reach;
+    const cz = p.pos.z + Math.cos(p.faceYaw) * reach;
+    const hits = this.hitArea(p, cx, cz, d.punch.range * K.range, d.punch.dmg * K.dmg * this.mult * this.melee(this.kickGuard), d.punch.armorBreak || this.stone, K.stun, undefined, { melee: true, guardBreak: true, push: K.push });
+    if (hits > 0) {
+      this.landed();
+      this.gain('kick');
+    }
+    v.set(cx, p.pos.y + d.height * 0.35, cz);
+    if (hits > 0) {
+      g.audio.hit();
+      g.audio.stomp();
+      g.shakeCam(0.8);
+      look.set(Math.sin(p.faceYaw), 0.25, Math.cos(p.faceYaw));
+      g.slashes.spawn(v, look, d.height * 0.25 + 1.5, this.stone ? 0xbfe0ff : d.color, 0, 0.3);
+    }
+    g.smoke.burst(v, 6, 6, 1.1, 0xa39a86, d.radius, 1.5, 2 + d.height * 0.15, 1.3);
+    // Tekme evlere ve yapılara da değer: değdiği yerleri yıkar.
+    g.demolition.smash(cx, cz, d.punch.range * K.range * 0.8 + d.radius * 0.5, p.pos);
+    // Dev yıkıcının tekmesi suru deler.
+    if (d.colossal) {
+      g.breaker.playerRam(cx, cz, d.radius + 18, null, Math.min(34, Math.max(24, d.height * 0.42)));
+      g.rings.spawn(cx, p.pos.y, cz, d.height * 1.2, 0xd8cdb4, 0.7);
+      g.shakeCam(1.4);
+    }
+  }
+
+  // ---------------------------------------------------------------- sur kırma sahnesi
+  /** Surun önünde: yürür, ellerini dayayıp bastırır, bacağını gerer, tekmeler. */
+  private updateWall(dt: number, p: Player) {
+    const w = this.wall;
+    if (!w) return;
+    const g = this.game;
+    const H = this.def.height;
+    p.faceYaw = w.front.yaw;
+    if (p.footOffT > 0 || !p.onGround) {
+      this.wall = null;
+      return;
+    }
+    if (w.t < 0) {
+      const f = wallFront(p.pos.x, p.pos.z, H * 1.2, false);
+      if (!f) {
+        this.wall = null;
+        return;
+      }
+      w.front = f;
+      if (f.gap <= standGap(H) + 0.6) {
+        w.t = 0;
+        g.audio.crumble(p.pos.x, p.pos.z, 0.8);
+      }
+      return;
+    }
+    w.t += dt;
+    const q = wallPose(w.t);
+    w.crumbT -= dt;
+    if (q.push > 0.05 && w.crumbT <= 0) {
+      w.crumbT = 0.07;
+      wallCrumbs(g, this.body, w.front.yaw, H, q.push);
+      if (Math.random() < 0.12) g.audio.crumble(p.pos.x, p.pos.z, 0.5);
+    }
+    if (!w.hit && w.t >= WALL_HIT) {
+      w.hit = true;
+      g.audio.kick();
+      this.landKick(p);
+      this.gain('power');
+    }
+    if (w.t >= WALL_TOTAL) this.wall = null;
+  }
+
+  /** Sahne sırasında gövdenin yatay hızı: sura yanaşır, sonra yerinde durur. */
+  wallVel(out: THREE.Vector3) {
+    const w = this.wall!;
+    const sp = w.t < 0 ? Math.min(this.def.sprint * 1.6, 6 + Math.max(0, w.front.gap - standGap(this.def.height)) * 4) : 0;
+    return out.set(Math.sin(w.front.yaw) * sp, 0, Math.cos(w.front.yaw) * sp);
+  }
+
+  // ---------------------------------------------------------------- nişanlı ense atlayışı
+  /** Kırmızı imleç: bakılan devin ensesinde, dev yoksa bakılan yerde durur. */
+  private updateCursor(p: Player) {
+    const g = this.game;
+    this.aimed = this.def.napeLeap && !this.leap && p.footOffT <= 0 ? this.findAim(p) : null;
+    const a = this.aimed;
+    this.cursor.visible = a !== null;
+    if (!a) return;
+    const cam = g.camera.position.distanceTo(a.at);
+    const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.08;
+    this.cursor.position.copy(a.at);
+    if (a.gi) {
+      this.cursor.quaternion.copy(g.camera.quaternion);
+      this.cursor.scale.setScalar(Math.max(a.gi.napeRadius * 1.5, cam * 0.036) * pulse);
+    } else {
+      this.cursor.rotation.set(-Math.PI / 2, 0, 0);
+      this.cursor.scale.setScalar((2.2 + cam * 0.02) * pulse);
+    }
+    this.cursorMat.opacity = this.leapCd > 0 ? 0.3 : 0.95;
+  }
+
+  /** Bakılan hatta en yakın dev (ensesi hedef olur), yoksa zemindeki nokta; atlama eriminin dışındaysa null. */
+  private findAim(p: Player) {
+    const g = this.game;
+    const o = g.camera.position;
+    const d = g.aimDir;
+    let best: Giant | null = null;
+    let bestK = 1;
+    for (const gi of g.giants) {
+      if (!gi.alive || gi.ally || !canLeapTo(Math.max(NAPE_LEAP.min, Math.hypot(gi.pos.x - p.pos.x, gi.pos.z - p.pos.z) - gi.radius))) continue;
+      // Işının devin gövdesine en yakın geçtiği yer.
+      v.set(gi.pos.x - o.x, gi.pos.y + gi.h * 0.6 - o.y, gi.pos.z - o.z);
+      const along = v.dot(d);
+      if (along <= 0) continue;
+      const off = Math.sqrt(Math.max(0, v.lengthSq() - along * along));
+      const k = off / (gi.h * 0.55 + 2 + along * 0.02);
+      if (k < bestK) {
+        bestK = k;
+        best = gi;
+      }
+    }
+    if (best) return { gi: best, at: best.napeWorld(this.aimAt) };
+    if (!g.aimOnGround || this.def.flight) return null; // kanatlı formda Space boşluğa kanat çırpar
+    const dist = Math.hypot(g.aimPoint.x - p.pos.x, g.aimPoint.z - p.pos.z);
+    if (dist < NAPE_LEAP.min || dist > NAPE_LEAP.max * 2.5) return null;
+    this.aimAt.copy(g.aimPoint);
+    if (dist > NAPE_LEAP.max) {
+      // Erimin ötesine bakılıyor: imleç o yönde atlanabilecek en uzak yerde durur.
+      const k = NAPE_LEAP.max / dist;
+      this.aimAt.x = p.pos.x + (g.aimPoint.x - p.pos.x) * k;
+      this.aimAt.z = p.pos.z + (g.aimPoint.z - p.pos.z) * k;
+      this.aimAt.y = g.world.heightAt(this.aimAt.x, this.aimAt.z);
+    }
+    this.aimAt.y += 0.4;
+    return { gi: null, at: this.aimAt };
+  }
+
+  /** Space: imlecin gösterdiği yere atlar; atlanamıyorsa false (olağan zıplayış). */
+  tryLeap(p: Player) {
+    const a = this.aimed;
+    if (!a || this.leapCd > 0 || this.busy || this.guarding || this.roarT > 0) return false;
+    if (!p.onGround && !this.def.flight) return false;
+    if (!this.game.meter.spend(NAPE_LEAP.cost)) return false;
+    const to = a.at.clone();
+    const dist = Math.hypot(to.x - p.pos.x, to.z - p.pos.z);
+    const plan = leapPlan(dist, this.def.height);
+    this.leap = { t: 0, dur: plan.time, rise: plan.rise, from: p.pos.clone(), to, gi: a.gi };
+    this.leapCd = NAPE_LEAP.cd + plan.time;
+    p.onGround = false;
+    p.moveTarget = null;
+    p.faceYaw = Math.atan2(to.x - p.pos.x, to.z - p.pos.z);
+    const g = this.game;
+    g.audio.swing();
+    g.audio.giant('shriek', this.def.height, p.pos.x, p.pos.z, 1.6);
+    g.rings.spawn(p.pos.x, p.pos.y + 0.2, p.pos.z, this.def.height * 0.9, 0xff4a3a, 0.4);
+    v.set(p.pos.x, p.pos.y + 0.6, p.pos.z);
+    g.smoke.burst(v, 12, 9, 1.4, 0xa39a86, this.def.radius, 1.2, 2.5, 1.5);
+    return true;
+  }
+
+  /** Atlayışın bir karesi: yay boyunca ilerler, tepeden hedefin ensesine iner. */
+  stepLeap(dt: number, p: Player) {
+    const l = this.leap!;
+    const g = this.game;
+    const H = this.def.height;
+    l.t += dt;
+    const u = Math.min(1, l.t / l.dur);
+    if (l.gi && l.gi.alive) {
+      // Hedef yürürse yay onu izler; ağız ensenin arkasına gelir.
+      l.gi.napeWorld(l.to);
+      const dx = l.to.x - l.from.x;
+      const dz = l.to.z - l.from.z;
+      const n = Math.hypot(dx, dz) || 1;
+      l.to.x -= (dx / n) * H * 0.3;
+      l.to.z -= (dz / n) * H * 0.3;
+      l.to.y = Math.max(g.world.heightAt(l.to.x, l.to.z), l.to.y - H * 0.55);
+    }
+    const px = p.pos.x;
+    const py = p.pos.y;
+    const pz = p.pos.z;
+    p.pos.x = l.from.x + (l.to.x - l.from.x) * u;
+    p.pos.z = l.from.z + (l.to.z - l.from.z) * u;
+    p.pos.y = Math.max(g.world.heightAt(p.pos.x, p.pos.z), leapHeight(l.from.y, l.to.y, l.rise, u));
+    if (dt > 0) p.vel.set((p.pos.x - px) / dt, (p.pos.y - py) / dt, (p.pos.z - pz) / dt);
+    if (Math.random() < 0.6) g.particles.emit(p.pos.x, p.pos.y + H * 0.4, p.pos.z, 0, 0, 0, 0.5, this.def.color, 0, 0.8, 0);
+    // Sura çarparsa atlayış orada biter ve düşer.
+    if (p.pos.y < CFG.world.wallH - 0.6 && wallPush(p.pos, Math.max(this.def.radius, H * 0.24), p.pos.y)) {
+      this.leap = null;
+      p.vel.set(0, Math.min(0, p.vel.y), 0);
+      this.jumped = true;
+      return;
+    }
+    if (u < 1) return;
+    this.leap = null;
+    if (!l.gi) {
+      // Boş yere atlayış: indiği yeri ezer.
+      p.vel.set(0, -12, 0);
+      this.jumped = true;
+      return;
+    }
+    this.landNape(p, l.gi);
+  }
+
+  /** Enseye varış: yarı yarıya tutar. Tutarsa sıradan dev ölür, ağır devin ense payından düşer; tutmazsa sekip savrulur. */
+  private landNape(p: Player, gi: Giant) {
+    const g = this.game;
+    const back = p.faceYaw;
+    this.jumped = false;
+    this.biteT = CFG.titan.bite.time * 0.5;
+    this.biteDone = true;
+    this.biteVictim = null;
+    if (gi.alive && napeHits(Math.random())) {
+      gi.napeWorld(v);
+      g.biteFx(v, back, this.def.height * 0.2 + 1, 0xff3a2a);
+      g.audio.bite(1.2);
+      g.shakeCam(1);
+      const res = gi.napeBite(g, p.pos);
+      g.hud.callout('ENSEYİ TUTTU');
+      if (res === 'kill') g.meter.refund(CFG.titan.bite.refund);
+      this.landed();
+      this.gain('leap');
+      p.vel.set(-Math.sin(back) * 9, 13, -Math.cos(back) * 9);
+      return;
+    }
+    g.hud.callout('ISKA');
+    g.audio.swing();
+    g.audio.kick();
+    gi.alert();
+    v.set(p.pos.x, p.pos.y + this.def.height * 0.6, p.pos.z);
+    g.smoke.burst(v, 6, 7, 1, 0xb0a894, 2, 1, 2, 1.4);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    p.vel.set(-Math.sin(back) * 10 + Math.cos(back) * side * 12, 9, -Math.cos(back) * 10 - Math.sin(back) * side * 12);
+  }
+
+  /** Kanatlı form havada mı (kanatlar açık). */
+  flying(p: Player) {
+    return !!this.def.flight && !p.onGround && !this.emerging;
   }
 
   private updateBoulder(dt: number, p: Player) {
@@ -1368,6 +1729,13 @@ export class TitanForm {
       aL = aR = -2.6;
       lL = lR = 0.4;
       tilt = 0.25;
+    }
+    const air = this.flying(p);
+    if (air && !this.leap) {
+      // Uçuş: gövde öne yatık, kollar geride, bacaklar arkada uzanmış.
+      tilt = this.flapping ? 0.75 : Math.min(1.15, 0.7 + hs / 60);
+      aL = aR = 0.5;
+      lL = lR = 0.3;
     }
     const baseLL = lL;
     const baseLR = lR;
@@ -1450,8 +1818,10 @@ export class TitanForm {
         tilt = -0.1;
       }
     }
-    let headX = this.guarding ? 0.22 : 0;
+    let headX = this.guarding ? 0.22 : air ? -0.65 : 0;
     let jaw = 0;
+    let kneeL: number | undefined;
+    let wp: WallPose | null = null;
     const resting = !moving && p.onGround && !this.busy && !this.guarding;
     if (resting) {
       // Dinlenme: derin nefes alır, omuzlar inip kalkar, ensesinden buhar sızar.
@@ -1562,7 +1932,43 @@ export class TitanForm {
       this.landT += dt / G.land;
       if (this.landT >= 1 || !p.onGround) this.landT = -1;
     }
-    let kneeL: number | undefined;
+    if (this.leap) {
+      // Atlayış: önce toplanır, tepeyi aşınca pençeleri ve çenesi öne uzanır.
+      const u = this.leap.t / this.leap.dur;
+      tiltRate = 14;
+      if (u < 0.5) {
+        tilt = 0.45;
+        headX = -0.5;
+        aL = aR = 0.9;
+        lL = lR = 0.55;
+        kneeL = kneeR = 0.5;
+        jaw = 0.3;
+      } else {
+        tilt = 0.85;
+        headX = -0.7;
+        aL = aR = -2.1;
+        guardElbowL = guardElbowR = -0.5;
+        lL = lR = -0.5;
+        kneeL = kneeR = 1.5;
+        jaw = 1;
+      }
+    }
+    if (this.wall && this.wall.t >= 0) {
+      // Sur kırma sahnesi: eller surda, bacak geriye gerilir, tekme iner.
+      wp = wallPose(this.wall.t);
+      const drop = wp.phase === 'press' || wp.phase === 'wind' ? armDrop(d.height) : 0;
+      const shake = wp.push * Math.sin(performance.now() * 0.05) * 0.012;
+      tilt = wp.tilt + shake;
+      tiltRate = 16;
+      headX = wp.head;
+      jaw = wp.jaw;
+      aL = aR = wp.arm + drop;
+      guardElbowL = guardElbowR = wp.elbow;
+      lL = wp.legL;
+      lR = wp.legR;
+      kneeL = wp.kneeL;
+      kneeR = wp.kneeR;
+    }
     let gaitKneeR: number | undefined;
     let gait: GaitPose | null = null;
     let bobY = 0;
@@ -1645,6 +2051,14 @@ export class TitanForm {
     b.shinR.scale.setScalar(p.footOffT > 0 ? 0.001 : 1);
     b.head.rotation.x = lerp(b.head.rotation.x, headX, k);
     b.jaw.rotation.x = lerp(b.jaw.rotation.x, jaw, 1 - Math.exp(-dt * 26));
+    // Yüz: saldırırken, kükrerken ve çıldırınca kaşlar çatılır; dinlenirken gevşer.
+    const angry = this.berserk || this.busy || this.roarT > 0 || (this.emerging && this.emergeT > EMERGE.rise);
+    setMood(b, angry ? 1.25 : p.footOffT > 0 || p.blindT > 0 ? -0.9 : resting ? b.mood * 0.6 : b.mood, 1 - Math.exp(-dt * 10));
+    if (b.wings.length) {
+      const open = air || this.leap ? 1 : this.emerging && this.emergeT > EMERGE.rise ? 1 : 0;
+      this.wingT += dt * (this.flapping ? 11 : 2.2);
+      setWings(b, open, Math.sin(this.wingT) * (this.flapping ? 1 : 0.16), 1 - Math.exp(-dt * 12));
+    }
     b.armL.rotation.z = lerp(b.armL.rotation.z, -armOut, k);
     b.armR.rotation.z = lerp(b.armR.rotation.z, armOut, k);
     b.armL.rotation.y = lerp(b.armL.rotation.y, inL, k);

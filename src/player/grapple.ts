@@ -20,6 +20,8 @@ export class Grapple {
   giant: Giant | null = null;
   /** Çift kancada eş kanca: bu kanca bırakılınca o da bırakılır. */
   link: Grapple | null = null;
+  /** Kancayı koparan bir deve saplandığından beri geçen süre. */
+  private tug = 0;
   private readonly local = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
   private readonly line: THREE.Line;
@@ -74,6 +76,7 @@ export class Grapple {
 
   attach(point: THREE.Vector3, giant: Giant | null) {
     this.active = true;
+    this.tug = 0;
     this.anchor.copy(point);
     this.giant = giant;
     if (giant) {
@@ -100,6 +103,13 @@ export class Grapple {
       }
       this.giant.body.root.updateWorldMatrix(true, false);
       this.giant.body.root.localToWorld(this.anchor.copy(this.local));
+      if (this.giant.type.snapsHook && this.giant.alive) {
+        this.tug += dt;
+        if (this.tug >= G.snap) {
+          p.breakHook(this.giant, this.anchor);
+          return;
+        }
+      }
     }
     dir.copy(this.anchor).sub(tmp.set(p.pos.x, p.pos.y + 1, p.pos.z));
     const dist = dir.length();

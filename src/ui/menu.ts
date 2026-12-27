@@ -25,7 +25,10 @@ const CONTROLS: [string, string][] = [
   ['Q', 'İpli patlar mızrak fırlat; saplanınca yeniden Q: pimi çek, patlat (dev formunda: güç)'],
   ['N', 'Kılıç / tüfek değiştir: tüfekle sol tık (basılı tut: seri ateş) — arkadan ense, önden göz, gövdeye hasar'],
   ['U', 'Özellikler: av puanıyla teknik, soğukkanlılık ve kostüm al'],
-  ['Y / L', 'Seçili tekniği kullan / sıradaki tekniğe geç (alttaki bar)'],
+  ['Y', 'Seçili tekniği kullan (E sıradakine geçer)'],
+  ['L', 'Dev Güçleri: ustalık puanıyla güç aç, görünüş giy · dev formunda özel görünüş çıktıysa: onu al'],
+  ['X (dev)', 'Formun özel gücü (Dev Güçleri sayfasından açılınca)'],
+  ['Space (çene devleri)', 'Kırmızı imleç bir devdeyken: ensesine atla (%50) · Kanat Devi havada basılı tutunca uçar'],
   ['Space (Canavar Dev)', 'Sura dayanıp basılı tut: surun üstüne tırman'],
   ['J', 'İşaret fişeği at: yandığı yere devler yürür'],
   ['K', 'Beceri ağacı (dev öldürerek kazanılan puanlarla)'],
@@ -276,6 +279,10 @@ export class Menu {
               <li><kbd>N</kbd> ile <b>tüfeğe</b> geç: arkadan enseye isabet öldürür, önden göze isabet kör eder. Mızrak devin üstüne saplanır ve ipi sende kalır; <kbd>Q</kbd>’ya yeniden basınca patlar.</li>
               <li>İri devler <b>üstüne kapaklanır</b>: öne doğru devrildiğini görünce yana kaç; yere serilince ensesi açıkta kalır.</li>
               <li>Dev formunda yumrukların devleri <b>yere serebilir</b>. <b>Canavar Dev</b> kükreyince yakındaki dönüşebilen köylüler deve dönüşüp buyruğuna girer; <kbd>Space</kbd> basılı tutarak sura tırmanır.</li>
+              <li>Dönüşünce bazen <b>özel bir görünüş</b> çıkar: parayla alınmaz, listeden seçilmez. O sırada <kbd>L</kbd>’ye basarsan <b>kalıcı</b> olur, sonra hep onunla dönüşebilirsin.</li>
+              <li>Bir devle ne kadar çok <b>ısırır ve güç kullanırsan</b> o devin ustalığı ve hasarı o kadar artar; kazandığın puanlarla <kbd>L</kbd> sayfasından güçlerini aç.</li>
+              <li>Yendiğin <b>dönüşümcüyü</b> dev formunda <kbd>F</kbd> ile <b>yersen</b> formu senin olur: dolu barla iğnesiz dönüşürsün.</li>
+              <li><b>Trol Dev</b>’e kanca atma: kancanı koparır, 5 sn kanca atamazsın. Ağaca, eve tutun ya da atına bin.</li>
               <li>Havadan hızla inersen <b>takla atarak</b> yere inersin ve hızını korursun. Bazı devler <b>oturarak bekler</b>, bazıları önce yürür sonra koşar.</li>
               <li>Devler de <b>ısırır</b>: başını geri çekip çenesini açtığını görünce yana kaç.</li>
               <li><kbd>O</kbd> ile <b>Büyük Baskınlar</b> sayfasını aç: beş puanlı baskın var. Hızlı ve düşmeden bitirirsen daha yüksek derece, daha çok av puanı ve içinden eşya çıkan <b>sandık</b> kazanırsın.</li>

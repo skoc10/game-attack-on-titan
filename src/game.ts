@@ -26,7 +26,9 @@ import { Crystals } from './world/crystals';
 import { Villagers } from './world/villagers';
 import { Footprints } from './world/footprints';
 import { Remains } from './world/remains';
+import { PowerPage } from './ui/powerPage';
 import { SkillTree } from './ui/skillTree';
+import { RARITY } from './data/rareSkins';
 import { TechPage } from './ui/techPage';
 import { Cinema } from './world/cinema';
 import { Gates } from './world/gates';
@@ -122,6 +124,7 @@ export class Game {
   readonly remains: Remains;
   /** Beceri ağacı paneli (K) ve işaret fişekleri (J). */
   readonly skillTree: SkillTree;
+  readonly powerPage: PowerPage;
   readonly techPage: TechPage;
   readonly cinema: Cinema;
   readonly gates: Gates;
@@ -276,6 +279,7 @@ export class Game {
     this.camps = new Camps(this);
     this.blood = new Bloodline(this);
     this.skillTree = new SkillTree(this);
+    this.powerPage = new PowerPage(this);
     this.techPage = new TechPage(this);
     this.cinema = new Cinema(this);
     this.gates = new Gates(this);
@@ -484,7 +488,7 @@ export class Game {
 
   /** Fareyle tıklanan bir sayfa (özellikler, baskınlar, beceriler, dev çarkı, çanta, konuşma) açık mı. */
   get pageOpen() {
-    return this.inventory.open || this.techPage.open || this.trials.open || this.skillTree.open || this.wheel.open || this.npcs.open !== null || this.march.talking;
+    return this.inventory.open || this.techPage.open || this.trials.open || this.skillTree.open || this.powerPage.open || this.wheel.open || this.npcs.open !== null || this.march.talking;
   }
 
   private pageWas = false;
@@ -680,6 +684,7 @@ export class Game {
     this.save.kills += 1;
     this.meter.addKill(g.type.meter, (1 + 0.15 * this.save.upgrades.meter) * CHARACTERS[this.save.char].meter);
     this.audio.kill(g.type.kind === 'boss');
+    if (source === 'titan' && this.player.mode === 'titan') this.player.titan.gain('kill');
     const style = this.killFx(g, source);
     // Seri: süre dolmadan gelen her öldürme av puanı çarpanını büyütür.
     this.streak = this.streakT > 0 ? this.streak + 1 : 1;
@@ -706,6 +711,7 @@ export class Game {
       this.meter.value = this.meter.max;
       if (g.tag === 'gate') this.save.bossDefeated = true;
       this.hud.banner(`${g.type.name.toLocaleUpperCase('tr')} DÜŞTÜ`, g.tag === 'gate' ? 'Demir Sur kapısı yeniden açık' : 'Dev barın doldu');
+      if (g.powerOf && !this.meter.owns(g.powerOf)) this.hud.toast('Gövdesi erimeden dev formunda yanına git ve F ile ye — formu kalıcı olarak senin olur');
     }
     this.grantXp(g.type.xp);
     // Beceri puanı: her öldürme puan verir; ilkinde ağacın nasıl açılacağı söylenir.
@@ -913,7 +919,13 @@ export class Game {
     this.audio.transform();
     this.hud.flash('#fff6c8', 0.95, 0.7);
     const def = this.player.titan.def;
-    this.hud.banner(def.name.toLocaleUpperCase('tr'), def.tagline);
+    const form = this.player.titan;
+    if (form.rare && form.claimable) {
+      // Şansın tuttu: özel görünüş çıktı; L'ye basılırsa kalıcı olur.
+      const R = RARITY[form.rare.rarity];
+      this.hud.banner(`${R.name.toLocaleUpperCase('tr')}: ${form.rare.name.toLocaleUpperCase('tr')}`, `Özel görünüş çıktı — dev formundayken L’ye bas, senin olsun (şansı %${String(Math.round(R.chance * 1000) / 10).replace('.', ',')})`);
+      this.hud.flash(R.color, 0.5, 1);
+    } else this.hud.banner(def.name.toLocaleUpperCase('tr'), form.rare ? `${form.rare.name} · ${Math.round(def.height)} m` : `${def.tagline} · ${Math.round(def.height)} m`);
     this.shakeCam(1.2);
     this.bolt.strike(p.x, p.y, p.z, 260 + def.height * 4);
     this.skyFlashT = 0.5;
@@ -1209,6 +1221,10 @@ export class Game {
       // Özellikler sayfası: rakamlar teknik alır ya da seçer; oyuncu yürümeye devam eder.
       this.inventory.setOpen(false);
       this.techPage.keys();
+    } else if (this.powerPage.open) {
+      // Dev Güçleri sayfası (L): rakamlar güç açar, tıklama form ve görünüş seçer; dev yürümeye devam eder.
+      this.inventory.setOpen(false);
+      this.powerPage.keys();
     } else if (this.skillTree.open || inp.pressed('KeyK')) {
       // Beceri ağacı açıkken rakamlar ve Esc ağaca gider; oyuncu yürümeye devam eder.
       this.inventory.setOpen(false);
@@ -1314,7 +1330,7 @@ export class Game {
     }
 
     this.updateCamera(dt);
-    if (this.frameNo % 2 === 0) this.aim = this.player.mode !== 'titan' && !this.player.dead ? this.player.grapple.aim(this) : null;
+    if (this.frameNo % 2 === 0) this.aim = this.player.mode !== 'titan' && !this.player.dead && this.player.hookOff <= 0 ? this.player.grapple.aim(this) : null;
     this.hud.update(dt);
     this.touch.update();
     if (this.frameNo % 2 === 0) this.minimap.draw();

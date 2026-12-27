@@ -89,13 +89,21 @@ export class TouchControls {
     canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
     // HUD'daki seçilebilir satırlar (konuşma, çanta, telsiz): dokununca o tuşa basılmış sayılır.
+    let tap = '';
     hud.addEventListener('pointerdown', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-key]');
       // Dokunmatikte her zaman; fareyle yalnızca bir sayfa açıkken (imleç o zaman görünür).
       if (!t || !(this.game.input.touch || this.game.pageOpen)) return;
       e.preventDefault();
-      this.game.input.simulatePress(t.dataset.key!);
+      // Uzun sayfalarda parmak kaydırmak için de iner: güç ya da kostüm yanlışlıkla alınmasın diye bırakınca sayılır.
+      if (e.pointerType !== 'mouse' && t.closest('.tech')) tap = t.dataset.key!;
+      else this.game.input.simulatePress(t.dataset.key!);
     });
+    hud.addEventListener('pointerup', () => {
+      if (tap) this.game.input.simulatePress(tap);
+      tap = '';
+    });
+    hud.addEventListener('pointercancel', () => (tap = ''));
   }
 
   private usable(e: PointerEvent) {
@@ -238,6 +246,9 @@ export class TouchControls {
               punch: { name: d.punch.name, cost: d.punch.cost, cd: 0 },
               q: { name: d.hauler ? `${d.q.name} ×${t.ammo}` : d.q.name, cost: d.q.cost, cd: t.qCd },
               e: { name: d.hauler ? (t.barrelOn ? `Ağaç sök ${t.wood}/${d.hauler.wood}` : 'Fıçıyı tak') : d.e.name, cost: d.e.cost, cd: t.eCd },
+              x: d.x ? { name: d.x.name, cost: d.x.cost, cd: t.xCd } : undefined,
+              claim: t.claimable,
+              leap: d.napeLeap ? { ready: t.aimed !== null, cd: t.leapCd } : undefined,
               slam: d.hauler ? { name: 'Sıçra', cost: 0, cd: 0 } : { name: d.slam.name, cost: d.slam.cost, cd: 0 },
               bite: { name: 'Isırık', cost: CFG.titan.bite.cost, cd: t.biteCd },
               steam: d.hauler ? undefined : { name: CFG.titan.steam.name, cost: CFG.titan.steam.cost, cd: t.steamT > 0 ? t.steamT : t.steamCd },

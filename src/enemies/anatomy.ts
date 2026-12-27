@@ -376,43 +376,45 @@ export function headGeometry(f: FaceShape) {
     }
     if (!big) {
       // Çene hattı, çene ucu ve dudaklar
-      for (const s of [-1, 1]) c.limb([s * 0.0485 * slim, 0.048, 0.002], [s * 0.014, 0.0055, 0.0475], 0.0135, 0.0125, 0.024);
-      c.ball(0, 0.0045, 0.0535, 0.0155 * slim, 0.0125, 0.0125, 0.014);
-      c.ball(0, 0.026, 0.045, 0.034, 0.03, 0.026, 0.02);
+      for (const s of [-1, 1]) c.limb([s * 0.0425 * slim, 0.046, 0.002], [s * 0.0095, 0.0125, 0.0425], 0.0112, 0.0092, 0.022);
+      c.ball(0, 0.0118, 0.0492, 0.0118 * slim, 0.0092, 0.0098, 0.013);
+      c.ball(0, 0.031, 0.042, 0.0295 * slim, 0.0245, 0.0245, 0.02);
       c.on(0, 1);
-      c.ball(0, 0.0388, 0.0655, 0.0165, 0.0036, 0.0062, 0.0035);
-      c.ball(0, 0.0312, 0.064, 0.0138, 0.0042, 0.0068, 0.0035);
+      c.ball(0, 0.0398, 0.0635, 0.0142, 0.0034, 0.0058, 0.0035);
+      c.ball(0, 0.0327, 0.062, 0.0118, 0.0039, 0.0062, 0.0035);
       c.on(0, 0);
-      c.limb([-0.0195, 0.0348, 0.0665], [0.0195, 0.0348, 0.0665], 0.0014, 0.0014, 0.0034, { sub: true });
+      c.limb([-0.0165, 0.0361, 0.0645], [0.0165, 0.0361, 0.0645], 0.0014, 0.0014, 0.0034, { sub: true });
       return sculptLater(c.prims, { cell: 0.0032, ao: 0.62, aoSize: 0.012, aoTint: [0.6, 0.95, 1] });
     }
     const w = f.mouth;
     const up = f.grin ? 0.012 : 0; // sırıtınca ağız köşeleri kalkar
-    c.ball(0, 0.052, 0.046, 0.032 + 0.008 * w, 0.018, 0.024, 0.018); // üst çene
+    c.ball(0, 0.052, 0.0445, 0.028 + 0.008 * w, 0.018, 0.023, 0.018); // üst çene
     for (const s of [-1, 1]) {
       c.on(0, 1);
       c.limb([0, 0.0525, 0.0705], [s * 0.034 * w, 0.0505 + up, 0.0705 - 0.021 * w], 0.0048, 0.0042, 0.006); // üst dudak
       c.on(0, 0);
-      c.ball(s * 0.047, 0.045, 0.022, 0.0155, 0.026, 0.028, 0.016); // yanak
+      c.ball(s * 0.0435, 0.048, 0.02, 0.0145, 0.023, 0.026, 0.016); // yanak
       if (f.grin) c.ball(s * 0.046, 0.066, 0.044, 0.017, 0.013, 0.015, 0.014);
     }
     // Alt çene: açık yontulur, kapanınca dudaklar birleşir.
     const J = jawRestMatrix();
     c.on(1, 0, J);
-    const heavy = f.style === 'titan' ? 1.12 : 1;
+    // Çene insan ölçüsünde: dar, kısa ve dudakların gerisinde. Sırıtmayan yüzde ağız kapanınca dudaklar değer.
+    const lip = f.grin ? -0.0185 : -0.0078;
     for (const s of [-1, 1]) {
-      c.limb([s * 0.049, -0.004, 0], [s * 0.021 * heavy, -0.037, 0.046], 0.0135, 0.0135 * heavy, 0.02);
+      c.limb([s * 0.0425, -0.004, 0], [s * 0.0125, -0.0315, 0.041], 0.0115, 0.0102, 0.02);
       c.on(1, 1, J);
-      c.limb([0, -0.0195, 0.0665], [s * 0.033 * w, -0.0155 + up * 0.7, 0.066 - 0.02 * w], 0.0052, 0.0045, 0.006); // alt dudak
+      c.limb([0, lip, 0.0645], [s * 0.032 * w, lip + 0.003 + up * 0.7, 0.064 - 0.02 * w], 0.005, 0.0042, 0.006); // alt dudak
       c.on(1, 0, J);
     }
-    c.ball(0, -0.036, 0.05, 0.023 * heavy, 0.0165, 0.0155, 0.016);
-    c.ball(0, -0.034, 0.02, 0.037, 0.0135, 0.036, 0.018);
+    c.ball(0, -0.0315, 0.0455, 0.0145, 0.0112, 0.0112, 0.015);
+    c.ball(0, -0.0225, 0.05, 0.02, 0.0125, 0.0095, 0.012); // dudak altı
+    c.ball(0, -0.029, 0.018, 0.0305, 0.0115, 0.032, 0.018);
     // Ağız boşluğu
     c.on(0, 0);
-    c.ball(0, 0.036, 0.046, 0.031 * Math.min(1.3, w) + 0.004, 0.0165, 0.034, 0.005, { sub: true, rot: [0.17, 0, 0] });
+    c.ball(0, f.grin ? 0.036 : 0.0385, 0.046, 0.029 * Math.min(1.3, w) + 0.003, f.grin ? 0.0165 : 0.0145, 0.034, 0.005, { sub: true, rot: [0.17, 0, 0] });
     if (f.grin || w > 1.05) for (const s of [-1, 1]) c.ball(s * 0.03 * w, 0.0385 + up, 0.05 - 0.008 * w, 0.015, 0.011, 0.022, 0.005, { sub: true });
-    return sculptLater(c.prims, { cell: 0.0034, joints: 0.007, ao: 0.68, aoSize: 0.014, aoTint: [0.6, 0.95, 1] });
+    return sculptLater(c.prims, { cell: 0.0034, joints: 0.003, ao: 0.68, aoSize: 0.014, aoTint: [0.6, 0.95, 1] });
   });
 }
 
@@ -432,8 +434,8 @@ export function teethGeometry(w: number, grin: boolean, lower: boolean) {
     for (let i = 0; i < n; i++) {
       const u = (i / (n - 1)) * 2 - 1;
       const x = u * half;
-      const z = 0.0608 - u * u * 0.0205 * Math.min(w, 1.3);
-      const y = (lower ? -0.0148 : 0.0465) + (grin ? 0.012 * u * u : 0);
+      const z = (grin ? 0.0585 : 0.0535) - u * u * 0.0205 * Math.min(w, 1.3); // dişler dudakların gerisinde
+      const y = (lower ? (grin ? -0.0148 : -0.0178) : grin ? 0.0465 : 0.0492) + (grin ? 0.012 * u * u : 0);
       const ry = Math.atan2(2 * u * 0.0205 * w, half) * 0.9;
       const tw = (half / n) * 1.02;
       const th = (lower ? 0.0062 : 0.0076) * (1 - 0.28 * u * u);

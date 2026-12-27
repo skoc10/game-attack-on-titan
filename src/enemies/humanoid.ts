@@ -3,6 +3,7 @@ import { lerp, mulberry32 } from '../core/rng';
 import { muscleTexture, skinTexture } from '../core/textures';
 import { bodyFur, furMaterial, growFur, headFur } from './fur';
 import { splitLean, type GaitPose } from '../systems/gait';
+import { wingBones, wingSkin } from './wings';
 import { bodyGeometry, bones, CHEST_Y, eyeSpot, footGeometry, fuseParts, handGeometry, headGeometry, JAW_AT, jawRestMatrix, restMatrices, roundShape, teethGeometry, type FaceShape, type Shape } from './anatomy';
 
 export type HairStyle = 'none' | 'short' | 'spiky' | 'long' | 'mane' | 'ponytail' | 'bob' | 'wild' | 'neat';
@@ -36,7 +37,7 @@ export interface HumanoidOpts {
   cracks?: boolean;
   /** Eller kabza tutan yumruk (kılıçlı avcı). */
   grip?: boolean;
-  /** Dev yüzü: 0 sırıtan, 1 ağzı açık, 2 küçük ağızlı iri gözlü, 3 gözleri kısık gülen. */
+  /** Yüz ifadesi: 0 sırıtan, 1 ağzı açık, 2 küçük ağızlı iri gözlü, 3 gözleri kısık gülen, 4 sırıtkan, 5 gözsüz, 6 kızgın, 7 öfkeden deliye dönmüş, 8 kederli, 9 alaycı. */
   face?: number;
   /** Sarkık göbek (0 yok, 1 iri): bazı devler şişman, bazıları sıska doğar. */
   belly?: number;
@@ -76,6 +77,10 @@ export interface HumanoidOpts {
   hat?: number;
   /** Ayakların büyüklüğü (1 olağan). */
   feet?: number;
+  /** Çene devi: dudakların dışına çıkan sivri köpek dişleri (diş rengi). */
+  maw?: number;
+  /** Sırtta yarasa kanatları: zarın ve kemiklerin rengi. */
+  wings?: { skin: number; bone: number };
   /** İskelet: et yok, yalnızca kemik (renk). Kafatası, omurga, kaburga kafesi, leğen ve uzun kemikler eklemlere bağlıdır. */
   skeleton?: number;
 }
@@ -115,6 +120,11 @@ export interface Humanoid {
   footR: THREE.Object3D;
   handL: THREE.Object3D;
   handR: THREE.Object3D;
+  /** Kaşlar (yoksa boş) ve yüzün dinlenirkenki ifadesi: -1 kederli, 0 sakin, 1 kızgın. */
+  brows: THREE.Group[];
+  mood: number;
+  /** Kanatların omuz eklemleri (kanatsızda boş): [sol, sağ]. */
+  wings: THREE.Group[];
   /** At kuyruğunun menteşesi (o saç biçimi yoksa null); hızla savrulması için döndürülür. */
   hairTail: THREE.Group | null;
   /** Saçın tamamı (kapşon giyilince gizlenir). */
@@ -345,20 +355,31 @@ const UP = new THREE.Vector3(0, 1, 0);
 const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
 const blend = (c: number, to: number, k: number) => new THREE.Color(c).lerp(new THREE.Color(to), k).getHex();
 
-/** Dev yüzleri: göz ve ağız oranları, göz kapağı, kaş eğimi, çenenin dinlenme açısı. */
+/** Dev yüzleri: göz ve ağız oranları, göz kapağı, kaş eğimi, çenenin dinlenme açısı, kaşların ifadesi (-1 kederli, 1 kızgın). */
 const FACES = [
-  { eye: 1, mouth: 1, lid: 0.25, brow: 0.2, jaw: 0 },
-  { eye: 1.2, mouth: 0.9, lid: 0, brow: -0.16, jaw: 0.5 },
-  { eye: 1.45, mouth: 0.55, lid: 0, brow: 0, jaw: 0 },
-  { eye: 0.9, mouth: 1.12, lid: 0.7, brow: -0.22, jaw: 0.12 },
+  { eye: 1, mouth: 1, lid: 0.25, brow: 0.2, jaw: 0, mood: 0 },
+  { eye: 1.2, mouth: 0.9, lid: 0, brow: -0.16, jaw: 0.5, mood: -0.3 },
+  { eye: 1.45, mouth: 0.55, lid: 0, brow: 0, jaw: 0, mood: -0.2 },
+  { eye: 0.9, mouth: 1.12, lid: 0.7, brow: -0.22, jaw: 0.12, mood: -0.1 },
   // Sırıtkan: kulaktan kulağa dişler, kısık gözler, kalkık kaşlar.
-  { eye: 0.85, mouth: 1.62, lid: 0.62, brow: 0.42, jaw: 0.1, grin: true },
+  { eye: 0.85, mouth: 1.62, lid: 0.62, brow: 0.42, jaw: 0.1, grin: true, mood: -0.25 },
   // Gözsüz: göz çukurlarını deri örtmüş.
-  { eye: 1.1, mouth: 0.8, lid: 0, brow: 0, jaw: 0.3, blind: true },
-] as { eye: number; mouth: number; lid: number; brow: number; jaw: number; blind?: boolean; grin?: boolean }[];
-/** Rastgele seçilen yüz sayısı (gözsüz yüz yalnızca kendi türüne verilir). */
-export const FACE_COUNT = 5;
+  { eye: 1.1, mouth: 0.8, lid: 0, brow: 0, jaw: 0.3, blind: true, mood: 0 },
+  // Kızgın: çatık kaşlar, kısılmış çekik gözler, sıkılı dişler.
+  { eye: 0.98, mouth: 1.2, lid: 0.45, brow: -0.75, jaw: 0.04, mood: 1 },
+  // Öfkeden deliye dönmüş: gözler fal taşı gibi, ağız açık.
+  { eye: 1.18, mouth: 1.15, lid: 0.12, brow: -0.95, jaw: 0.42, mood: 1.2 },
+  // Kederli: iç kaşlar kalkık, kapaklar düşük.
+  { eye: 1.08, mouth: 0.72, lid: 0.45, brow: 0.7, jaw: 0.05, mood: -1 },
+  // Alaycı: tek yana sırıtır gibi, kaşlar hafif çatık.
+  { eye: 0.9, mouth: 1.36, lid: 0.55, brow: -0.35, jaw: 0, grin: true, mood: 0.45 },
+] as { eye: number; mouth: number; lid: number; brow: number; jaw: number; mood: number; blind?: boolean; grin?: boolean }[];
 export const FACE_BLIND = 5;
+export const FACE_ANGRY = 6;
+export const FACE_RAGE = 7;
+/** Zarla seçilen yüzler (gözsüz yüz yalnızca kendi türüne verilir): her üç devden biri kızgın doğar. */
+const FACE_ROLL = [0, 1, 2, 3, 4, 0, 6, 6, 7, 8, 9, 6];
+export const rollFace = (r: number) => FACE_ROLL[Math.min(FACE_ROLL.length - 1, Math.floor(r * FACE_ROLL.length))];
 const dirBuf = new THREE.Vector3();
 
 /**
@@ -493,14 +514,17 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
   head.scale.setScalar(hs);
   const jaw = joint(head, JAW_AT.x, JAW_AT.y, JAW_AT.z);
   const F = FACES[Math.max(0, Math.min(FACES.length - 1, Math.floor(o.face ?? 0)))];
+  // Dev formlarına da yüz ifadesi verilebilir; verilmezse sert bakışlı olağan yüzleri kalır.
+  const lookF = style === 'giant' || (style === 'titan' && o.face !== undefined);
   const jawRest = style === 'giant' ? F.jaw : 0;
+  const mood = lookF ? F.mood : style === 'titan' ? 0.45 : 0;
   jaw.rotation.x = jawRest;
   const face: FaceShape = {
     style,
     female: o.female === true,
     eye: style === 'giant' ? F.eye : 1,
-    mouth: style === 'giant' ? F.mouth : 0.92,
-    grin: style === 'giant' && F.grin === true,
+    mouth: lookF ? F.mouth : 0.92,
+    grin: lookF && F.grin === true,
     blind: style === 'giant' && F.blind === true,
     brow: style === 'giant' ? F.brow : 0,
     lid: style === 'giant' ? F.lid : style === 'titan' ? 0.45 : 0.3,
@@ -538,11 +562,61 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     }
   }
 
+  // Kaşlar: ayrı eklemlerde durur, dev kızınca çatılır, canı yanınca iç uçları kalkar.
+  const brows: THREE.Group[] = [];
+  if (big && !face.blind && o.boneFace === undefined && o.skeleton === undefined && !o.plating) {
+    const bm = rig.strands(shade(pal.hair ?? pal.skin, pal.hair !== undefined ? 0.75 : 0.42));
+    for (const s of [-1, 1]) {
+      const g = joint(head, s * 0.0265, eye.y + 0.0205 + eye.r * 0.3, 0.0655);
+      g.userData.y = g.position.y;
+      const tilted = new THREE.Group();
+      tilted.rotation.y = s * 0.44;
+      g.add(tilted);
+      const br = rig.part(tilted, GEO.capsule, bm, 0.0042, 0.0082, 0.0036, 0, 0, 0, false);
+      br.rotation.z = Math.PI / 2;
+      brows.push(g);
+    }
+  }
+  if (o.maw !== undefined) {
+    // Çene insan ölçüsündedir; onu belli eden, dudakların dışına çıkan köpek dişleridir.
+    jaw.scale.set(1.04, 1.04, 1.07);
+    const fang = rig.surf(o.maw, 0.35);
+    const tooth = (parent: THREE.Object3D, x: number, y: number, z: number, r: number, len: number, down: boolean) => {
+      const t = rig.part(parent, GEO.cone, fang, r, len, r, x, y + (down ? -len / 2 : len / 2), z, false);
+      t.rotation.set(down ? Math.PI - 0.12 : 0.16, 0, 0);
+    };
+    for (const s of [-1, 1]) {
+      tooth(head, s * 0.0205, 0.0475, 0.0665, 0.0042, 0.02, true);
+      tooth(head, s * 0.0105, 0.0475, 0.0715, 0.0028, 0.011, true);
+      tooth(jaw, s * 0.0255, -0.0105, 0.058, 0.004, 0.019, false);
+      tooth(jaw, s * 0.0155, -0.0095, 0.0655, 0.003, 0.012, false);
+    }
+  }
+  const wings: THREE.Group[] = [];
+  if (o.wings) {
+    // Yarasa kanatları: kürek kemiklerinden çıkar, eklemlerinden çırpılır; zar iki yandan da görünür.
+    const boneM = rig.surf(o.wings.bone, 0.5, { flesh: 0.6 });
+    const skinM = new THREE.MeshStandardMaterial({ color: o.wings.skin, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, vertexColors: true, envMapIntensity: 0.7, emissive: o.wings.skin, emissiveIntensity: 0.08 });
+    rig.mats.push(skinM);
+    for (const s of [-1, 1]) {
+      const g = joint(torso, s * 0.042, 0.765, -0.085 * B * S);
+      for (const b of wingBones(s)) {
+        const d = b.b.clone().sub(b.a);
+        const len = d.length();
+        const seg = rig.part(g, GEO.capsule, boneM, b.r, len / 4 + b.r * 0.3, b.r, (b.a.x + b.b.x) / 2, (b.a.y + b.b.y) / 2, (b.a.z + b.b.z) / 2);
+        seg.quaternion.setFromUnitVectors(UP, d.normalize());
+      }
+      solid(g, wingSkin(s), skinM, 0, 0, 0);
+      wings.push(g);
+    }
+  }
+
   if (o.ears !== undefined) {
     const em = rig.surf(o.ears);
     for (const s of [-1, 1]) {
-      const ear = rig.part(head, GEO.taper, em, 0.03, 0.09, 0.012, s * 0.095, 0.105, -0.004, false);
-      ear.rotation.z = s * -1.05;
+      // Sivri kulak: dibi geniş ve yassı, ucu yana ve hafif yukarı bakar.
+      const ear = rig.part(head, GEO.cone, em, 0.021, 0.1, 0.009, s * 0.108, 0.1, -0.008, false);
+      ear.rotation.set(0.12, s * -0.3, s * -1.18);
     }
   }
   if (o.moustache !== undefined) {
@@ -582,8 +656,8 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     // Sakal: çeneyle birlikte oynar; yanaklarda favori, çenenin altında tutam.
     const bm = rig.strands(o.beard.color);
     rig.mark();
-    rig.part(jaw, GEO.sphere, bm, 0.058, 0.03, 0.04, 0, -0.012, 0.036, false);
-    for (const sd of [-1, 1]) rig.part(jaw, GEO.box, bm, 0.012, 0.05, 0.03, sd * 0.064, 0.02, 0.024, false);
+    rig.part(jaw, GEO.sphere, bm, 0.05, 0.026, 0.037, 0, -0.014, 0.032, false);
+    for (const sd of [-1, 1]) rig.part(jaw, GEO.box, bm, 0.012, 0.05, 0.03, sd * 0.057, 0.02, 0.02, false);
     const tuft = rig.part(jaw, GEO.cone, bm, 0.04, o.beard.long ? 0.13 : 0.06, 0.03, 0, o.beard.long ? -0.09 : -0.055, 0.04, false);
     tuft.rotation.x = Math.PI;
     rig.fuse(0.0046, 0.008);
@@ -848,14 +922,14 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     const bone = rig.surf(o.boneFace, 0.5);
     rig.mark();
     const ink = rig.surf(shade(o.boneFace, 0.45), 0.6);
-    rig.part(head, GEO.sphere, bone, 0.074, 0.03, 0.05, 0, 0.115, 0.04, false); // alın
-    rig.part(head, GEO.box, bone, 0.02, 0.05, 0.02, 0, 0.075, 0.078, false); // burun sırtı
+    rig.part(head, GEO.sphere, bone, 0.054, 0.024, 0.02, 0, 0.118, 0.054, false); // alın
+    rig.part(head, GEO.capsule, bone, 0.0062, 0.017, 0.006, 0, 0.086, 0.069, false).rotation.x = -0.35; // burun sırtı
     for (const s of [-1, 1]) {
-      rig.part(head, GEO.sphere, bone, 0.03, 0.018, 0.03, s * 0.045, 0.062, 0.062, false); // elmacık
-      rig.part(head, GEO.sphere, ink, 0.02, 0.016, 0.008, s * 0.031, 0.09, 0.074, false); // derin göz çukuru
+      rig.part(head, GEO.sphere, bone, 0.0175, 0.0085, 0.019, s * 0.042, 0.0635, 0.044, false).rotation.z = s * 0.35; // elmacık
+      rig.part(head, GEO.capsule, ink, 0.0035, 0.013, 0.004, s * 0.029, 0.1035, 0.0655, false).rotation.z = Math.PI / 2 + s * 0.25; // kaş yarığı
     }
-    rig.part(jaw, GEO.sphere, bone, 0.062, 0.022, 0.06, 0, -0.03, 0.03, false); // çene kemiği
-    for (const tx of [-0.03, -0.015, 0, 0.015, 0.03]) rig.part(jaw, GEO.cone, bone, 0.006, 0.016, 0.006, tx, -0.006, 0.07, false); // sivri dişler
+    rig.part(jaw, GEO.sphere, bone, 0.044, 0.0125, 0.046, 0, -0.0275, 0.02, false); // çene kemiği
+    for (const tx of [-0.02, -0.007, 0.007, 0.02]) rig.part(jaw, GEO.cone, bone, 0.0036, 0.01, 0.0036, tx, -0.007, 0.066 - Math.abs(tx) * 0.35, false); // sivri dişler
     rig.fuse(0.0045, 0.005);
   }
 
@@ -868,7 +942,8 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     let seed = 991;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 40; i++) {
-      const a = rnd() * Math.PI * 2;
+      // Yele yüzü örtmez: önde yalnızca alnın üstünden, yanlarda kulakların ardından çıkar.
+      const a = 1.2 + rnd() * (Math.PI * 2 - 2.4);
       const up = rnd();
       const t = rig.part(head, GEO.sphere, rnd() < 0.5 ? mA : mB, 0.03 + rnd() * 0.015, 0.05 + rnd() * 0.035, 0.022, Math.sin(a) * 0.08, 0.04 + up * 0.11, Math.cos(a) * 0.07 - 0.02, false);
       t.rotation.set(Math.cos(a) * 0.6, a, Math.sin(a) * 0.6);
@@ -1070,6 +1145,9 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     footR: lR.foot,
     handL: aL.hand,
     handR: aR.hand,
+    brows,
+    mood,
+    wings,
     hairTail,
     hair: hairRoot,
     mats: rig.mats,
@@ -1078,6 +1156,27 @@ export function buildHumanoid(height: number, pal: Palette, o: HumanoidOpts = {}
     armMat,
     height,
   };
+}
+
+/** Yüz ifadesi: kaşlar kızınca (`m` > 0) içe doğru çatılır, canı yanınca ya da kederlenince (`m` < 0) iç uçları kalkar. */
+export function setMood(h: Humanoid, m: number, k: number) {
+  h.brows.forEach((b, i) => {
+    const s = i === 0 ? -1 : 1;
+    b.rotation.z = lerp(b.rotation.z, s * 0.5 * m, k);
+    b.position.y = lerp(b.position.y, (b.userData.y as number) - 0.0062 * Math.max(-0.6, m), k);
+    b.position.x = lerp(b.position.x, s * (0.0265 - 0.0035 * Math.max(0, m)), k);
+  });
+}
+
+/** Kanatlar: `open` 0 sırtta katlı, 1 iki yana açık; `flap` -1..1 çırpış. */
+export function setWings(h: Humanoid, open: number, flap: number, k: number) {
+  h.wings.forEach((w, i) => {
+    const s = i === 0 ? -1 : 1;
+    w.rotation.y = lerp(w.rotation.y, s * lerp(1.22, 0.12, open), k);
+    w.rotation.z = lerp(w.rotation.z, s * (lerp(-0.62, 0.05, open) + flap * 0.62 * open), k);
+    w.rotation.x = lerp(w.rotation.x, lerp(0.1, -0.12, open) - flap * 0.18 * open, k);
+    w.scale.setScalar(lerp(w.scale.x, lerp(0.72, 1, open), k));
+  });
 }
 
 export interface BendOverride {

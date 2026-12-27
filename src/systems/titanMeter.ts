@@ -16,6 +16,8 @@ export class TitanMeter {
   selected: FormId = 'ofke';
   /** Seçili karakterin kendi formu (yoksa null). İğneyle de alınabilen bir form olabilir. */
   innate: FormId | null = null;
+  /** Yiyerek kazanılmış formlar: karakterin kendi formu gibi dolu barla, iğnesiz açılır. */
+  learned: FormId[] = [];
 
   constructor(
     readonly max: number = CFG.meter.max,
@@ -33,21 +35,26 @@ export class TitanMeter {
     return TITAN_IDS.reduce((n, id) => n + this.needles[id], 0);
   }
 
-  /** Seçili form karakterin kendi formu mu (iğne harcamaz, dolu bar ister). */
+  /** Bu form oyuncunun kendisinin mi: karakterin formu ya da yiyerek kazanılmış form. */
+  owns(id: FormId) {
+    return id === this.innate || this.learned.includes(id);
+  }
+
+  /** Seçili form oyuncunun kendi formu mu (iğne harcamaz, dolu bar ister). */
   get usesInnate() {
-    return this.innate !== null && this.selected === this.innate;
+    return this.owns(this.selected);
   }
 
   /** Bu forma dönüşmenin bir yolu var mı: kendi formu ya da elde iğnesi. */
   has(id: FormId) {
-    return id === this.innate || ((this.needles as Record<string, number>)[id] ?? 0) > 0;
+    return this.owns(id) || ((this.needles as Record<string, number>)[id] ?? 0) > 0;
   }
 
   /** Karakter değişince kendi formunu ayarlar; seçim geçersiz kaldıysa düzeltir. */
   setInnate(id: FormId | null) {
     this.innate = id;
-    if (id !== null && this.totalNeedles === 0) this.selected = id;
-    else if (!this.has(this.selected)) this.selected = id ?? TITAN_IDS.find((t) => this.needles[t] > 0) ?? 'ofke';
+    if (id !== null && this.totalNeedles === 0 && !this.learned.includes(this.selected)) this.selected = id;
+    else if (!this.has(this.selected)) this.selected = id ?? TITAN_IDS.find((t) => this.needles[t] > 0) ?? this.learned[0] ?? 'ofke';
   }
 
   /** İğne ekler; seçili forma dönüşme yolu yoksa yeni gelen tür seçilir. */
@@ -56,10 +63,22 @@ export class TitanMeter {
     if (!this.has(this.selected)) this.selected = id;
   }
 
-  /** Dönüşülebilecek formlar: eldeki iğneler, sonra karakterin kendi formu. */
+  /** Yiyerek kazanılan formu ekler; zaten varsa false döner. */
+  learn(id: FormId) {
+    if (this.owns(id)) return false;
+    this.learned.push(id);
+    if (!this.has(this.selected)) this.selected = id;
+    return true;
+  }
+
+  /** Formların sırası: iğneli türler, karakterin kendi formu, yiyerek kazanılanlar. */
+  private get order(): FormId[] {
+    return [...new Set<FormId>([...TITAN_IDS, ...(this.innate ? [this.innate] : []), ...this.learned])];
+  }
+
+  /** Dönüşülebilecek formlar: eldeki iğneler, sonra karakterin kendi formu ve yiyerek kazanılanlar. */
   options(): FormId[] {
-    const order: FormId[] = this.innate && !TITAN_IDS.includes(this.innate as TitanId) ? [...TITAN_IDS, this.innate] : TITAN_IDS;
-    return order.filter((id) => this.has(id));
+    return this.order.filter((id) => this.has(id));
   }
 
   /** Çarktan seçim: dönüşülebilecek bir formu seçili yapar. */
@@ -70,7 +89,7 @@ export class TitanMeter {
 
   /** Dönüşülebilecek bir sonraki forma (eldeki iğneler, sonra kendi formu) geçer; seçili formu döner. */
   cycle() {
-    const order: FormId[] = this.innate && !TITAN_IDS.includes(this.innate as TitanId) ? [...TITAN_IDS, this.innate] : TITAN_IDS;
+    const order = this.order;
     const start = order.indexOf(this.selected);
     for (let i = 1; i <= order.length; i++) {
       const id = order[(start + i) % order.length];
@@ -84,7 +103,7 @@ export class TitanMeter {
 
   clearNeedles() {
     for (const id of TITAN_IDS) this.needles[id] = 0;
-    this.selected = this.innate ?? 'ofke';
+    this.selected = this.innate ?? this.learned[0] ?? 'ofke';
   }
 
   /** Dev öldürünce barı doldurur. Dev formundayken bar dolmaz. */

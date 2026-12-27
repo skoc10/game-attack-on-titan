@@ -10,7 +10,9 @@ import { clampProgress, type StoryProgress } from './storyRules';
 import { SKIN_IDS, TECH_IDS, type SkinId, type TechId } from '../data/techniques';
 import { newTrialSave, sanitizeTrials, type TrialSave } from './trialRules';
 import { TITAN_SKINS } from '../data/titanSkins';
-import type { FormId } from '../data/titans';
+import { FORM_IDS, type FormId } from '../data/titans';
+import { RARE_BY_ID, RARE_SKINS } from '../data/rareSkins';
+import { sanitizeMastery, type PowerNode } from './mastery';
 
 export type GameMode = 'story' | 'free';
 export type ClassId = 'nefer' | 'as' | 'muhafiz' | 'taktisyen';
@@ -63,6 +65,15 @@ export interface SaveData {
   titanPack: boolean;
   titanSkins: string[];
   titanSkin: Partial<Record<FormId, string>>;
+  /** Şansla çıkan özel görünüşler: görülenler, L ile alınanlar ve her formun giyili olanı. */
+  rareSeen: string[];
+  rareOwned: string[];
+  rareOn: Partial<Record<FormId, string>>;
+  /** Dev ustalığı: her formun ustalık puanı ve Dev Güçleri sayfasında açılan güçleri. */
+  mastery: Partial<Record<FormId, number>>;
+  powers: Partial<Record<FormId, PowerNode[]>>;
+  /** Yiyerek kazanılan formlar: iğnesiz, dolu barla dönüşülür. */
+  learned: FormId[];
 }
 
 /** Serbest av ve baskınlar, hikâyenin ilk görevi (talim) bitince açılır. */
@@ -115,6 +126,12 @@ export function newSave(): SaveData {
     titanPack: false,
     titanSkins: [],
     titanSkin: {},
+    rareSeen: [],
+    rareOwned: [],
+    rareOn: {},
+    mastery: {},
+    powers: {},
+    learned: [],
   };
 }
 
@@ -247,6 +264,17 @@ export function sanitizeSave(raw: unknown): SaveData {
   if (r.titanSkin && typeof r.titanSkin === 'object') {
     for (const x of TITAN_SKINS) if ((r.titanSkin as Record<string, unknown>)[x.form] === x.id && d.titanSkins.includes(x.id)) d.titanSkin[x.form] = x.id;
   }
+  // Özel görünüşler: alınmamış olan giyilemez, alınan görülmüş sayılır.
+  const strs = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  d.rareOwned = RARE_SKINS.filter((x) => strs(r.rareOwned).includes(x.id)).map((x) => x.id);
+  d.rareSeen = RARE_SKINS.filter((x) => d.rareOwned.includes(x.id) || strs(r.rareSeen).includes(x.id)).map((x) => x.id);
+  if (r.rareOn && typeof r.rareOn === 'object') {
+    for (const id of d.rareOwned) if ((r.rareOn as Record<string, unknown>)[RARE_BY_ID[id].form] === id) d.rareOn[RARE_BY_ID[id].form] = id;
+  }
+  const ms = sanitizeMastery({ mastery: r.mastery, powers: r.powers }, FORM_IDS);
+  d.mastery = ms.mastery;
+  d.powers = ms.powers;
+  d.learned = FORM_IDS.filter((id) => strs(r.learned).includes(id));
   const cp = sanitizeCamps(r.camps, r.camp, 100000);
   d.camps = cp.camps;
   d.camp = cp.camp;

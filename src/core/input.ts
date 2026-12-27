@@ -147,6 +147,10 @@ export class Input {
   down(code: string) {
     return this.keys.has(code) || this.held.has(code);
   }
+  /** Basışı tüketir: aynı karede başka kimse bu tuşa basılmış saymaz. */
+  consume(code: string) {
+    this.keyPressed.delete(code);
+  }
   pressed(code: string) {
     return this.keyPressed.has(code);
   }
