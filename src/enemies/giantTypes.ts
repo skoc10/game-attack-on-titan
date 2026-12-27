@@ -1,8 +1,8 @@
 import { CFG, type MeterKind } from '../data/config';
-import type { TitanDef } from '../data/titans';
+import type { FormId, TitanDef } from '../data/titans';
 import type { HumanoidOpts } from './humanoid';
 
-export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'blind' | 'dummy' | 'hulk' | 'glutton' | 'boss' | 'shifter' | 'abnormal';
+export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'blind' | 'dummy' | 'hulk' | 'glutton' | 'boss' | 'shifter' | 'abnormal' | 'jaw' | 'snapper' | 'flyer' | 'troll';
 /** Kendiliğinden doğan sıradan türler (dönüşümcüler dev formlarından kurulur). */
 export type CommonKind = Exclude<GiantKind, 'shifter'>;
 
@@ -84,6 +84,12 @@ export interface GiantType {
   colossal?: { kick: number; aura: number; dps: number };
   /** Sıçrayan devler gibi uzaktaki havadaki avına atılır. */
   leaps?: boolean;
+  /** Uçar: `alt` m yükseklikte `air` sn süzülür, avının üstüne dalar, `ground` sn yerde kalıp yeniden havalanır. */
+  flies?: { alt: number; air: number; ground: number };
+  /** Kendisine saplanan kancayı koparır: teçhizat bir süre kanca atamaz (Trol Dev). */
+  snapsHook?: boolean;
+  /** Ölüsü yenince oyuncunun kazandığı form. */
+  grants?: FormId;
   /** Kristal Dev: dönüştüğü yerde koza kalır, ondan `tether` m'den uzağa gidemez; güçleri kristal diken çıkarır. */
   crystal?: { tether: number };
 }
@@ -442,6 +448,115 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     downTime: 4,
     erratic: true,
   },
+  // Çeneli Dev: sıradan boyda ama çenesi ve köpek dişleri güçlü, çevik; havadaki avına atlar.
+  jaw: {
+    kind: 'jaw',
+    name: 'Çeneli Dev',
+    minH: 5,
+    maxH: 9,
+    speed: 8.5,
+    turn: 3.2,
+    hpBase: 95,
+    hpPerM: 0,
+    legCuts: 1,
+    napeCuts: 1,
+    aggro: 175,
+    dmg: 19,
+    armored: false,
+    meter: 'elite',
+    xp: 45,
+    bulk: [0.88, 1.02],
+    head: [1.0, 1.12],
+    arm: 1.12,
+    skins: [0xb8967e, 0xa98670, 0xc4a48c],
+    downTime: 5,
+    leaps: true,
+    face: 6,
+    look: { maw: 0xefe6d2 },
+  },
+  // Kapan Anormali: dört ayak üstünde, yerde sarsak ve çok hızlı koşan çene anormali.
+  snapper: {
+    kind: 'snapper',
+    name: 'Kapan Anormali',
+    minH: 7,
+    maxH: 11,
+    speed: 12,
+    turn: 3.8,
+    hpBase: 115,
+    hpPerM: 0,
+    legCuts: 1,
+    napeCuts: 1,
+    aggro: 230,
+    dmg: 22,
+    armored: false,
+    meter: 'elite',
+    xp: 65,
+    bulk: [0.85, 0.98],
+    head: [1.08, 1.25],
+    arm: 1.08,
+    skins: [0x9c7a66, 0x8c6c5a],
+    downTime: 4,
+    crawl: true,
+    erratic: true,
+    leaps: true,
+    face: 7,
+    look: { maw: 0xf2ead8, claws: 0x3a3028 },
+  },
+  // Kanatlı Anormal: yukarıda süzülür, avının üstüne dalar; yere indiğinde birkaç saniye savunmasızdır.
+  flyer: {
+    kind: 'flyer',
+    name: 'Kanatlı Anormal',
+    minH: 7,
+    maxH: 10,
+    speed: 11,
+    turn: 3,
+    hpBase: 100,
+    hpPerM: 0,
+    legCuts: 1,
+    napeCuts: 1,
+    aggro: 280,
+    dmg: 20,
+    armored: false,
+    meter: 'elite',
+    xp: 75,
+    bulk: [0.72, 0.82],
+    head: [1.05, 1.2],
+    arm: 1.1,
+    skins: [0xa89098, 0x94808c],
+    downTime: 5,
+    erratic: true,
+    flies: { alt: 24, air: 7, ground: 6 },
+    face: 6,
+    look: { maw: 0xefe4ee, claws: 0x2a2030, wings: { skin: 0x5e3e50, bone: 0x8c7484 } },
+    hairChance: 0.4,
+  },
+  // Trol Dev: yosun tenli, sırıtan, çok hızlı koşan dev. Üstüne saplanan kancayı koparır; yaklaşmak için ağaç ve bina gerekir.
+  troll: {
+    kind: 'troll',
+    name: 'Trol Dev',
+    minH: 9,
+    maxH: 13,
+    speed: 17,
+    turn: 4.4,
+    hpBase: 150,
+    hpPerM: 0,
+    legCuts: 1,
+    napeCuts: 1,
+    aggro: 260,
+    dmg: 23,
+    armored: false,
+    meter: 'elite',
+    xp: 85,
+    bulk: [1.08, 1.22],
+    head: [1.08, 1.2],
+    arm: 1.32,
+    skins: [0x6f8660, 0x647a5a, 0x7c8f68],
+    downTime: 4,
+    snapsHook: true,
+    face: 9,
+    look: { ears: 0x6f8660, belly: 0.35 },
+    hair: { color: 0x2c3a24, style: 'mane' },
+  },
   screamer: {
     kind: 'screamer',
     name: 'Çığırtkan',
@@ -489,7 +604,7 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
   },
 };
 
-export type BossId = 'gate' | 'bekci' | 'kadim' | 'yikici' | 'koc' | 'coban' | 'dag' | 'muazzam' | 'kemik' | 'yuruyen';
+export type BossId = 'gate' | 'bekci' | 'kadim' | 'yikici' | 'koc' | 'coban' | 'dag' | 'muazzam' | 'ulu' | 'kemik' | 'yuruyen';
 
 /** Bölüm sonu devleri: aynı gövde ve davranış, farklı boy ve dayanıklılık. */
 export const BOSSES: Record<BossId, GiantType> = {
@@ -525,8 +640,9 @@ export const BOSSES: Record<BossId, GiantType> = {
   coban: {
     ...GIANT_TYPES.boss,
     name: 'Canavar Dev',
-    minH: 24,
-    maxH: 24,
+    grants: 'coban',
+    minH: 22,
+    maxH: 27,
     speed: 3.6,
     turn: 1.4,
     hpBase: 3000,
@@ -549,8 +665,9 @@ export const BOSSES: Record<BossId, GiantType> = {
   dag: {
     ...GIANT_TYPES.boss,
     name: 'Dağ Devi',
-    minH: 60,
-    maxH: 60,
+    grants: 'dag',
+    minH: 56,
+    maxH: 66,
     speed: 2.6,
     turn: 0.7,
     hpBase: 9000,
@@ -573,8 +690,9 @@ export const BOSSES: Record<BossId, GiantType> = {
   muazzam: {
     ...GIANT_TYPES.boss,
     name: 'Muazzam Dev',
-    minH: 45,
-    maxH: 45,
+    grants: 'muazzam',
+    minH: 42,
+    maxH: 50,
     speed: 3,
     turn: 0.8,
     hpBase: 7000,
@@ -592,6 +710,32 @@ export const BOSSES: Record<BossId, GiantType> = {
     hairChance: 0.15,
     look: { muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
     colossal: { kick: 55, aura: 45, dps: 11 },
+  },
+  // Ulu Dev: dev yıkıcıların en büyüğü. Beline inen kır saçlı, uzun sakallı, öfkeli; surdan otuz metre uzundur.
+  ulu: {
+    ...GIANT_TYPES.boss,
+    name: 'Ulu Dev',
+    grants: 'ulu',
+    minH: 80,
+    maxH: 92,
+    speed: 2.5,
+    turn: 0.6,
+    hpBase: 12000,
+    armored: false,
+    legCuts: 7,
+    napeCuts: 6,
+    aggro: 640,
+    dmg: 64,
+    xp: 5500,
+    bulk: [1.02, 1.02],
+    head: [0.98, 0.98],
+    arm: 1.12,
+    skins: [0x8a3c30],
+    downTime: 10,
+    face: 6,
+    hair: { color: 0xb8b0a4, style: 'mane' },
+    look: { muscle: true, feet: 1.7, cracks: true, ribs: 0xe0d2b8, beard: { color: 0xa8a094, long: true } },
+    colossal: { kick: 85, aura: 62, dps: 15 },
   },
   // Koruyucu Dev: Büyük Yürüyüş'ün başındaki dev. Eti yok: dağ gibi bir insan iskeleti; dört ayak üstünde, kamburu çıkmış yürür.
   kemik: {
@@ -646,8 +790,9 @@ export const BOSSES: Record<BossId, GiantType> = {
   koc: {
     ...GIANT_TYPES.boss,
     name: 'Zırhlı Dev',
-    minH: 19,
-    maxH: 19,
+    grants: 'koc',
+    minH: 18,
+    maxH: 21,
     speed: 4.4,
     turn: 1.3,
     hpBase: 2600,

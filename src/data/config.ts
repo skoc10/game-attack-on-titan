@@ -51,6 +51,9 @@ export const CFG = {
     // İki halat da gerginken bakış yönüne ek itiş (m/sn²) ve en yüksek hızın çarpanı.
     twinBoost: 40,
     twinSpeed: 1.4,
+    // Trol Dev'e saplanan kanca `snap` sn içinde kopar; teçhizat `broken` sn kanca atamaz.
+    snap: 0.14,
+    broken: 5,
   },
   // Kancayla savrulurken kamera ipin olduğu yana ve yanlamasına hıza göre yatar (radyan).
   camRoll: { max: 0.32, hook: 0.75, lateral: 45, rate: 4.5 },

@@ -434,6 +434,7 @@ export class Player {
       this.char = ch;
       this.applySkin();
     }
+    this.game.meter.learned = s.learned;
     this.game.meter.setInnate(ch.titan);
     // Atkı ustası atkısıyla doğar.
     if (ch.scarfArt && !s.inv.scarf) {
@@ -486,6 +487,7 @@ export class Player {
       }
       return;
     }
+    if (this.hookBlocked()) return;
     const G = CFG.grapple;
     const from = twinFrom.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
     const aim = g.aimDir;
@@ -563,7 +565,12 @@ export class Player {
       if (inp.pressed('KeyE')) this.titan.cast('e', this);
       if (inp.pressed('KeyF')) this.titan.bite(this);
       if (inp.pressed('KeyR')) this.titan.steam(this);
-      if (inp.pressed('Space') && this.onGround) {
+      if (inp.pressed('KeyX')) this.titan.cast('x', this);
+      // L: şansla çıkan görünüşü al; alınacak bir şey yoksa Dev Güçleri sayfası.
+      if (inp.pressed('KeyL') && !this.titan.claim()) g.powerPage.show(this.titan.def.id);
+      if (inp.pressed('Space') && this.titan.tryLeap(this)) {
+        // Nişanlı ense atlayışı başladı.
+      } else if (inp.pressed('Space') && this.onGround && !this.titan.wall) {
         if (this.titan.def.jump > 0 && this.footOffT <= 0) {
           this.vel.y = this.titan.def.jump;
           this.onGround = false;
@@ -577,6 +584,7 @@ export class Player {
     }
     // Tab: dev çarkını açar; hangi deve dönüşüleceği oradan seçilir.
     if (inp.pressed('Tab')) g.wheel.show();
+    if (inp.pressed('KeyL')) g.powerPage.show(g.meter.selected);
     if (inp.pressed('KeyT')) {
       this.tryTransform();
       return;
@@ -600,7 +608,7 @@ export class Player {
       // Tüfek: nişangâhta dev varsa ateş eder (kanca atılmaz).
     } else if (inp.mousePressed(0)) {
       let hooked = false;
-      const hit = this.gas > 0 ? this.grapple.aim(g) : null;
+      const hit = this.gas > 0 && this.hookOff <= 0 ? this.grapple.aim(g) : null;
       if (hit) {
         if (this.mode === 'mounted') this.dismount(true);
         if (this.twin) this.grapple.release();
@@ -611,7 +619,7 @@ export class Player {
       } else if (this.gas <= 0 && this.gasToastT <= 0) {
         this.gasToastT = 3;
         g.hud.toast('Gaz bitti — ikmal noktası bul');
-      }
+      } else if (!this.giantNear()) this.hookBlocked();
       if (!hooked || this.giantNear()) this.startSwing();
     }
     if (this.twin) {
@@ -632,6 +640,37 @@ export class Player {
         this.onGround = false;
       }
     }
+  }
+
+  // ---------------------------------------------------------------- kırılan kanca
+  /** Kanca kırık: yeniden atılabilene dek kalan süre (sn). */
+  hookOff = 0;
+
+  /** Trol Dev kancayı yakalayıp koparır: halat kopar, teçhizat bir süre kanca atamaz. */
+  breakHook(by: Giant, at: THREE.Vector3) {
+    const g = this.game;
+    this.grapple.release();
+    this.grapple2.release();
+    this.twin = false;
+    this.stickyHook = false;
+    this.hookOff = CFG.grapple.broken;
+    by.snapHook();
+    g.particles.burst(at, 26, 16, 0.5, 0xffd27a, 0.6, -14, 0.5);
+    g.particles.burst(at, 14, 9, 0.9, 0xc9ced2, 0.8, -20, 0.8, -0.2);
+    g.audio.block();
+    g.shakeCam(0.5);
+    g.hud.callout('KANCA KIRILDI');
+    g.hud.toast(`${by.type.name} kancanı kopardı — ${CFG.grapple.broken} sn kanca yok, koş ya da atına bin`);
+  }
+
+  /** Kanca kırıksa kalan süreyi söyler ve true döner. */
+  private hookBlocked() {
+    if (this.hookOff <= 0) return false;
+    if (this.gasToastT <= 0) {
+      this.gasToastT = 1;
+      this.game.hud.toast(`Kanca kırık — ${Math.ceil(this.hookOff)} sn sonra hazır`);
+    }
+    return true;
   }
 
   // ---------------------------------------------------------------- yakalanma
@@ -799,6 +838,7 @@ export class Player {
 
   interactHint() {
     if (this.mode === 'titan' || this.dead) return '';
+    if (this.hookOff > 0) return `Kanca kırık — ${Math.ceil(this.hookOff)} sn`;
     if (this.mode === 'mounted') return 'E — Attan in';
     const guns = this.game.cannons;
     if (guns.manned !== null) {
@@ -1379,6 +1419,7 @@ export class Player {
         g.hud.toast('Kanca atacak dev yok');
         return false;
       }
+      if (this.hookBlocked()) return false;
       gi.napeWorld(pt);
       pt.y -= gi.h * 0.1;
       this.grapple.release();
@@ -1576,6 +1617,7 @@ export class Player {
     if (this.revealT > 0) this.revealT -= dt;
     if (this.attackCd > 0) this.attackCd -= dt;
     if (this.abilityCd > 0) this.abilityCd -= dt;
+    if (this.hookOff > 0) this.hookOff -= dt;
     if (this.dashCd > 0) this.dashCd -= dt;
     if (this.girdapCd > 0) this.girdapCd -= dt;
     if (this.heavyT > 0) this.heavyT -= dt;
@@ -1753,14 +1795,28 @@ export class Player {
       this.titan.update(dt, this);
       return;
     }
+    if (this.titan.leap) {
+      // Nişanlı atlayış: yol belli, hareket girdisi yok.
+      this.titanResting = false;
+      this.titan.stepLeap(dt, this);
+      this.titan.update(dt, this);
+      if (g.meter.tick(dt, T.drain * CFG.titan.drainMult * this.char.drain, true)) this.revert();
+      return;
+    }
+    const fl = T.flight;
     const guard = this.titan.guarding;
     const lame = this.footOffT > 0;
     const sp = (guard ? T.speed * CFG.guard.slow : sprint && !lame ? T.sprint : T.speed) * this.titan.moveMul * (lame ? CFG.maim.slow : 1);
-    const rate = (this.onGround ? 46 : 10) * dt;
+    const rate = (this.onGround ? 46 : fl ? 30 : 10) * dt;
     const ddx = wish.x * sp - this.vel.x;
     const ddz = wish.z * sp - this.vel.z;
     const dl = Math.hypot(ddx, ddz);
-    if (this.titan.rushT > 0) {
+    if (this.titan.wall) {
+      // Sur kırma sahnesi: sura yanaşır, sonra kıpırdamaz.
+      const wv = this.titan.wallVel(tmp);
+      this.vel.x = wv.x;
+      this.vel.z = wv.z;
+    } else if (this.titan.rushT > 0) {
       // Atılım: yön kilitli, ileri savrulur.
       this.vel.x = Math.sin(this.faceYaw) * this.titan.rushSpeed;
       this.vel.z = Math.cos(this.faceYaw) * this.titan.rushSpeed;
@@ -1772,6 +1828,19 @@ export class Player {
       this.vel.z += (ddz / dl) * rate;
     }
     if (!this.onGround) this.vel.y -= T.gravity * dt;
+    this.titan.flapping = false;
+    if (fl && !this.onGround && this.footOffT <= 0) {
+      // Kanat: Space basılıyken çırpıp yükselir, bırakınca süzülür; G kanatları kapatıp dalar.
+      const up = this.pos.y - g.world.heightAt(this.pos.x, this.pos.z);
+      if (g.input.down('Space') && up < fl.ceil && g.meter.spend(fl.drain * dt)) {
+        this.titan.flapping = true;
+        this.vel.y = Math.min(fl.up, this.vel.y + (T.gravity + 55) * dt);
+      } else if (g.input.down('KeyG')) this.titan.jumped = true;
+      else {
+        this.vel.y = Math.max(this.vel.y, -fl.glide);
+        this.titan.jumped = false;
+      }
+    }
     const px = this.pos.x;
     const pz = this.pos.z;
     this.pos.addScaledVector(this.vel, dt);

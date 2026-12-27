@@ -56,9 +56,11 @@ Karakter fareyle yönlendirilir. Tarayıcı izin verirse fare kilitlenir ve fare
 | Sol tık | Nişana kanca at (basılı tut: çekil); dev yakınken kılıç savur; yakalanınca parmakları kes | Formun vuruşu |
 | Fare tekerleği | Sağa/sola bak (`Shift` ile yukarı/aşağı) | Aynı |
 | `Shift` | Koş · havada gaz itişi | Koş |
-| `Space` | Zıpla · kancadan fırla · yakalanınca gaz patlaması | Sıçra, inişte ez |
+| `Space` | Zıpla · kancadan fırla · yakalanınca gaz patlaması | Sıçra, inişte ez · çene devlerinde kırmızı imlecin gösterdiği yere atla · Kanat Devi'nde basılı tut: uç |
 | `E` | Kutu aç · ata bin/in | Formun ikinci gücü |
 | `Q` | — | Formun birinci gücü |
+| `X` | — | Formun özel gücü (Dev Güçleri sayfasında açılır) |
+| `L` | Dev Güçleri sayfası | Özel görünüşle çıktıysan görünüşü al; yoksa Dev Güçleri sayfası |
 | `F` | Atı çağır | Isırık: önündeki devi dişle |
 | `R` | Sınıf yeteneği | Buhar: çevrendeki devleri haşla |
 | `G` | Çift kanca: sağına ve soluna birden kanca at (basılı tut: iki halatla çekil) | Gard (basılı tut): önden gelen darbeleri karşıla; gardda sol tık basılı tutulursa yumruklar seri çıkar |
@@ -280,7 +282,7 @@ Hepsi hem haritada düşman olarak çıkar hem de yeni bir karakterin kendi form
 | Dev | Boy | Sahibi (◆ · Sv) | Görünüş | Özellikleri |
 |---|---|---|---|---|
 | **Anormal Dev** | 7–13 m (form 14 m) | Cem (12500 · 15) | İri başlı, sıska | Sıradan devlerin arasında çıkar. Sarsak ve düzensiz koşar, ani yana kırar, birden hızlanır; kolları gelişigüzel savrulur. Form: çok hızlı, kısa aralıklı vuruşlar, çılgın atılış |
-| **Pençe Devi** | 13 m | Arda (14000 · 16) | Kemik yüz maskesi, aslan yelesi, uzun pençeler | Dört ayak üstünde koşar, çok yükseğe sıçrar (düşman olarak havadaki avına atılır). Form: barı çok yavaş biter, pençeleri hızlı ve keskin, zırh delen sıçrayış |
+| **Pençe Devi** | 13 m | Arda (14000 · 16) | Yüzünde kemik plakalar, uzun yele, uzun pençeler | Dört ayak üstünde koşar, çok yükseğe sıçrar (düşman olarak havadaki avına atılır). Form: barı çok yavaş biter, pençeleri hızlı ve keskin, zırh delen sıçrayış |
 | **Taşıyıcı Dev** | 20 m | Poyraz (600 · 1; listede Aybüke'den sonra) | İri, dört ayak üstünde; sırtında koşum, uzun namlulu tüfek ve odun fıçısı | Yalnızca kol savurur (sol tık) ve ısırır (`F`): tekme, gard, tepinme ve buhar yoktur; darbeleri zayıftır ama `Space` ile ağaçların üstünden sıçrar. `Q` **Sırt Tüfeği**: baktığı hattaki ilk devi 420 m'ye kadar vurur (hafif hasar), zırh deler; dönüşüm başına 6 mermi. `E` önce **fıçıyı takar**, sonra yakındaki ağacı söküp fıçıya koyar (en çok 6 kütük; dev ağaçlar sökülmez). Formdan çıkınca her kütük 60 av puanı eder. Barı yavaş biter |
 | **Kristal Dev** | 18 m | Elif (16000 · 17) | Bembeyaz; ağzının iki yanında beyaz çizgiler, aralarında kızıllık | Dönüştüğü yerde kristal bir koza kalır, gövde ona 150 m'lik kabloyla bağlıdır ve kablonun yettiği yerden öteye gidemez. Q: yerden çok sayıda kristal diken; Space: önünde dev bir kristal diken; E: elde kristal çekiç (yumruk geniş savuruş olur, devleri savurur, gardı kırar) |
 | **Muazzam Dev** | 45 m | Toprak (19000 · 18) | Kastan gövde, ciğerlerin üstünde dışarı çıkmış kaburgalar, kafatası kemiği, iri ayaklar | Ayak izi bırakır, tekmesi suru yıkar. Buharı kendiliğinden çalışmaz: yalnızca `R` ile fışkırır ve diğer formlardakinden 2,5 kat güçlüdür |
@@ -323,6 +325,13 @@ Haritanın dış kenarını baştan sona sık bir orman sarar. Kuşak dünyanın
 | **Toslayan** | 11–16 m | Kalın, kısa boyunlu, iri omuzlu. 25–90 m'deki avına başını eğip toprağı eşeler, sonra hızla toslar; yolundakini savurur. Ağaca ya da binaya çarparsa sersemler: kaçarken arana ağaç al. | Demir Sur dışı ve ötesi, orman |
 | **Sürü Devi** | 4–6 m | Tek başına zayıf ama dörder dörder gelir. | Her yerde |
 | **Uzunkol** | 13–18 m | Sırık gibi uzun, kolları dizlerini geçer: eli sıradan bir devin ~1,5 katı uzağa yetişir. Kancayla yaklaşanı havada kapar. | Her yerde |
+
+| **Çeneli Dev** | 5–9 m | İri dişli, sıradan görünüşlü. | Her yerde |
+| **Kapan Anormali** | 7–11 m | Dört ayak üstünde yerde çok hızlı koşar. | Demir Sur dışı ve ötesi |
+| **Kanatlı Anormal** | 7–10 m | Uçar: tepende dolanır, sonra üstüne pike yapar. | Demir Sur dışı ve ötesi (dışta daha sık) |
+| **Trol Dev** | 9–13 m | Sıradan devlerin en hızlısı. Üstüne kanca atarsan halatı tutup **kancanı kırar**: 5 saniye kanca atamazsın. Kılıçla yaya yaklaş, mızrak at ya da topla vur. | Demir Sur dışı ve ötesi, orman |
+
+Devlerin yüz ifadeleri de değişir: kovalarken kızar, yaralanınca yüzü buruşur; kimi hep öfkeli, kimi hep sırıtkandır.
 
 Tırmanıcı ve Sürü Devi iri doğmaz; diğerleri bazen türünün 1,35–1,8 katı iri doğar.
 
@@ -662,6 +671,45 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 | Pençe Devi | Kaplan |
 | Kristal Dev | Yakut |
 | Taşıyıcı Dev | Postacı |
+| Kapan Devi | Çelik Kapan |
+| Kanat Devi | Kızıl Kanat |
+| Ulu Dev | Altın Saçlı |
+
+## Şansla çıkan özel görünüşler
+
+Bunlar parayla alınmaz ve listeden seçilmez. Her dönüşümde zar atılır: Nadir %12, Destansı %6, Efsane %2,5 (her görünüş için ayrı). Dev özel görünüşle çıkarsa ekranda adı yazılır; o sırada `L`'ye basarsan görünüş kalıcı olarak senin olur. Sonra Dev Güçleri sayfasından giyer, her dönüşümde onunla çıkarsın. Almadıkların sayfada **ŞANSLA ÇIKAR** diye durur. Görünüş gücü değiştirmez, bazıları devi biraz büyütür ya da küçültür.
+
+En çok çeşit Pençe Devi'ndedir: Kemik Çene, Bataklık, Gece Avcısı, Alev Yele, Buz Diş, Altın Çene, Yaşlı Pençe. Öbür formların her birinde en az bir tane vardır. Kurallar ve liste: `src/data/rareSkins.ts`.
+
+## Dev Güçleri sayfası (`L`) ve ustalık
+
+Her devin ustalığı ayrıdır. O devle ısırdıkça (+10), ense atlayışı tutturdukça (+12), dev öldürdükçe (+12), güç kullandıkça (+5), tekme (+3) ve yumruk (+2) attıkça puanı dolar; yenilmiş bir dönüşümcüyü yemek +60 verir. Her seviye (en çok 15) o devin darbelerini %3 sertleştirir ve bir güç puanı kazandırır.
+
+| Tuş | Güç | Puan | Ne yapar |
+|---|---|---|---|
+| `1` | Özel Güç | 2 | Formun kendine özgü üçüncü gücü (`X`) |
+| `2` | Sert Darbe | 1 | Yumruk, tekme, ısırık ve ezme %15 sert |
+| `3` / `4` | Q / E Ustalığı | 2 | O güç %35 kuvvetli, beklemesi %30 kısa (önce Sert Darbe) |
+| `5` | Kalın Deri | 2 | Gelen darbeler barı %20 az azaltır |
+| `6` | Uzun Soluk | 3 | Bar %22 yavaş biter (önce Kalın Deri) |
+
+`9` ve `0` önceki ve sonraki deve geçer; sekmelere ve satırlara tıklanır. Formların `Q` ve `E` güçleri baştan açıktır.
+
+**Boylar:** Her devin kendi boy aralığı vardır ve aynı dev her seferinde biraz başka boyda çıkar. İri çıkan sert vurur ama ağırdır, ufak çıkan çeviktir (`src/data/formTraits.ts`).
+
+**Güç yeme:** Yenilen dönüşümcüyü ya da Canavar, Zırhlı, Muazzam, Dağ ve Ulu Dev patronlarını gövdeleri erimeden dev formunda `F` ile yersen o form kalıcı olarak senin olur: bar dolunca iğnesiz seçilir (`Tab`).
+
+## Çene devleri ve Ulu Dev
+
+| Dev | Boy | Sahibi (◆ · Sv) | Özelliği |
+|---|---|---|---|
+| **Kapan Devi** | 11 m | Tuna (13200 · 15) | Yerde deli gibi koşan çene anormali |
+| **Kanat Devi** | 12 m | Şahin (17500 · 18) | Yarasa kanatlı uçan anormal. `Space` basılı: yükselir, bırakınca süzülür; `G` kanatları kapatıp dalar |
+| **Ulu Dev** | 85 m | Ural (27000 · 22) | Uzun saçlı, sakallı; yıkıcıların en büyüğü |
+
+**Nişanlı ense atlayışı:** Pençe, Kapan ve Kanat Devi'nde baktığın devin ensesinde ya da yerde kırmızı bir imleç belirir (12–95 m). `Space` oraya atlar, tepeden enseye iner ve %50 tutturur. Tutmazsa savrulursun. Kurallar: `src/systems/napeLeap.ts`.
+
+**Sur kırma sahnesi:** Muazzam, Dağ ve Ulu Dev ile baskınlardaki Sur Yıkan suru yıkarken önce iki elini sura dayayıp bastırır (taş kırıntıları dökülür), sonra bacağını geriye gerer ve tekmeyi indirir. Hem senin formunda (`V`) hem düşman devlerde aynıdır (`src/systems/wallScene.ts`).
 
 ## Fareyle alışveriş
 

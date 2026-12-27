@@ -3,9 +3,10 @@ import type { HumanoidOpts, Palette } from '../enemies/humanoid';
 export type TitanId = 'ofke' | 'firtina' | 'kaya' | 'zirve' | 'isin' | 'buz' | 'haykiran';
 export const TITAN_IDS: TitanId[] = ['ofke', 'firtina', 'kaya', 'zirve', 'isin', 'buz', 'haykiran'];
 /** Karakterlere özgü formlar: iğneyle değil, o karakterin kendi gücüyle (bar dolunca) açılır. */
-export type InnateId = 'golge' | 'ors' | 'simsek' | 'mancinik' | 'safak' | 'toslayan' | 'uzunkol' | 'avci' | 'koc' | 'coban' | 'anormal' | 'pence' | 'kristal' | 'muazzam' | 'dag' | 'tasiyici';
-export const INNATE_IDS: InnateId[] = ['golge', 'ors', 'simsek', 'mancinik', 'safak', 'toslayan', 'uzunkol', 'avci', 'koc', 'coban', 'anormal', 'pence', 'kristal', 'muazzam', 'dag', 'tasiyici'];
+export type InnateId = 'golge' | 'ors' | 'simsek' | 'mancinik' | 'safak' | 'toslayan' | 'uzunkol' | 'avci' | 'koc' | 'coban' | 'anormal' | 'pence' | 'kristal' | 'muazzam' | 'dag' | 'tasiyici' | 'kapan' | 'kanat' | 'ulu';
+export const INNATE_IDS: InnateId[] = ['golge', 'ors', 'simsek', 'mancinik', 'safak', 'toslayan', 'uzunkol', 'avci', 'koc', 'coban', 'anormal', 'pence', 'kristal', 'muazzam', 'dag', 'tasiyici', 'kapan', 'kanat', 'ulu'];
 export type FormId = TitanId | InnateId;
+export const FORM_IDS: FormId[] = [...TITAN_IDS, ...INNATE_IDS];
 
 /** Bir dev formu gücü. Her tür, aynı kodla farklı sayılarla çalışır. */
 export type Ability =
@@ -52,6 +53,8 @@ export interface TitanDef {
   punch: { name: string; dmg: number; range: number; reach: number; time: number; cost: number; armorBreak: boolean };
   q: Ability;
   e: Ability;
+  /** Dev Güçleri sayfasında açılan özel güç (yalnızca dönüşmüş formda dolar). */
+  x?: Ability;
   slam: { name: string; cost: number; radius: number; dmg: number };
   /**
    * Hücum Ruhu (formun asıl özelliği): yumruk, tekme ve ısırık `melee` kat sert vurur; gardda ya da gardla
@@ -73,6 +76,10 @@ export interface TitanDef {
   berserk?: { at: number; dmg: number; speed: number; move: number; drain: number };
   /** Dört ayak üstünde koşar (Pençe Devi). */
   crawl?: boolean;
+  /** Çene devleri: Space nişan alınan yere (devin ensesine) atlatır; ense yarı yarıya tutar. */
+  napeLeap?: boolean;
+  /** Kanatlı: havada Space basılı tutulunca `up` m/sn ile yükselir, bırakınca en çok `glide` m/sn ile süzülür; tavan `ceil` m, uçuş saniyede `drain` bar yakar. */
+  flight?: { up: number; glide: number; ceil: number; drain: number };
   /** Anormal: sarsak, düzensiz, çok hızlı hareketler. */
   erratic?: boolean;
   /** Kristal: dönüştüğü yerde bir koza kalır, gövde ona `tether` m'lik bir kabloyla bağlıdır; güçleri kristal diken çıkarır. */
@@ -556,9 +563,10 @@ export const INNATE: Record<InnateId, TitanDef> = {
     e: { kind: 'burst', name: 'Pençe Fırtınası', cost: 16, cd: 8, radius: 15, dmg: 220, stun: 1.5, armorBreak: false },
     slam: { name: 'Üstüne Atla', cost: 8, radius: 13, dmg: 170 },
     weight: 0,
-    palette: { skin: 0x7a5a44, top: 0x7a5a44, legs: 0x6e503c, sleeve: 0x7a5a44, eye: 0xffc04a, glow: 0xffc04a },
-    opts: { style: 'titan', bulk: 0.88, head: 0.95, arm: 1.15, boneFace: 0xe8dcc4, mane: { color: 0x5e3f24, tip: 0xc89a5a }, claws: 0xf2ecdc },
+    palette: { skin: 0x7a5a44, top: 0x7a5a44, legs: 0x6e503c, sleeve: 0x7a5a44, hair: 0x6e4a28, hairStyle: 'mane', eye: 0xffc04a, glow: 0xffc04a },
+    opts: { style: 'titan', bulk: 0.88, head: 0.95, arm: 1.15, boneFace: 0xe8dcc4, claws: 0xf2ecdc, maw: 0xf6efdc },
     crawl: true,
+    napeLeap: true,
   },
   // Kristal Dev: bembeyaz, ağzının iki yanında beyaz çizgiler ve aralarında kızıllık. Dönüştüğü yerde kozası kalır, ona kabloyla bağlıdır.
   kristal: {
@@ -661,6 +669,84 @@ export const INNATE: Record<InnateId, TitanDef> = {
     opts: { style: 'titan', bulk: 1.12, head: 1.02, arm: 1.2, belly: 0.5 },
     crawl: true,
     hauler: { ammo: 6, wood: 6, coin: 60 },
+  },
+  // Kapan Devi: yerde dört ayak üstünde deli gibi koşan, koca çeneli anormal. Çıplak derili, yüzü öfkeden çarpılmış.
+  kapan: {
+    id: 'kapan',
+    name: 'Kapan Devi',
+    needle: '',
+    tagline: 'Kapanınca açılmaz.',
+    color: 0xff8a5a,
+    height: 11,
+    radius: 2,
+    speed: 30,
+    sprint: 47,
+    jump: 34,
+    gravity: 46,
+    drain: 1.1,
+    armor: 1.05,
+    camDist: 25,
+    punch: { name: 'Pençe', dmg: 140, range: 7, reach: 5, time: 0.26, cost: 1.1, armorBreak: false },
+    q: { kind: 'rush', name: 'Çene Kapanı', cost: 10, cd: 2.6, speed: 100, time: 0.42, dmg: 260, hitRadius: 5.5, armorBreak: true },
+    e: { kind: 'stun', name: 'Diş Gıcırtısı', cost: 12, cd: 9, radius: 48, stun: 3.5 },
+    slam: { name: 'Çullanma', cost: 8, radius: 12, dmg: 150 },
+    weight: 0,
+    palette: { skin: 0xc48a74, top: 0xc48a74, legs: 0xb67c66, sleeve: 0xc48a74, hair: 0x3a241a, hairStyle: 'wild', eye: 0xff8a5a, glow: 0xffc08a },
+    opts: { style: 'titan', bulk: 0.78, head: 1.22, arm: 1.22, face: 7, maw: 0xf4ead0, claws: 0x4a3a30 },
+    crawl: true,
+    erratic: true,
+    napeLeap: true,
+  },
+  // Kanat Devi: sırtında yarasa kanatları olan uçan anormal. Süzülür, yükselir, havadan enseye iner; ince kemikli ve kırılgandır.
+  kanat: {
+    id: 'kanat',
+    name: 'Kanat Devi',
+    needle: '',
+    tagline: 'Gölge yukarıdan düşer.',
+    color: 0xa88aff,
+    height: 12,
+    radius: 2,
+    speed: 20,
+    sprint: 34,
+    jump: 30,
+    gravity: 40,
+    drain: 1,
+    armor: 1.25,
+    camDist: 30,
+    punch: { name: 'Pençe', dmg: 130, range: 7, reach: 5.5, time: 0.3, cost: 1.1, armorBreak: false },
+    q: { kind: 'rush', name: 'Pike', cost: 10, cd: 3, speed: 92, time: 0.6, dmg: 240, hitRadius: 6, armorBreak: false },
+    e: { kind: 'stun', name: 'Gök Çığlığı', cost: 13, cd: 10, radius: 60, stun: 4 },
+    slam: { name: 'Dalış', cost: 9, radius: 14, dmg: 180 },
+    weight: 0,
+    palette: { skin: 0x9a8a9a, top: 0x8e7e90, legs: 0x827284, sleeve: 0x8e7e90, eye: 0xc8a8ff, glow: 0xc8a8ff },
+    opts: { style: 'titan', bulk: 0.74, head: 1.12, arm: 1.12, face: 6, maw: 0xf0e6f4, claws: 0x2a2030, wings: { skin: 0x5a3a52, bone: 0x8a7488 } },
+    napeLeap: true,
+    flight: { up: 19, glide: 5, ceil: 120, drain: 1.2 },
+  },
+  // Ulu Dev: dev yıkıcıların en büyüğü. Beline inen kır saçlı, sakallı, gözü öfkeyle yanan; kastan gövdesinin çatlaklarından kor sızar.
+  ulu: {
+    id: 'ulu',
+    name: 'Ulu Dev',
+    needle: '',
+    tagline: 'Yürüyünce ufuk oynar.',
+    color: 0xffa04a,
+    height: 85,
+    radius: 11,
+    speed: 7.5,
+    sprint: 11,
+    jump: 0,
+    gravity: 44,
+    drain: 2.1,
+    armor: 0.24,
+    camDist: 175,
+    punch: { name: 'Ulu Yumruk', dmg: 520, range: 30, reach: 26, time: 1.25, cost: 3, armorBreak: true },
+    q: { kind: 'burst', name: 'Kor Buharı', cost: 22, cd: 11, radius: 100, dmg: 320, stun: 2.5, armorBreak: false },
+    e: { kind: 'stun', name: 'Ulu Kükreyişi', cost: 20, cd: 16, radius: 190, stun: 5.5 },
+    slam: { name: 'Tepinme', cost: 15, radius: 60, dmg: 400 },
+    weight: 0,
+    palette: { skin: 0x8a3c30, top: 0x7e342a, legs: 0x722e25, sleeve: 0x7e342a, hair: 0xb8b0a4, hairStyle: 'mane', eye: 0xffc04a, glow: 0xffa04a },
+    opts: { style: 'titan', bulk: 1.02, head: 0.98, arm: 1.12, muscle: true, cracks: true, feet: 1.7, ribs: 0xe0d2b8, face: 6, beard: { color: 0xa8a094, long: true } },
+    colossal: { aura: 70, dps: 240 },
   },
 };
 

@@ -2282,3 +2282,120 @@ body.pageOpen #hud [data-key] {
 body.pageOpen #hud .tech {
   z-index: 50;
 }
+
+/* Dev Güçleri sayfası: form sekmeleri, ustalık çubuğu, güçler ve şansla çıkan görünüşler. */
+#hud .inv.skills.tech.power {
+  border-left-color: #ffb04a;
+  /* Üstten sabit: dev değişince boyu değişse de sekmeler imlecin altından kaymaz. */
+  top: 11vh;
+  bottom: auto;
+}
+#hud .inv.skills.tech.power.show {
+  max-height: 78vh;
+}
+#hud .power .ptabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 0 10px;
+}
+#hud .power .ptab {
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 8px;
+  color: var(--dim);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 2px solid transparent;
+}
+#hud .power .ptab.own {
+  color: #f0e6d0;
+  border-bottom-color: var(--c);
+}
+#hud .power .ptab.sel {
+  color: #fff;
+  border-color: var(--c);
+  background: rgba(255, 255, 255, 0.1);
+}
+#hud .power .ptab i {
+  font-style: normal;
+  color: var(--gold);
+}
+#hud .power .pform {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-left: 3px solid var(--c);
+  background: rgba(255, 255, 255, 0.04);
+}
+#hud .power .pform > div > b {
+  display: block;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+#hud .power .pform small {
+  color: var(--dim);
+  font-size: 11px;
+}
+#hud .power .plevel {
+  flex: 0 1 320px;
+  text-align: right;
+}
+#hud .power .plevel span {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+#hud .power .plevel .bar {
+  width: 100%;
+  margin: 4px 0;
+}
+#hud .power .plevel .bar i {
+  background: var(--c);
+}
+#hud .power .plevel small b {
+  color: var(--gold);
+}
+#hud .power li.can em,
+#hud .power li.can b {
+  color: #ffd27a;
+}
+#hud .power .skin {
+  width: 116px;
+}
+#hud .power .skin.sel,
+#hud .power .skin.sel em {
+  border-color: #ffb04a;
+  color: #ffb04a;
+}
+#hud .power .skin.poor i {
+  filter: grayscale(0.65) brightness(0.7);
+}
+/* Alçak ekranda (telefon yatay) sayfa ekranı doldurur. */
+@media (max-height: 520px) {
+  #hud .inv.skills.tech.power {
+    top: 8px;
+  }
+  #hud .inv.skills.tech.power.show {
+    max-height: calc(100vh - 16px);
+  }
+  #hud .power .ptabs {
+    gap: 4px;
+    padding: 4px 0 6px;
+  }
+  #hud .power .ptab {
+    padding: 5px 7px;
+  }
+}
+@media (max-width: 760px) and (min-height: 521px) {
+  #hud .power .pform {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #hud .power .plevel {
+    flex: none;
+    text-align: left;
+  }
+}

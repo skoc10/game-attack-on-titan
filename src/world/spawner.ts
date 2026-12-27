@@ -11,11 +11,11 @@ const S = CFG.spawn;
 
 /** Bölgelere göre dev türlerinin doğma olasılıkları (her tabloda toplam 1). */
 export const SPAWN_TABLES: Record<'inner' | 'middle' | 'outer' | 'forest', [CommonKind, number][]> = {
-  inner: [['normal', 0.53], ['glutton', 0.04], ['abnormal', 0.03], ['runner', 0.09], ['leaper', 0.07], ['crawler', 0.06], ['screamer', 0.05], ['thrower', 0.04], ['pack', 0.06], ['longarm', 0.03]],
-  middle: [['normal', 0.2], ['blind', 0.02], ['glutton', 0.03], ['hulk', 0.03], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.1], ['armored', 0.11], ['crawler', 0.07], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.06], ['brute', 0.05], ['longarm', 0.04], ['climber', 0.02]],
-  outer: [['normal', 0.05], ['blind', 0.04], ['glutton', 0.03], ['hulk', 0.04], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.11], ['armored', 0.15], ['crawler', 0.07], ['thrower', 0.08], ['screamer', 0.05], ['pack', 0.07], ['brute', 0.07], ['longarm', 0.06], ['climber', 0.03]],
+  inner: [['normal', 0.5], ['jaw', 0.03], ['glutton', 0.04], ['abnormal', 0.03], ['runner', 0.09], ['leaper', 0.07], ['crawler', 0.06], ['screamer', 0.05], ['thrower', 0.04], ['pack', 0.06], ['longarm', 0.03]],
+  middle: [['normal', 0.1], ['jaw', 0.03], ['snapper', 0.03], ['flyer', 0.01], ['troll', 0.03], ['blind', 0.02], ['glutton', 0.03], ['hulk', 0.03], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.1], ['armored', 0.11], ['crawler', 0.07], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.06], ['brute', 0.05], ['longarm', 0.04], ['climber', 0.02]],
+  outer: [['normal', 0.05], ['blind', 0.04], ['glutton', 0.03], ['hulk', 0.04], ['abnormal', 0.04], ['jaw', 0.02], ['snapper', 0.03], ['flyer', 0.03], ['troll', 0.03], ['runner', 0.09], ['leaper', 0.09], ['armored', 0.1], ['crawler', 0.06], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.07], ['brute', 0.07], ['longarm', 0.06], ['climber', 0.03]],
   // Dev ağaçlar ormanı: gövdelere tırmananlar çoğunlukta.
-  forest: [['climber', 0.34], ['pack', 0.14], ['normal', 0.14], ['runner', 0.1], ['leaper', 0.1], ['longarm', 0.1], ['brute', 0.08]],
+  forest: [['climber', 0.34], ['pack', 0.14], ['normal', 0.1], ['troll', 0.04], ['runner', 0.1], ['leaper', 0.1], ['longarm', 0.1], ['brute', 0.08]],
 };
 
 function pickKind(x: number, z: number, game: Game): CommonKind {
@@ -34,9 +34,12 @@ function pickKind(x: number, z: number, game: Game): CommonKind {
 /** Hangi surlar arasında hangi dönüşümcüler dolaşır: içte çevik formlar, dışta en ağırları. */
 const SHIFTER_ZONES: Record<number, FormId[]> = {
   1: ['ofke', 'firtina', 'buz'],
-  2: ['kaya', 'isin', 'buz', 'ofke', 'pence', 'kristal'],
-  3: ['zirve', 'kaya', 'isin', 'firtina', 'pence', 'kristal'],
+  2: ['kaya', 'isin', 'buz', 'ofke', 'pence', 'kapan', 'kristal'],
+  3: ['zirve', 'kaya', 'isin', 'firtina', 'pence', 'kapan', 'kanat', 'kristal'],
 };
+
+/** Sırayla doğan dev yıkıcılar. */
+const COLOSSI = ['muazzam', 'ulu', 'dag'] as const;
 
 /** Devleri oyuncunun çevresinde üretir, uzaklaşanları kaldırır. */
 export class Spawner {
@@ -145,10 +148,10 @@ export class Spawner {
     this.shepherdT = 5;
   }
 
-  /** Dev yıkıcı (Dağ Devi ya da Muazzam Dev): Kalkan Suru'nun ötesinde, sırayla, uzun aralıklarla doğar. */
+  /** Dev yıkıcı (Muazzam Dev, Ulu Dev, Dağ Devi): Kalkan Suru'nun ötesinde, sırayla, uzun aralıklarla doğar. */
   colossus: Giant | null = null;
   private colossusT: number = CFG.colossus.first;
-  private colossusNext: 'dag' | 'muazzam' = 'muazzam';
+  private colossusNext = 0;
   private updateColossus(dt: number, game: Game) {
     const c = this.colossus;
     if (c && c.alive && !c.gone) return;
@@ -165,8 +168,7 @@ export class Spawner {
       const x = p.pos.x + Math.sin(a) * d;
       const z = p.pos.z + Math.cos(a) * d;
       if (ringOf(x, z) < 3 || !spawnable(x, z, 120, 90) || inGiantForest(x, z, 250)) continue;
-      const id = this.colossusNext;
-      this.colossusNext = id === 'dag' ? 'muazzam' : 'dag';
+      const id = COLOSSI[this.colossusNext++ % COLOSSI.length];
       const g = this.spawnBossAt(id, x, z, game);
       g.tag = 'colossus';
       g.yaw = Math.atan2(p.pos.x - x, p.pos.z - z);

@@ -225,7 +225,7 @@ describe('beş yeni dev', () => {
     expect(FORMS.pence.jump).toBeGreaterThan(FORMS.ofke.jump);
     expect(FORMS.pence.drain).toBeLessThan(FORMS.ofke.drain);
     expect(FORMS.pence.opts.boneFace).toBeDefined();
-    expect(FORMS.pence.opts.mane).toBeDefined();
+    expect(FORMS.pence.palette.hairStyle).toBe('mane'); // yele artık tel tel saç: yüzü örtmez
     expect(FORMS.pence.opts.claws).toBeDefined();
     expect(FORMS.kristal.crystal!.tether).toBeGreaterThan(50);
     expect(FORMS.kristal.hammer).toBeDefined();
