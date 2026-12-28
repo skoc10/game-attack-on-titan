@@ -1,4 +1,4 @@
-import type { CommonKind } from '../enemies/giantTypes';
+import type { BossId, CommonKind } from '../enemies/giantTypes';
 import { CFG } from './config';
 
 /**
@@ -18,6 +18,10 @@ export interface Shot {
 export interface Scene {
   /** Sahnede görünen devler: tür ve yer. Sahne bitince kaldırılır. */
   giants?: [CommonKind, number, number][];
+  /** Sahnede görünen bölüm sonu devleri (sıra numaraları `giants`tan sonra sürer). */
+  bosses?: [BossId, number, number][];
+  /** Canlı sahne: `t`. saniyede `who` numaralı dev `to` noktasına sıçrayıp çakılır; bastığı evler gerçekten yıkılır. */
+  acts?: { t: number; who: number; to: [number, number]; rise?: number }[];
   shots: Shot[];
 }
 
@@ -90,6 +94,37 @@ export const CINEMA: Record<string, Scene> = {
       { from: [0, 64, OUT - 20], to: [0, 58, OUT + 40], look: [0, 20, OUT_G + 200], dur: 6, text: 'Kalkan Suru’nun tepesinden bakınca hepsinin aynı yöne yürüdüğü görülür.' },
       { from: [160, 50, OUT_G + 60], to: [90, 34, OUT_G + 120], look: [0, 14, OUT_G + 180], dur: 6, text: 'Devler surlara yürümüyordu. Bir çağrıya yürüyordu.' },
       { from: [220, 150, OUT_G + 40], to: [120, 90, OUT_G + 160], look: [0, 40, OUT_G + 260], dur: 6, text: 'Çağrının geldiği kule orada. Susturulmayı bekliyor.' },
+    ],
+  },
+  // Kanatlılar köye iner: sahne canlıdır, evler gerçekten yıkılır.
+  s6: {
+    giants: [
+      ['flyer', 745, 2755],
+      ['flyer', 727, 2850],
+      ['abnormal', 760, 2850],
+    ],
+    acts: [
+      { t: 3, who: 0, to: [696, 2779], rise: 9 },
+      { t: 8, who: 1, to: [687, 2812], rise: 10 },
+      { t: 9.2, who: 2, to: [712, 2837], rise: 20 },
+      { t: 13.8, who: 0, to: [735, 2811], rise: 30 },
+    ],
+    shots: [
+      { from: [655, 11, 2759], to: [663, 8, 2764], look: [696, 15, 2779], dur: 7, text: 'Kule sustuğunda herkes bayram etti. Üç gün sonra gökten bir şey düştü.' },
+      { from: [649, 13, 2839], to: [656, 9, 2834], look: [696, 11, 2821], dur: 6, text: 'Sonra bir tane daha. Bunlar yürüyerek gelmiyordu.' },
+      { from: [630, 72, 2784], to: [650, 50, 2790], look: [716, 4, 2803], dur: 6, text: 'Çan devleri yalnızca çağırmıyormuş. Göktekileri uyutuyormuş.' },
+    ],
+  },
+  // Son görevin açılışı: Gök Yıkan sur ötesindeki köyü ezer.
+  s6gok: {
+    bosses: [['gokyikan', 1040, 4146]],
+    acts: [
+      { t: 2.4, who: 0, to: [988, 4091], rise: 12 },
+      { t: 7, who: 0, to: [1011, 4133], rise: 24 },
+    ],
+    shots: [
+      { from: [994, 17, 4008], to: [990, 11, 4024], look: [988, 17, 4091], dur: 7, text: 'Hepsinin döndüğü yer burası. En irisi de burada iniyor.' },
+      { from: [1072, 13, 4186], to: [1063, 9, 4178], look: [1010, 14, 4131], dur: 6, text: 'Bulut hizasında döner, gölgesi düştüğü yerde köy kalmaz.' },
     ],
   },
 };

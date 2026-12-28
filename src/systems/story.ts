@@ -37,6 +37,7 @@ export class Story {
   private lineT = 0;
   private phase: 'idle' | 'play' | 'outro' = 'idle';
   private checkT = 0;
+  private tickT = 0;
   private crate: Crate | null = null;
 
   constructor(private readonly game: Game) {}
@@ -150,7 +151,7 @@ export class Story {
     if (this.progress.mission === 0) {
       if (!g.cinema.play(c.id, c.label, c.title)) g.hud.chapterCard(c.label, c.title, c.tagline);
     }
-    else g.hud.banner(m.title, `${c.label} · Bölüm ${this.progress.mission + 1}`);
+    else if (!m.scene || !g.cinema.play(m.scene, c.label, m.title)) g.hud.banner(m.title, `${c.label} · Bölüm ${this.progress.mission + 1}`);
     this.say(m.intro);
     this.enterObjective();
   }
@@ -246,6 +247,14 @@ export class Story {
     if (o.kind === 'reach' || o.kind === 'beyond') this.emit({ type: 'pos', x: p.pos.x, z: p.pos.z });
     else if (o.kind === 'mount' && p.mode === 'mounted') this.emit({ type: 'mount' });
     else if (o.kind === 'station' && g.stations.nearest(p.pos.x, p.pos.z).dist < CFG.gas.stationReach + 1) this.emit({ type: 'station' });
+
+    if (o.kind === 'hold') {
+      this.tickT += dt;
+      if (this.tickT >= 1) {
+        this.tickT -= 1;
+        this.emit({ type: 'tick', x: p.pos.x, z: p.pos.z });
+      }
+    } else this.tickT = 0;
 
     this.checkT -= dt;
     if (this.checkT <= 0) {
@@ -347,7 +356,7 @@ export class Story {
       this.target = [this.crate.x, this.crate.z];
       return;
     }
-    if (o.kind === 'reach') this.target = o.at;
+    if (o.kind === 'reach' || o.kind === 'hold') this.target = o.at;
     else if (o.kind === 'beyond') this.target = [0, o.r + 30];
     else if (o.kind === 'station') {
       const s = g.stations.nearest(p.x, p.z).station;
