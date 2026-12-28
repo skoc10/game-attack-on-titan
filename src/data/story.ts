@@ -28,6 +28,8 @@ export type Objective =
   | { kind: 'reach'; text: string; at: [number, number]; radius: number }
   /** Merkezden belirli bir uzaklığın ötesine geç (sur dışına çık). */
   | { kind: 'beyond'; text: string; r: number }
+  /** `at` çevresinde `secs` saniye dayan (uzaklaşınca süre durur). */
+  | { kind: 'hold'; text: string; at: [number, number]; radius: number; secs: number }
   /** Bir gaz ikmal noktasına var. */
   | { kind: 'station'; text: string }
   /** Talim: gösterilen tekniği bir kez kullan (teknik o adımda ödünç verilir). */
@@ -64,6 +66,8 @@ export interface Mission {
   outro?: Line[];
   objectives: Objective[];
   spawns?: SpawnGroup[];
+  /** Görev açılırken oynayan ara sahne. */
+  scene?: string;
   xp: number;
 }
 
@@ -89,6 +93,13 @@ const OUT_G = OUT + W[2].district;
 
 /** Sur ötesindeki son hedef: simyacıların çağrı kulesi. */
 export const BEACON: [number, number] = [0, OUT_G + 260];
+
+/** Son sezonun köyleri: açık köy, koru içindeki köy, ormanlık köy ve sur ötesindeki iki köy. */
+const OVA: [number, number] = [381, 2697];
+const KORU: [number, number] = [-120, 2688];
+const ORMAN: [number, number] = [674, 2146];
+const ESIK: [number, number] = [1106, 3506];
+const GOLGE: [number, number] = [983, 4106];
 
 const rep = (kind: CommonKind, n: number): CommonKind[] => Array.from({ length: n }, () => kind);
 
@@ -415,7 +426,7 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     id: 's5',
-    label: 'FİNAL SEZONU',
+    label: 'SEZON 5',
     title: 'SUR ÖTESİ',
     tagline: 'Devler surlara yürümüyordu. Bir çağrıya yürüyordu.',
     bonus: 500,
@@ -467,6 +478,103 @@ export const CHAPTERS: Chapter[] = [
           ['aras', 'Hayır. Kapıları açık bırakın. Artık dışarısı da bizim.'],
         ],
         xp: 600,
+      },
+    ],
+  },
+  {
+    id: 's6',
+    label: 'FİNAL SEZONU',
+    title: 'KIRIK GÖK',
+    tagline: 'Kule sustu. Gök susmadı.',
+    bonus: 700,
+    missions: [
+      {
+        id: 's6m1',
+        title: 'Gökten Düşen',
+        intro: [
+          ['yel', 'Komutanım, ovadaki köyün üstünde bir şey dönüyor. Kuş değil. Kanadı var ama kuş değil.'],
+          ['behram', 'Defterde yapışık bir sayfa buldum: “Çan göktekileri uyutur.” Biz o çanı susturduk, evlat.'],
+          ['aras', 'Öyleyse uyandırdığımızı biz indiririz.'],
+        ],
+        objectives: [
+          { kind: 'reach', text: 'Ovadaki köye yetiş', at: OVA, radius: 95 },
+          { kind: 'hold', text: 'Köylüler kaçana dek köyde dayan (sn) — kızıl halkanın içinde durma', at: OVA, radius: 130, secs: 35 },
+          { kind: 'kill', text: 'Kanatlı Anormal’i indir: yere çakılınca ensesine git', count: 1, tag: 's6-kanat', giant: 'flyer' },
+        ],
+        spawns: [{ on: 0, tag: 's6-kanat', kinds: ['flyer'], at: OVA }],
+        outro: [
+          ['sare', 'Köyün yarısı yok. Ama insanları burada.'],
+          ['behram', 'Sıçrarken yakalayamazsın. Yere çakıldığı an iki yumruğu da toprağa saplanır; ense o an senindir.'],
+        ],
+        xp: 380,
+      },
+      {
+        id: 's6m2',
+        title: 'Kanca Kıran',
+        intro: [
+          ['yel', 'Ormandaki devriye döndü. Hepsinin kancası kopuk. “Gülüyordu” diyorlar.'],
+          ['behram', 'Trol. Üstüne attığın kancayı tutup koparır. Kancayı ağaca at, eve at; ona atma.'],
+        ],
+        objectives: [
+          { kind: 'reach', text: 'Ormandaki köye git', at: ORMAN, radius: 110 },
+          { kind: 'kill', text: 'İki Trol Dev’i kılıçla devir — ağaçların arasından yaklaş', count: 2, tag: 's6-trol', giant: 'troll', by: 'blade' },
+        ],
+        spawns: [{ on: 0, tag: 's6-trol', kinds: ['troll', 'troll'], at: ORMAN }],
+        outro: [
+          ['aras', 'İkincisi düşerken bile gülüyordu.'],
+          ['sare', 'Efe onlarla yarışırmış eskiden. Sor bakalım, nasıl yeniyormuş.'],
+        ],
+        xp: 420,
+      },
+      {
+        id: 's6m3',
+        title: 'Ağaç Yağmuru',
+        intro: [
+          ['sare', 'İri olanlar da öğrendi. Artık beklemiyorlar: ağacı söküp atıyor, evi yumruklayıp taşını savuruyorlar.'],
+          ['behram', 'Attıkları ağacın düşeceği yer kızarır. Oradan çekil, sonra boş kalan ellerine git.'],
+        ],
+        objectives: [
+          { kind: 'reach', text: 'Korudaki köye git', at: KORU, radius: 110 },
+          { kind: 'hold', text: 'Ağaç yağmurunda dayan (sn)', at: KORU, radius: 150, secs: 30 },
+          { kind: 'kill', text: 'Ağaç söken devleri temizle', count: 4, tag: 's6-agac' },
+        ],
+        spawns: [{ on: 0, tag: 's6-agac', kinds: ['brute', 'hulk', 'longarm', 'abnormal'], at: KORU }],
+        outro: [['yel', 'Koru biraz seyreldi. Biz de öyle. Ama ayaktayız.']],
+        xp: 460,
+      },
+      {
+        id: 's6m4',
+        title: 'Aynı Boyda',
+        intro: [
+          ['aras', 'Yukarıdan düşene aşağıdan bakmaktan sıkıldım.'],
+          ['behram', 'O zaman boyunu eşitle. Dev formundayken Ezme de ağaç devirir, ev yıkar; onların yaptığını sen de yaparsın.'],
+        ],
+        objectives: [
+          { kind: 'reach', text: 'Sur ötesindeki köye git', at: ESIK, radius: 120 },
+          { kind: 'transform', text: 'Dev formuna gir' },
+          { kind: 'kill', text: 'Anormal sürüsünü dev formunda dağıt', count: 5, tag: 's6-suru', by: 'titan' },
+        ],
+        spawns: [{ on: 1, tag: 's6-suru', kinds: ['abnormal', 'snapper', 'abnormal', 'flyer', 'snapper', 'abnormal'], at: ESIK }],
+        outro: [['yel', 'Kaçanlar hep aynı yöne uçtu. Hepsi tek bir gölgenin altına girdi.']],
+        xp: 520,
+      },
+      {
+        id: 's6m5',
+        title: 'Gök Yıkan',
+        scene: 's6gok',
+        intro: [
+          ['behram', 'Sürünün başı bu. Çan en çok onu uyutmak içindi.'],
+          ['behram', 'Düştüğünde gövdesi erimeden dev formunda yanına git, F ile ye. Kanatları senin olur.'],
+          ['aras', 'Önce bir düşsün.'],
+        ],
+        objectives: [{ kind: 'kill', text: 'Gök Yıkan’ı indir — çakıldığı an ensesi açıktır', count: 1, tag: 's6-gok' }],
+        spawns: [{ on: 0, tag: 's6-gok', boss: 'gokyikan', at: GOLGE }],
+        outro: [
+          ['anlatici', 'Gök Yıkan düştüğünde gölgesi son kez ovayı geçti. Sonra gök yeniden maviydi.'],
+          ['sare', 'Kuleyi onaralım mı?'],
+          ['aras', 'Hayır. Bir daha kimseyi uyutmayacağız. Uyanık kalacağız.'],
+        ],
+        xp: 900,
       },
     ],
   },

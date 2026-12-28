@@ -19,6 +19,7 @@ export const FORM_TRAITS: Record<FormId, FormTrait> = {
   isin: { size: [0.92, 1.12], special: { kind: 'burst', name: 'Işık Patlaması', cost: 24, cd: 12, radius: 36, dmg: 260, stun: 3, armorBreak: true } },
   buz: { size: [0.9, 1.15], special: { kind: 'beam', name: 'Ayaz Soluğu', cost: 18, cd: 8, dmg: 230, length: 90, width: 14, armorBreak: false } },
   haykiran: { size: [0.95, 1.12], special: { kind: 'rush', name: 'Yarma', cost: 14, cd: 7, speed: 76, time: 0.7, dmg: 300, hitRadius: 7, armorBreak: true } },
+  saf: { size: [0.85, 1.25], special: { kind: 'burst', name: 'Savruk Kollar', cost: 12, cd: 8, radius: 14, dmg: 150, stun: 1.5, armorBreak: false } },
   golge: { size: [0.86, 1.14], special: { kind: 'burst', name: 'Bin Bıçak', cost: 16, cd: 8, radius: 18, dmg: 240, stun: 1.5, armorBreak: false } },
   ors: { size: [0.95, 1.14], special: { kind: 'throw', name: 'Kor Külçe', cost: 14, cd: 5, dmg: 320, radius: 15, speed: 80 } },
   simsek: { size: [0.9, 1.12], special: { kind: 'beam', name: 'Şimşek Hattı', cost: 18, cd: 7, dmg: 300, length: 140, width: 7, armorBreak: true } },
@@ -37,6 +38,7 @@ export const FORM_TRAITS: Record<FormId, FormTrait> = {
   tasiyici: { size: [0.92, 1.14], special: { kind: 'burst', name: 'Yük Savurma', cost: 14, cd: 8, radius: 20, dmg: 150, stun: 2.5, armorBreak: false } },
   kapan: { size: [0.8, 1.35], special: { kind: 'burst', name: 'Diş Fırtınası', cost: 16, cd: 7, radius: 17, dmg: 280, stun: 1.5, armorBreak: true } },
   kanat: { size: [0.88, 1.18], special: { kind: 'burst', name: 'Kanat Kasırgası', cost: 18, cd: 8, radius: 34, dmg: 170, stun: 3.5, armorBreak: false } },
+  trol: { size: [0.85, 1.2], special: { kind: 'throw', name: 'Kütük Mızrağı', cost: 14, cd: 4.5, dmg: 310, radius: 13, speed: 115, log: true } },
   ulu: { size: [0.96, 1.1], special: { kind: 'beam', name: 'Kor Nefes', cost: 30, cd: 14, dmg: 520, length: 220, width: 32, armorBreak: true } },
 };
 

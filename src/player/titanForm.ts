@@ -25,6 +25,7 @@ import { gaitPose, landCrouch, noise1, runAmount, stepIndex, strideLength, type 
 
 const v = new THREE.Vector3();
 const look = new THREE.Vector3();
+const LOG_UP = new THREE.Vector3(0, 1, 0);
 const BOULDER_G = 40;
 /** Dönüşüm: gövde buharın içinden RISE saniyede yükselir, ardından ROAR saniye kükrer. */
 export const EMERGE = { rise: 1, roar: 0.9 };
@@ -151,7 +152,10 @@ export class TitanForm {
   private readonly armStone = new THREE.Color(0xb9d3e6);
   /** Terk edilen dev gövdesi: oyuncu çıktıktan sonra yıkılır ve buharlaşır. */
   private husk: { body: Body; t: number; fall: Collapse; height: number; boned: boolean } | null = null;
-  private readonly boulder: THREE.Mesh;
+  /** Uçmakta olan mermi: kaya ya da (Trol Dev'de) kökünden sökülmüş ağaç. */
+  private boulder: THREE.Object3D;
+  private readonly rock: THREE.Mesh;
+  private log: THREE.Object3D | null = null;
   private readonly boulderVel = new THREE.Vector3();
   private boulderAb: Extract<Ability, { kind: 'throw' }> | null = null;
 
@@ -160,10 +164,10 @@ export class TitanForm {
 
   constructor(private readonly game: Game) {
     const geo = new THREE.DodecahedronGeometry(2.4, 0);
-    this.boulder = new THREE.Mesh(geo, rockMaterial({ color: 0xa09a8c }, 0.5, 0));
-    this.boulder.castShadow = true;
-    this.boulder.visible = false;
-    game.scene.add(this.boulder);
+    this.rock = this.boulder = new THREE.Mesh(geo, rockMaterial({ color: 0xa09a8c }, 0.5, 0));
+    this.rock.castShadow = true;
+    this.rock.visible = false;
+    game.scene.add(this.rock);
     // Atlayış imleci: kırmızı halka, içinde nokta, dört yanında çentik.
     this.cursorMat = new THREE.MeshBasicMaterial({ color: 0xff2a1e, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false });
     this.cursor = new THREE.Group();
@@ -975,7 +979,8 @@ export class TitanForm {
       }
       case 'throw': {
         // Kaya, elden nişan alınan noktaya balistik bir yay çizer.
-        const b = this.boulder;
+        this.boulder.visible = false;
+        const b = (this.boulder = ab.log ? (this.log ??= g.timber.model(19)) : this.rock);
         b.position.set(p.pos.x + Math.sin(p.faceYaw) * 3, p.pos.y + H * 0.85, p.pos.z + Math.cos(p.faceYaw) * 3);
         const aim = g.aimPoint;
         let dx = aim.x - p.pos.x;
@@ -1299,6 +1304,8 @@ export class TitanForm {
       this.hitArea(p, fx, fz, s.radius, s.dmg * this.mult, true);
     } else this.hitArea(p, p.pos.x, p.pos.z, s.radius, s.dmg * this.mult, this.stone || this.def.punch.armorBreak);
     g.demolition.smash(p.pos.x, p.pos.z, s.radius * 0.7, p.pos);
+    // Ezme çevredeki ağaçları da devirir.
+    if (!g.raid.active && !g.trials.active) g.timber.fellNear(p.pos.x, p.pos.z, s.radius * 0.8, p.pos, 5);
     g.audio.stomp();
     g.shakeCam(1);
     this.ring(p, s.radius * 0.7, 0.5, 0x9a8f7a);
@@ -1691,13 +1698,17 @@ export class TitanForm {
     const g = this.game;
     this.boulderVel.y -= BOULDER_G * dt;
     b.position.addScaledVector(this.boulderVel, dt);
-    b.rotation.x += dt * 5;
-    b.rotation.z += dt * 3;
+    if (ab.log) b.quaternion.setFromUnitVectors(LOG_UP, look.copy(this.boulderVel).normalize());
+    else {
+      b.rotation.x += dt * 5;
+      b.rotation.z += dt * 3;
+    }
     if (b.position.y > g.world.heightAt(b.position.x, b.position.z) + 1) return;
     // Çarpma: geniş alan hasarı; kaya her zırhı kırar.
     b.visible = false;
     this.boulderAb = null;
     this.hitArea(p, b.position.x, b.position.z, ab.radius, ab.dmg, true);
+    if (ab.log) g.particles.burst(b.position, 50, 18, 1.6, 0x35603a, 4);
     g.audio.stomp();
     const dist = Math.hypot(b.position.x - p.pos.x, b.position.z - p.pos.z);
     g.shakeCam(Math.max(0.2, 1 - dist / 200));

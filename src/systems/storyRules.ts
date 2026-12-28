@@ -15,11 +15,13 @@ export type StoryEvent =
   | { type: 'tech'; id: string }
   | { type: 'mount' }
   | { type: 'station' }
+  /** Her saniye bir: oyuncunun o andaki yeri. */
+  | { type: 'tick'; x: number; z: number }
   | { type: 'pos'; x: number; z: number };
 
 /** Adımın tamamlanması için gereken ilerleme. */
 export function goal(o: Objective) {
-  return o.kind === 'kill' ? o.count : 1;
+  return o.kind === 'kill' ? o.count : o.kind === 'hold' ? o.secs : 1;
 }
 
 /** Olayın adıma kattığı ilerleme (0 ya da 1). */
@@ -45,6 +47,8 @@ export function progressFor(o: Objective, e: StoryEvent): number {
       return e.type === 'station' ? 1 : 0;
     case 'reach':
       return e.type === 'pos' && Math.hypot(e.x - o.at[0], e.z - o.at[1]) < o.radius ? 1 : 0;
+    case 'hold':
+      return e.type === 'tick' && Math.hypot(e.x - o.at[0], e.z - o.at[1]) < o.radius ? 1 : 0;
     case 'beyond':
       return e.type === 'pos' && Math.hypot(e.x, e.z) > o.r ? 1 : 0;
   }

@@ -92,8 +92,8 @@ describe('hikâye kuralları', () => {
 describe('hikâye içeriği', () => {
   const missions = CHAPTERS.flatMap((c) => c.missions);
 
-  it('beş sezon var ve her görevin kimliği benzersiz', () => {
-    expect(CHAPTERS).toHaveLength(5);
+  it('altı sezon var ve her görevin kimliği benzersiz', () => {
+    expect(CHAPTERS).toHaveLength(6);
     const ids = missions.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const m of missions) {
@@ -134,7 +134,7 @@ describe('hikâye içeriği', () => {
       expect(wallDist(x, z), `${x},${z}`).toBeGreaterThan(W.wallT + 30);
     };
     for (const m of missions) {
-      for (const o of m.objectives) if (o.kind === 'reach') clear(o.at[0], o.at[1]);
+      for (const o of m.objectives) if (o.kind === 'reach' || o.kind === 'hold') clear(o.at[0], o.at[1]);
       for (const s of m.spawns ?? []) if (s.at) clear(s.at[0], s.at[1]);
     }
   });

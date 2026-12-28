@@ -208,7 +208,7 @@ export class Menu {
         <p class="storyLead">${
           done
             ? `Hikâye tamamlandı. ${hero} surların dışını geri aldı; istediğin sezonu yeniden oynayabilirsin.`
-            : `<b>${hero}</b> olarak oyna: Öncü Birliği’nin çaylağından sur ötesine uzanan beş sezonluk hikâye. Sıradaki görev: <b>${cur?.title ?? ''}</b>`
+            : `<b>${hero}</b> olarak oyna: Öncü Birliği’nin çaylağından sur ötesine uzanan altı sezonluk hikâye. Sıradaki görev: <b>${cur?.title ?? ''}</b>`
         }<span>${missionsDone(s.story)}/${missionCount()} görev</span></p>
         <div class="seasons">${seasons}</div>
       </div>`;

@@ -10,6 +10,8 @@ export class Cinema {
   private scene: Scene | null = null;
   private t = 0;
   private actors: Giant[] = [];
+  /** Canlı sahnede sıradaki sıçrayış. */
+  private act = 0;
   private title: { label: string; title: string } | null = null;
   private readonly seen = new Set<string>();
 
@@ -29,12 +31,13 @@ export class Cinema {
     this.t = 0;
     this.title = { label, title };
     this.actors = [];
-    for (const [kind, x, z] of s.giants ?? []) {
-      const gi = g.spawner.spawn(kind, x, z, g);
+    this.act = 0;
+    const cast = [...(s.giants ?? []).map(([kind, x, z]) => g.spawner.spawn(kind, x, z, g)), ...(s.bosses ?? []).map(([id, x, z]) => g.spawner.spawnBossAt(id, x, z, g))];
+    for (const gi of cast) {
       gi.tag = 'cinema';
       gi.sitting = false;
       // Yüzü şehre dönük durur.
-      gi.yaw = Math.atan2(-x, -z);
+      gi.yaw = Math.atan2(-gi.pos.x, -gi.pos.z);
       this.actors.push(gi);
     }
     return true;
@@ -79,6 +82,7 @@ export class Cinema {
       this.end();
       return;
     }
+    if (s.acts) this.live(dt, s.acts);
     const sh = s.shots[at.index];
     // Yumuşak başlayıp yumuşak biten süzülme.
     const u = at.u * at.u * (3 - 2 * at.u);
@@ -90,6 +94,18 @@ export class Cinema {
     look.set(sh.look[0], g.world.heightAt(sh.look[0], sh.look[2]) + sh.look[1], sh.look[2]);
     cam.lookAt(look);
     cam.updateMatrixWorld();
+  }
+
+  /** Canlı sahne: oyuncular vakti gelince sıçrar; yalnızca onlar ve kırılan şeyler kıpırdar. */
+  private live(dt: number, acts: NonNullable<Scene['acts']>) {
+    const g = this.game;
+    g.player.invuln = Math.max(g.player.invuln, 1);
+    for (; this.act < acts.length && acts[this.act].t <= this.t; this.act++) {
+      const a = acts[this.act];
+      this.actors[a.who]?.perform(a.to[0], a.to[1], a.rise ?? 28);
+    }
+    for (const gi of this.actors) gi.update(dt, g);
+    for (const fx of [g.demolition, g.timber, g.rings, g.smoke, g.particles, g.decals, g.blasts]) fx.update(dt);
   }
 
   /** HUD için: çekimin yazısı, ilk çekimde sezon başlığı, ilerleme. */

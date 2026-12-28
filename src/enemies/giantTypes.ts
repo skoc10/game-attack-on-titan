@@ -1,6 +1,7 @@
 import { CFG, type MeterKind } from '../data/config';
 import type { FormId, TitanDef } from '../data/titans';
 import type { HumanoidOpts } from './humanoid';
+import type { Pound } from '../systems/rampage';
 
 export type GiantKind = 'normal' | 'runner' | 'leaper' | 'armored' | 'crawler' | 'thrower' | 'screamer' | 'climber' | 'brute' | 'pack' | 'longarm' | 'blind' | 'dummy' | 'hulk' | 'glutton' | 'boss' | 'shifter' | 'abnormal' | 'jaw' | 'snapper' | 'flyer' | 'troll';
 /** Kendiliğinden doğan sıradan türler (dönüşümcüler dev formlarından kurulur). */
@@ -86,6 +87,8 @@ export interface GiantType {
   leaps?: boolean;
   /** Uçar: `alt` m yükseklikte `air` sn süzülür, avının üstüne dalar, `ground` sn yerde kalıp yeniden havalanır. */
   flies?: { alt: number; air: number; ground: number };
+  /** Göğe sıçrayıp avının (ya da evlerin) üstüne çakılır. */
+  pounds?: Pound;
   /** Kendisine saplanan kancayı koparır: teçhizat bir süre kanca atamaz (Trol Dev). */
   snapsHook?: boolean;
   /** Ölüsü yenince oyuncunun kazandığı form. */
@@ -160,6 +163,7 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     arm: 1.15,
     skins: [0x9c8f86, 0x8f8478],
     downTime: 5,
+    pounds: { rise: 15, reach: 55, cd: [11, 18] },
   },
   armored: {
     kind: 'armored',
@@ -374,6 +378,7 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     skins: [0xb8927a, 0xa9826c],
     downTime: 7,
     hairChance: 0.5,
+    pounds: { rise: 9, reach: 48, cd: [12, 18] },
   },
   // Şiş göbekli, doymak bilmez: ağır aksak gelir ama eline geçirdiğini hemen ağzına götürür.
   glutton: {
@@ -447,6 +452,7 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     skins: [0xcfa892, 0xc29a84, 0xd8b6a2],
     downTime: 4,
     erratic: true,
+    pounds: { rise: 21, reach: 70, cd: [7, 12], wild: true },
   },
   // Çeneli Dev: sıradan boyda ama çenesi ve köpek dişleri güçlü, çevik; havadaki avına atlar.
   jaw: {
@@ -498,11 +504,13 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     downTime: 4,
     crawl: true,
     erratic: true,
+    pounds: { rise: 13, reach: 60, cd: [9, 15] },
     leaps: true,
     face: 7,
     look: { maw: 0xf2ead8, claws: 0x3a3028 },
   },
-  // Kanatlı Anormal: yukarıda süzülür, avının üstüne dalar; yere indiğinde birkaç saniye savunmasızdır.
+  // Kanatlı Anormal: yukarıda süzülür, avının üstüne çakılır; değdiği evi, ağacı kırar. Yerdeyken birkaç saniye savunmasızdır.
+  // Avı yokken de çevresini kırıp döker.
   flyer: {
     kind: 'flyer',
     name: 'Kanatlı Anormal',
@@ -525,7 +533,8 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     skins: [0xa89098, 0x94808c],
     downTime: 5,
     erratic: true,
-    flies: { alt: 24, air: 7, ground: 6 },
+    flies: { alt: 24, air: 6, ground: 7 },
+    pounds: { rise: 32, reach: 95, cd: [5, 9], wild: true },
     face: 6,
     look: { maw: 0xefe4ee, claws: 0x2a2030, wings: { skin: 0x5e3e50, bone: 0x8c7484 } },
     hairChance: 0.4,
@@ -553,6 +562,7 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
     skins: [0x6f8660, 0x647a5a, 0x7c8f68],
     downTime: 4,
     snapsHook: true,
+    pounds: { rise: 17, reach: 65, cd: [9, 15] },
     face: 9,
     look: { ears: 0x6f8660, belly: 0.35 },
     hair: { color: 0x2c3a24, style: 'mane' },
@@ -604,7 +614,7 @@ export const GIANT_TYPES: Record<CommonKind, GiantType> = {
   },
 };
 
-export type BossId = 'gate' | 'bekci' | 'kadim' | 'yikici' | 'koc' | 'coban' | 'dag' | 'muazzam' | 'ulu' | 'kemik' | 'yuruyen';
+export type BossId = 'gate' | 'bekci' | 'kadim' | 'yikici' | 'koc' | 'coban' | 'dag' | 'muazzam' | 'ulu' | 'kemik' | 'yuruyen' | 'gokyikan';
 
 /** Bölüm sonu devleri: aynı gövde ve davranış, farklı boy ve dayanıklılık. */
 export const BOSSES: Record<BossId, GiantType> = {
@@ -809,6 +819,33 @@ export const BOSSES: Record<BossId, GiantType> = {
     downTime: 8,
     plating: { color: 0x5a636c, trim: 0xa8834a, glow: 0xff9a3a },
     breaker: true,
+  },
+  // Gök Yıkan: Kanatlı Anormallerin en irisi. Bulut hizasında döner, köylerin üstüne çakılır. Ölüsü yenince Kanat Devi olunur.
+  gokyikan: {
+    ...GIANT_TYPES.boss,
+    name: 'Gök Yıkan',
+    grants: 'kanat',
+    minH: 21,
+    maxH: 21,
+    speed: 8.5,
+    turn: 2.4,
+    hpBase: 1500,
+    armored: false,
+    legCuts: 3,
+    napeCuts: 3,
+    aggro: 420,
+    dmg: 34,
+    xp: 1600,
+    bulk: [0.86, 0.86],
+    head: [1.1, 1.1],
+    arm: 1.15,
+    skins: [0x6e5a68],
+    downTime: 8,
+    face: 7,
+    hairChance: 0,
+    flies: { alt: 38, air: 7, ground: 9 },
+    pounds: { rise: 40, reach: 130, cd: [5, 8], wild: true },
+    look: { maw: 0xf6e8ee, claws: 0x1a1420, horns: 0x2a1e28, cracks: true, wings: { skin: 0x7a2432, bone: 0x2e2228 } },
   },
   // Sur baskınının yıkıcısı: surdan uzun, ağır adımlı; suru yumruklarıyla döver. Ensesi açıktır ama beş temiz kesik ister.
   yikici: {

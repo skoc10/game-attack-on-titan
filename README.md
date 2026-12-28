@@ -213,7 +213,15 @@ Her yapının yanında gri bir sancak durur. Yapıya yaklaşınca (kale 70 m, ka
 - **Dev formunda:** tekme, yumruk, ezme (`Space`) ve atılım değdiği evleri ve yapıları yıkar. Gözcü kuleleri, değirmenler, şapeller, karakolların çitleri ve kuleleri, kalenin burç ve surları, sur asansörleri ve su kemerinin ayakları yıkılabilir. Su kemerinin uzun köprüsü tek darbeyle çökmez.
 - **Devler:** 8 m'den uzun devler yürürken yollarındaki evleri ezip geçer. 15 m'den uzunlar ve atılan (toslayan) devler kuleleri ve öbür yapıları da yıkar.
 - **Görünüş:** yıkılan ev ya da yapı düzensiz kenarlı, alçak bir yığına iner, çatı çöker, değirmen kanatları düşer. Sıva, kiremit, taş ve kiriş parçaları darbenin yönünde savrulup yere yığılır; toz kalkar, çöküş sesi duyulur.
-- Yıkılan yerin içinden geçilir. Yıkılanlar oyunu yeniden açınca yerine gelir.
+- Yıkılan yerin içinden geçilir. Oyuncu 520 m'den uzaktayken 150 saniyedir yıkık duran evler ve yapılar onarılır.
+
+### Devler çevreyi silah olarak kullanır
+
+- **Göğe sıçrayıp çakılma:** Kanatlı Anormal, Anormal Dev, Kapan Anormali, Trol Dev, Sıçrayan ve Dağ Yarması önce çömelir, göğe sıçrar ve üstüne çakılır. Düşeceği yer kızıl halkayla gösterilir; indiği yerdeki evler, yapılar ve ağaçlar kırılır. Kanatlı Anormal ile Anormal Dev seni görmeden de çevredeki evlere çakılır.
+- **Ağaç fırlatma:** 9 m'den iri devler yanlarındaki ağacı söküp kaldırır ve fırlatır. Düşeceği yer kızarır; hareket eden kurtulur.
+- **Ev yumruklama:** 7 m'den iri devler yanlarındaki evi yumruklayıp molozunu sana savurur.
+- **Devrilen ağaçlar:** 13 m'den iri devler kovalarken önlerindeki ağaçları devirir. Devrilen ağaca kancalıysan kancan boşa çıkar. Dev formunda `Space` (Ezme) da ağaç devirir. Sen uzaktayken ağaçlar yeniden biter; Dev Ağaçlar Ormanı'nın ağaçları devrilmez.
+- Baskınlarda ve antrenman denemelerinde bu kırma işleri kapalıdır. Kurallar: `src/systems/rampage.ts`, ağaçlar: `src/world/timber.ts`.
 
 ## Devlerin boyu, hızı ve adımları
 
@@ -328,7 +336,7 @@ Haritanın dış kenarını baştan sona sık bir orman sarar. Kuşak dünyanın
 
 | **Çeneli Dev** | 5–9 m | İri dişli, sıradan görünüşlü. | Her yerde |
 | **Kapan Anormali** | 7–11 m | Dört ayak üstünde yerde çok hızlı koşar. | Demir Sur dışı ve ötesi |
-| **Kanatlı Anormal** | 7–10 m | Uçar: tepende dolanır, sonra üstüne pike yapar. | Demir Sur dışı ve ötesi (dışta daha sık) |
+| **Kanatlı Anormal** | 7–10 m | Uçar: tepende dolanır, göğe sıçrayıp üstüne çakılır, evleri ve ağaçları kırar. Çakıldığı an ensesi açıktır. | Demir Sur dışı ve ötesi (dışta daha sık). Surların dışında biri hep yakınlarda gezer (Taç Suru'nun hemen dışında 3. seviyeden sonra) |
 | **Trol Dev** | 9–13 m | Sıradan devlerin en hızlısı. Üstüne kanca atarsan halatı tutup **kancanı kırar**: 5 saniye kanca atamazsın. Kılıçla yaya yaklaş, mızrak at ya da topla vur. | Demir Sur dışı ve ötesi, orman |
 
 Devlerin yüz ifadeleri de değişir: kovalarken kızar, yaralanınca yüzü buruşur; kimi hep öfkeli, kimi hep sırıtkandır.
@@ -375,7 +383,7 @@ Tırmanıcı ve Sürü Devi iri doğmaz; diğerleri bazen türünün 1,35–1,8 
 
 Menüden **Hikâye Modu** ya da **Serbest Av** seçilir; seviye, sınıf ve yükseltmeler iki modda ortaktır.
 
-Hikâye modunda Öncü Birliği'nin çaylağını oynarsın: başlangıçta **Aras**, başka bir karakter seçtiysen o karakter (konuşmalarda adı geçer). Hikâye bu oyuna özgüdür ve beş sezona bölünmüş 20 görevden oluşur:
+Hikâye modunda Öncü Birliği'nin çaylağını oynarsın: başlangıçta **Aras**, başka bir karakter seçtiysen o karakter (konuşmalarda adı geçer). Hikâye bu oyuna özgüdür ve altı sezona bölünmüş 26 görevden oluşur:
 
 | Sezon | Başlık | Konu |
 | --- | --- | --- |
@@ -383,8 +391,13 @@ Hikâye modunda Öncü Birliği'nin çaylağını oynarsın: başlangıçta **Ar
 | 2 | Demir Sur | Koşucular, sıçrayanlar, zırhlılar ve Kapı Kıran |
 | 3 | Dört Miras | Fırtına ve Kaya iğneleri; Demir Sur ötesindeki karakolun kuşatması |
 | 4 | Kalkan Suru | Doruk iğnesi, son düzlük ve Sur Bekçisi |
-| Final | Sur Ötesi | Çağrı Kulesi ve Kadim Dev |
+| 5 | Sur Ötesi | Çağrı Kulesi ve Kadim Dev |
+| Final | Kırık Gök | Kule susunca kanatlılar uyanır: gökten düşenler, kanca kıran troller, ağaç yağmuru, anormal sürüsü ve Gök Yıkan |
 
+- **Gök Yıkan** (21 m) son sezonun sonundaki kanatlı devdir. Gövdesi erimeden dev formunda `F` ile yersen Kanat Devi formu kalıcı olarak senin olur.
+- Son sezonun açılışı ve son görevi canlı ara sahnedir: devler köyü sahnede gerçekten yıkar.
+- Bazı görevlerde bir yerde belli bir süre dayanman gerekir; uzaklaşırsan süre durur.
+- Beşinci sezonu daha önce bitirdiysen oyun yeni sezondan sürer.
 - Görev adımları sol üstte sırayla listelenir; hedef haritada sarı elmasla, dünyada sarı ışık sütunuyla gösterilir.
 - Komutan Sare, Usta Behram ve Yel telsizden konuşur; satırlar kendiliğinden ilerler, `Enter` ile geçilir. Oyun konuşma sırasında durmaz.
 - Görev devleri görevle birlikte doğar; ölürsen ya da uzaklaşırsan görev kaldığı adımdan sürer.
@@ -402,7 +415,8 @@ Her dev, XP'sinin yanında **av puanı** (◆) düşürür (XP'nin yarısı kada
 | Bora | Kalkan | 300 | Can +%35 | — |
 | İlkim | Tüpçü | 450 | Gaz +%40 | — |
 | Kuzey | Kılıç Ustası | 650 | Kılıç erişimi +%15, dayanımı +%50 | — |
-| Zeren | Gölge | 900 | Hız +%5 | Gölge Devi (9 m): en hızlı form, seri atılım ve sersemleten sis |
+| Baran | Değirmenci | 900 | Can +%10 | Saf Dev (10 m): orta boy, sıradan bir dev; `Q` böğürme, `E` kapaklanma |
+| Zeren | Gölge | 1250 · Sv 5 | Hız +%5 | Gölge Devi (9 m): en hızlı form, seri atılım ve sersemleten sis |
 | Tuğrul | Demirci | 1300 | Can +%20 | Örs Devi (19 m): zırh kıran çekiç, güçlenme ve alan darbesi |
 | Ece | Gök Gözcüsü | 1700 | Bar %20 hızlı dolar | Şimşek Devi (13 m): kısa aralıklı yıldırım, geniş sersemletme |
 | Mete | Mancınıkçı | 2200 | Gaz +%15 | Mancınık Devi (21 m): seri kaya atışı, zırh kıran yer darbesi |
@@ -615,7 +629,7 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 
 ## Ara sahneler, takla ve dev huyları
 
-- **Ara sahneler:** her sezon açılırken kısa bir "film" oynar: üstte ve altta siyah şerit, kamera surların ve ovanın üstünde süzülür, altta anlatıcının yazısı görünür. `Enter` sıradaki çekime geçer, `Esc` sahneyi atlar. Hepsi oyunun kendi hikâyesidir.
+- **Ara sahneler:** her sezon (ve son görev) açılırken kısa bir "film" oynar: üstte ve altta siyah şerit, kamera surların ve ovanın üstünde süzülür, altta anlatıcının yazısı görünür. `Enter` sıradaki çekime geçer, `Esc` sahneyi atlar. Hepsi oyunun kendi hikâyesidir.
 - **Takla:** 0,7 saniyeden uzun havada kalıp hızla inen avcı yere değince takla atar ve hızını korur.
 - **Yeni türler:** Dağ Yarması (16–20 m, ağır ve dayanıklı; yere sermek için iki bacak kesiği) ve Obur (9–12 m, şiş göbekli).
 - **Görünüş:** devlerin saçı kara, kahve, kumral, kır ya da sarı olabilir; bir bölümü sakallıdır (kel ve sakallı olanlar da var).
@@ -674,6 +688,8 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 | Kapan Devi | Çelik Kapan |
 | Kanat Devi | Kızıl Kanat |
 | Ulu Dev | Altın Saçlı |
+| Saf Dev | Köylü |
+| Trol Dev | Soytarı |
 
 ## Şansla çıkan özel görünüşler
 
@@ -705,6 +721,7 @@ Her devin ustalığı ayrıdır. O devle ısırdıkça (+10), ense atlayışı t
 |---|---|---|---|
 | **Kapan Devi** | 11 m | Tuna (13200 · 15) | Yerde deli gibi koşan çene anormali |
 | **Kanat Devi** | 12 m | Şahin (17500 · 18) | Yarasa kanatlı uçan anormal. `Space` basılı: yükselir, bırakınca süzülür; `G` kanatları kapatıp dalar |
+| **Trol Dev** | 13 m | Efe (15000 · 17) | Sivri kulaklı, yeleli. Çok hızlı koşar ve tokat atar; `X` ile ağacı mızrak gibi fırlatır (**Kütük Mızrağı**) |
 | **Ulu Dev** | 85 m | Ural (27000 · 22) | Uzun saçlı, sakallı; yıkıcıların en büyüğü |
 
 **Nişanlı ense atlayışı:** Pençe, Kapan ve Kanat Devi'nde baktığın devin ensesinde ya da yerde kırmızı bir imleç belirir (12–95 m). `Space` oraya atlar, tepeden enseye iner ve %50 tutturur. Tutmazsa savrulursun. Kurallar: `src/systems/napeLeap.ts`.

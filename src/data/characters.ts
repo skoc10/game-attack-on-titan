@@ -2,8 +2,8 @@ import type { HairStyle } from '../enemies/humanoid';
 import type { FormId } from './titans';
 import type { BloodId } from '../player/bloodline';
 
-export type CharId = 'aras' | 'defne' | 'bora' | 'ilkim' | 'kuzey' | 'zeren' | 'tugrul' | 'ece' | 'mete' | 'aybuke' | 'nehir' | 'kaan' | 'sena' | 'alp' | 'yigit' | 'oguz' | 'cem' | 'arda' | 'elif' | 'toprak' | 'bulut' | 'poyraz' | 'tuna' | 'sahin' | 'ural';
-export const CHAR_IDS: CharId[] = ['aras', 'defne', 'bora', 'ilkim', 'kuzey', 'zeren', 'tugrul', 'ece', 'mete', 'aybuke', 'poyraz', 'nehir', 'kaan', 'sena', 'alp', 'yigit', 'oguz', 'cem', 'tuna', 'arda', 'elif', 'sahin', 'toprak', 'bulut', 'ural'];
+export type CharId = 'aras' | 'defne' | 'bora' | 'ilkim' | 'kuzey' | 'baran' | 'zeren' | 'tugrul' | 'ece' | 'mete' | 'aybuke' | 'nehir' | 'kaan' | 'sena' | 'alp' | 'yigit' | 'oguz' | 'cem' | 'arda' | 'elif' | 'toprak' | 'bulut' | 'poyraz' | 'tuna' | 'sahin' | 'ural' | 'efe';
+export const CHAR_IDS: CharId[] = ['aras', 'defne', 'bora', 'ilkim', 'kuzey', 'baran', 'zeren', 'tugrul', 'ece', 'mete', 'aybuke', 'poyraz', 'nehir', 'kaan', 'sena', 'alp', 'yigit', 'oguz', 'cem', 'tuna', 'arda', 'efe', 'elif', 'sahin', 'toprak', 'bulut', 'ural'];
 
 /**
  * Av puanıyla alınan karakter. Sayılar sınıfın değerleriyle çarpılır (1 = değişmez).
@@ -106,6 +106,18 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     blades: 1.5,
     look: { skin: 0xe2bc98, hair: 0x8a8f98, hairStyle: 'long', top: 0x2a2c34, cloak: 0x14161c, eye: 0x9aa4b0 },
   },
+  baran: {
+    ...base,
+    id: 'baran',
+    name: 'Baran',
+    title: 'Değirmenci',
+    bio: 'Değirmenin iğnesi eline battı; ertesi sabah değirmenden uzundu.',
+    perk: 'Can +%10 · kendi formu: Saf Dev — orta boy, dengeli, sıradan bir dev',
+    price: 900,
+    hp: 1.1,
+    titan: 'saf',
+    look: { skin: 0xe0b48e, hair: 0x4a3222, hairStyle: 'short', top: 0x7a6a4a, cloak: 0x8a6a3e, eye: 0x5a4632 },
+  },
   zeren: {
     ...base,
     id: 'zeren',
@@ -114,7 +126,8 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     bio: 'Surların dışında doğdu; devlerin arasında büyüdü.',
     perk: 'Hız +%5 · kendi formu: Gölge Devi — çok çevik, sıradan devleri iki yumrukta öldürür',
     twoHit: true,
-    price: 900,
+    price: 1250,
+    level: 5,
     speed: 1.05,
     titan: 'golge',
     look: { skin: 0xc99a78, hair: 0x101418, hairStyle: 'short', top: 0x263238, cloak: 0x0f4a44, eye: 0x3fe0c5 },
@@ -284,6 +297,20 @@ export const CHARACTERS: Record<CharId, CharDef> = {
     drain: 0.85,
     titan: 'pence',
     look: { skin: 0xc89a74, hair: 0x2a1a10, hairStyle: 'short', top: 0x4a3a28, cloak: 0xb07a2a, eye: 0xd8a040 },
+  },
+  efe: {
+    ...base,
+    id: 'efe',
+    name: 'Efe',
+    title: 'Muzip',
+    bio: 'Bir trolle yarıştı, kaybetti; sonra ondan koşmayı öğrendi.',
+    perk: 'Hız +%12 · kanca çekişi +%10 · kendi formu: Trol Dev — yerde ondan hızlısı yok, ağaç fırlatır',
+    price: 15000,
+    level: 17,
+    speed: 1.12,
+    reel: 1.1,
+    titan: 'trol',
+    look: { skin: 0xd8b08c, hair: 0x4a5a2a, hairStyle: 'wild', top: 0x4a5a3a, cloak: 0x5a7a34, eye: 0x9ac86a },
   },
   elif: {
     ...base,

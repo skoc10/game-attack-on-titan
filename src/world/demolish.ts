@@ -16,6 +16,8 @@ const MAX = 320;
 const HOUSE = [0, 1, 2, 3, 4];
 const STONE = [5, 6, 5, 7];
 const GRAVITY = 30;
+/** Yıkılan ev bu kadar saniye sonra, oyuncu bu kadar uzaktayken (m) onarılır. */
+const MEND = { age: 150, far: 520 };
 const v = new THREE.Vector3();
 
 /**
@@ -30,6 +32,8 @@ export class Demolition {
   private readonly mats = [0xd8cfbf, 0xc9bca6, 0xa0553f, 0x8a4636, 0x5a4030, 0xc9c2b4, 0x8f897c, 0x6a4e34].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
   /** Oyuncunun dev formuyla yıktığı ev sayısı. */
   count = 0;
+
+  private mendT = 0;
 
   constructor(private readonly game: Game) {}
 
@@ -55,6 +59,16 @@ export class Demolition {
       n++;
     }
     return n;
+  }
+
+  /**
+   * Devin darbesi (x, z)'de `r` metreye indi: evleri, yapıları ve ağaçları kırar. Kırılan şey sayısını döner.
+   * Baskınlarda evlerin ve surun canı ayrıca sayıldığından hiçbir şey kırmaz.
+   */
+  rampage(x: number, z: number, r: number, from: THREE.Vector3, trees = 6) {
+    const g = this.game;
+    if (g.raid.active || g.trials.active) return 0;
+    return this.smash(x, z, r, from, true, false) + (trees > 0 ? g.timber.fellNear(x, z, r, from, trees) : 0);
   }
 
   wreck(b: Building, from: THREE.Vector3, byPlayer = true) {
@@ -110,7 +124,27 @@ export class Demolition {
     g.shakeCam(Math.max(0, 0.5 - pd / 300));
   }
 
+  /** Oyuncu uzaktayken yıkılan köyler onarılır, molozları kalkar. */
+  private mend(dt: number) {
+    this.mendT += dt;
+    if (this.mendT < 1) return;
+    const g = this.game;
+    const at = g.player.pos;
+    if (!g.raid.active && !g.trials.active) {
+      for (const s of g.world.mend(this.mendT, at.x, at.z, MEND.age, MEND.far)) {
+        for (let i = this.chunks.length - 1; i >= 0; i--) {
+          const m = this.chunks[i].m;
+          if (Math.hypot(m.position.x - s.x, m.position.z - s.z) > s.r) continue;
+          g.scene.remove(m);
+          this.chunks.splice(i, 1);
+        }
+      }
+    }
+    this.mendT = 0;
+  }
+
   update(dt: number) {
+    this.mend(dt);
     const w = this.game.world;
     for (const c of this.chunks) {
       if (c.rest) continue;

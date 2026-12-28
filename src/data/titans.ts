@@ -3,8 +3,8 @@ import type { HumanoidOpts, Palette } from '../enemies/humanoid';
 export type TitanId = 'ofke' | 'firtina' | 'kaya' | 'zirve' | 'isin' | 'buz' | 'haykiran';
 export const TITAN_IDS: TitanId[] = ['ofke', 'firtina', 'kaya', 'zirve', 'isin', 'buz', 'haykiran'];
 /** Karakterlere özgü formlar: iğneyle değil, o karakterin kendi gücüyle (bar dolunca) açılır. */
-export type InnateId = 'golge' | 'ors' | 'simsek' | 'mancinik' | 'safak' | 'toslayan' | 'uzunkol' | 'avci' | 'koc' | 'coban' | 'anormal' | 'pence' | 'kristal' | 'muazzam' | 'dag' | 'tasiyici' | 'kapan' | 'kanat' | 'ulu';
-export const INNATE_IDS: InnateId[] = ['golge', 'ors', 'simsek', 'mancinik', 'safak', 'toslayan', 'uzunkol', 'avci', 'koc', 'coban', 'anormal', 'pence', 'kristal', 'muazzam', 'dag', 'tasiyici', 'kapan', 'kanat', 'ulu'];
+export type InnateId = 'saf' | 'golge' | 'ors' | 'simsek' | 'mancinik' | 'safak' | 'toslayan' | 'uzunkol' | 'avci' | 'koc' | 'coban' | 'anormal' | 'pence' | 'kristal' | 'muazzam' | 'dag' | 'tasiyici' | 'kapan' | 'kanat' | 'trol' | 'ulu';
+export const INNATE_IDS: InnateId[] = ['saf', 'golge', 'ors', 'simsek', 'mancinik', 'safak', 'toslayan', 'uzunkol', 'avci', 'koc', 'coban', 'anormal', 'pence', 'kristal', 'muazzam', 'dag', 'tasiyici', 'kapan', 'kanat', 'trol', 'ulu'];
 export type FormId = TitanId | InnateId;
 export const FORM_IDS: FormId[] = [...TITAN_IDS, ...INNATE_IDS];
 
@@ -23,8 +23,8 @@ export type Ability =
   | { kind: 'burst'; name: string; cost: number; cd: number; radius: number; dmg: number; stun: number; armorBreak: boolean }
   /** Baktığı yönde uzun, dar bir hat boyunca her şeyi yakar. */
   | { kind: 'beam'; name: string; cost: number; cd: number; dmg: number; length: number; width: number; armorBreak: boolean }
-  /** Nişan alınan yere kaya fırlatır. */
-  | { kind: 'throw'; name: string; cost: number; cd: number; dmg: number; radius: number; speed: number }
+  /** Nişan alınan yere kaya (`log` ise kökünden sökülmüş bir ağaç) fırlatır. */
+  | { kind: 'throw'; name: string; cost: number; cd: number; dmg: number; radius: number; speed: number; log?: boolean }
   /** Sırttaki tüfekten tek, isabetli bir mermi: bakılan hattaki ilk devi vurur (`width` m genişliğinde hat). */
   | { kind: 'shot'; name: string; cost: number; cd: number; dmg: number; range: number; width: number; armorBreak: boolean }
   /** Sırta fıçı takar; fıçı takılıyken `reach` m içindeki bir ağacı söküp odun olarak fıçıya koyar. */
@@ -277,6 +277,30 @@ export const TITANS: Record<TitanId, TitanDef> = {
 
 /** Karakterlere özgü formlar. Kutulardan çıkmazlar (ağırlık 0). */
 export const INNATE: Record<InnateId, TitanDef> = {
+  // Saf Dev: surların dışında dolaşan sıradan devlerden biri gibi. Orta boylu, dengeli, gösterişsiz; ilk alınan dev formu.
+  saf: {
+    id: 'saf',
+    name: 'Saf Dev',
+    needle: '',
+    tagline: 'Sıradan bir dev. Bu kez içinde sen varsın.',
+    color: 0xe0b08a,
+    height: 10,
+    radius: 1.9,
+    speed: 16,
+    sprint: 24,
+    jump: 24,
+    gravity: 44,
+    drain: 1.5,
+    armor: 1.15,
+    camDist: 23,
+    punch: { name: 'Yumruk', dmg: 90, range: 6, reach: 4.5, time: 0.42, cost: 1.2, armorBreak: false },
+    q: { kind: 'stun', name: 'Böğürme', cost: 12, cd: 12, radius: 45, stun: 3.5 },
+    e: { kind: 'rush', name: 'Kapaklanma', cost: 12, cd: 6, speed: 48, time: 0.5, dmg: 140, hitRadius: 5, armorBreak: false },
+    slam: { name: 'Tepinme', cost: 8, radius: 11, dmg: 85 },
+    weight: 0,
+    palette: { skin: 0xd0a68a, top: 0xd0a68a, legs: 0xc89c80, sleeve: 0xd0a68a, hair: 0x4a3222, hairStyle: 'short', eye: 0x5a4632 },
+    opts: { style: 'titan', bulk: 1, head: 1.16, arm: 1.02, face: 3, belly: 0.3 },
+  },
   // Küçük suikastçı: en hızlı form, arka arkaya atılır.
   golge: {
     id: 'golge',
@@ -722,6 +746,30 @@ export const INNATE: Record<InnateId, TitanDef> = {
     opts: { style: 'titan', bulk: 0.74, head: 1.12, arm: 1.12, face: 6, maw: 0xf0e6f4, claws: 0x2a2030, wings: { skin: 0x5a3a52, bone: 0x8a7488 } },
     napeLeap: true,
     flight: { up: 19, glide: 5, ceil: 120, drain: 1.2 },
+  },
+  // Trol Dev: yosun tenli, alaycı, uzun kollu. Yerde ondan hızlısı yoktur; söktüğü ağacı mızrak gibi fırlatır.
+  trol: {
+    id: 'trol',
+    name: 'Trol Dev',
+    needle: '',
+    tagline: 'Önce güler, sonra koşar.',
+    color: 0x9ac86a,
+    height: 13,
+    radius: 2.3,
+    speed: 31,
+    sprint: 52,
+    jump: 32,
+    gravity: 46,
+    drain: 1.25,
+    armor: 1.05,
+    camDist: 28,
+    punch: { name: 'Şamar', dmg: 150, range: 8.5, reach: 6.5, time: 0.3, cost: 1.2, armorBreak: false },
+    q: { kind: 'rush', name: 'Kapıp Kaçma', cost: 10, cd: 2.8, speed: 105, time: 0.5, dmg: 230, hitRadius: 6, armorBreak: false },
+    e: { kind: 'stun', name: 'Alaylı Kahkaha', cost: 13, cd: 10, radius: 60, stun: 4.5 },
+    slam: { name: 'Kök Söktüren', cost: 9, radius: 15, dmg: 170 },
+    weight: 0,
+    palette: { skin: 0x6f8660, top: 0x6f8660, legs: 0x647a5a, sleeve: 0x6f8660, hair: 0x2c3a24, hairStyle: 'mane', eye: 0xd8ff7a, glow: 0xb8f07a },
+    opts: { style: 'titan', bulk: 1.14, head: 1.12, arm: 1.3, face: 9, ears: 0x6f8660, belly: 0.3 },
   },
   // Ulu Dev: dev yıkıcıların en büyüğü. Beline inen kır saçlı, sakallı, gözü öfkeyle yanan; kastan gövdesinin çatlaklarından kor sızar.
   ulu: {

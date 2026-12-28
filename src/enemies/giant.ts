@@ -5,7 +5,8 @@ import { angDiff, lerp, turnToward } from '../core/rng';
 import type { Player } from '../player/player';
 import { rollVoice, type IdleVoice } from '../core/audioMath';
 import type { GiantSound } from '../core/audio';
-import { DISTRICTS, wallBetween, wallDist, wallPush, HALF_T } from '../world/layout';
+import { DISTRICTS, inSafe, wallBetween, wallDist, wallPush, HALF_T } from '../world/layout';
+import { pickMove, poundArc, poundHit, poundRadius, RAMPAGE } from '../systems/rampage';
 import type { Tether } from '../world/crystals';
 import { trunkR } from '../world/world';
 import type { Tree } from '../world/forest';
@@ -69,7 +70,7 @@ export class Giant {
   persistent = false;
   private attackCd = 0;
   private leapCd = 2;
-  private attackKind: 'swipe' | 'stomp' | 'grab' | 'throw' | 'bite' | 'kick' | 'smash' | 'charge' | 'boulder' | 'shard' | 'command' | 'power' | 'wallkick' | 'dive' = 'swipe';
+  private attackKind: 'swipe' | 'stomp' | 'grab' | 'throw' | 'bite' | 'kick' | 'smash' | 'charge' | 'boulder' | 'shard' | 'command' | 'power' | 'wallkick' | 'dive' | 'pound' | 'hurl' | 'bash' = 'swipe';
   /** Kapaklanma: avının üstüne boylu boyunca atılır; bekleme süresi ve yerde kalma süresi (0: türün kendi süresi). */
   private diveCd = 4 + Math.random() * 8;
   private downFor = 0;
@@ -115,6 +116,20 @@ export class Giant {
   eaten = false;
   allyT = 0;
   private allyTarget: Giant | null = null;
+  /** Çakılma: bekleme süresi, şu an havada mı, ineceği yer; avı yokken mi sıçradı. */
+  private poundCd = 3 + Math.random() * 6;
+  private pounding = false;
+  private readonly poundAt = new THREE.Vector3();
+  private wildAct = false;
+  private markT = 0;
+  /** Ağaç fırlatma ve ev yumruklama: ortak bekleme, sökülecek ağaç, sıradaki bakışa kalan süre. */
+  private throwCd = 4 + Math.random() * 8;
+  private tree: Tree | null = null;
+  private scanT = 0;
+  /** Havada kesilen sıçrayıştan sonra düşüş hızı. */
+  private fallV = 0;
+  /** Çömelme (0..1): sıçramadan önce ve çakılınca. */
+  private squatK = 0;
   /** Yürürken evleri ezip geçmesinin bir sonraki denetimine kalan süre. */
   private trampleT = Math.random() * 0.3;
   /** Fırlatıldı: yere çarpınca devrilir. */
@@ -314,6 +329,16 @@ export class Giant {
       this.airborne = false;
       this.flyT = Math.max(this.flyT, 1.5);
     } else if (this.airborne) {
+      const P = this.type.pounds;
+      if (this.state === 'chase' && P && this.flyT <= 0 && this.poundCd <= 0 && dist < P.reach && this.canLand(game.player.pos.x, game.player.pos.z)) {
+        // Kanatlarını toplayıp gökten avının üstüne çakılır.
+        const p = game.player;
+        this.flyT = F.ground;
+        this.wildAct = false;
+        this.say('shriek', 2);
+        this.launch(p.pos.x + p.vel.x * 0.8, p.pos.z + p.vel.z * 0.8, 6);
+        return;
+      }
       if (this.state === 'chase' && dist < 42 && this.flyT <= 0) {
         // Dalış: kanatlarını toplayıp avının üstüne iner.
         this.airborne = false;
@@ -331,11 +356,11 @@ export class Giant {
     if (this.airborne) this.alt = Math.min(F.alt, this.alt + 11 * dt);
     else this.alt = Math.max(0, this.alt - (down ? 30 : 20) * dt);
     if (before > 0 && this.alt === 0) {
-      const p = game.player;
-      game.audio.stomp(0.6);
-      game.shakeCam(Math.max(0, 0.6 - dist / 90));
-      game.rings.spawn(this.pos.x, game.world.heightAt(this.pos.x, this.pos.z), this.pos.z, this.h * 0.7 + 4, 0xd8cdb4, 0.45);
-      if (!down && dist < this.h * 0.55 && !p.dead && p.pos.y - this.pos.y < this.h) this.hurt(p, (this.type.dmg + this.h) * CFG.giantPower.dmg * 0.8, this.pos, 14);
+      this.pos.y = game.world.heightAt(this.pos.x, this.pos.z);
+      if (down) {
+        game.audio.stomp(0.6);
+        game.shakeCam(Math.max(0, 0.6 - dist / 90));
+      } else this.crash(game, 0.7);
     }
     if (this.alt > 2.5) {
       // Havadayken vuramaz.
@@ -343,6 +368,133 @@ export class Giant {
       this.leapCd = Math.max(this.leapCd, 1);
       this.diveCd = Math.max(this.diveCd, 1);
     }
+  }
+
+  // ---------------------------------------------------------------- yıkıp dökme
+  /** (x, z)'ye çakılabilir mi: arada sur yok, güvenli bölge değil. */
+  private canLand(x: number, z: number) {
+    return !inSafe(x, z, 14) && wallDist(x, z) > HALF_T + 6 && !wallBetween(this.pos.x, this.pos.z, x, z, this.pos.y + 2);
+  }
+
+  /** Çömelir: birazdan (x, z)'ye sıçrayacak. */
+  private startPound(x: number, z: number, wild: boolean) {
+    this.poundAt.set(x, 0, z);
+    this.wildAct = wild;
+    this.attackKind = 'pound';
+    this.setState('windup');
+    this.say('growl', 1.8);
+  }
+
+  /** Göğe fırlar: `rise` m tepeden geçip (x, z)'ye çakılacak yayı kurar. */
+  private launch(x: number, z: number, rise: number) {
+    const ty = this.game.world.heightAt(x, z);
+    const a = poundArc(x - this.pos.x, z - this.pos.z, ty - this.pos.y, rise, LEAP_G);
+    this.poundAt.set(x, ty, z);
+    this.vel.set(a.vx, a.vy, a.vz);
+    if (Math.hypot(a.vx, a.vz) > 0.5) this.yaw = Math.atan2(a.vx, a.vz);
+    const C = this.type.pounds?.cd ?? [9, 15];
+    this.poundCd = C[0] + Math.random() * (C[1] - C[0]);
+    this.airborne = false;
+    this.alt = 0;
+    this.leapHit = false;
+    this.attackKind = 'pound';
+    this.setState('leap');
+    this.pounding = true;
+    this.markT = 0;
+  }
+
+  /** Ara sahnede: buyrulan yere sıçrayıp çakılır. */
+  perform(x: number, z: number, rise: number) {
+    if (!this.alive || this.state === 'leap') return;
+    this.wildAct = true;
+    this.say('shriek', 2);
+    this.launch(x, z, rise);
+  }
+
+  /**
+   * Çakıldı: çevresindeki evler, yapılar ve ağaçlar kırılır, yer çatlar, taş toprak savrulur;
+   * yakındaki av ortadan kenara azalan bir darbe yer. `k` gücü ve alanı kısar.
+   */
+  private crash(game: Game, k = 1) {
+    const p = game.player;
+    const r = poundRadius(this.h) * k;
+    const { x, y, z } = this.pos;
+    const d = Math.hypot(p.pos.x - x, p.pos.z - z);
+    const dmg = (this.type.dmg + this.h) * CFG.giantPower.dmg;
+    const broke = game.demolition.rampage(x, z, r * 0.85, this.pos, 8);
+    game.rings.spawn(x, y, z, r * 1.5, 0xe0d4b8, 0.6);
+    // Ara sahnede görüntü kameraya, oyunda oyuncuya göre seçilir.
+    const eye = game.cinema.active ? game.camera.position : p.pos;
+    const e = Math.hypot(eye.x - x, eye.z - z);
+    if (e < 320) {
+      game.blasts.dustRing(x, z, this.radius, 9 + this.h * 0.6);
+      game.decals.add('crack', x, z, r * 1.7, 45);
+      v.set(x, y + 1, z);
+      game.smoke.burst(v, 12, 12, 2, 0xa39a86, r * 0.5, 1.5, 4 + this.h * 0.25, 1.7);
+      game.particles.burst(v, 46, 22, 1.2, 0x8c8272, r * 0.4, -10);
+      game.audio.stomp(Math.max(0.3, 1.5 * k * (1 - e / 340)));
+    }
+    game.shakeCam(Math.max(0, 1.3 * k - d / 110));
+    // Kopan taşlar avına doğru savrulur.
+    if (!p.dead && d < 80 && d > r * 0.5) {
+      v.set(x, y + 2, z);
+      game.boulders.spray(v, p.pos.x + p.vel.x * 0.5, p.pos.z + p.vel.z * 0.5, broke > 0 ? 9 : 4, 13, dmg * 0.12, game);
+    }
+    const hit = poundHit(d - (p.mode === 'titan' ? p.titan.def.radius : 0), p.pos.y - y, this.h);
+    if (hit > 0 && !p.dead) this.hurt(p, dmg * 1.25 * hit * k, this.pos, 22);
+  }
+
+  /** Avı uzaktayken: üstüne sıçrar, ağaç söküp fırlatır ya da yanındaki evi yumruklayıp molozunu savurur. */
+  private tryRampage(game: Game, dist: number, dy: number, armed: boolean) {
+    const T = this.type;
+    if (this.attackCd > 0 || this.scanT > 0 || (this.poundCd > 0 && this.throwCd > 0)) return false;
+    if (this.raid || this.form || T.colossal || T.shepherd || T.kind === 'dummy' || game.raid.active || game.trials.active) return false;
+    this.scanT = 0.25;
+    const p = game.player;
+    const { x, z } = this.pos;
+    const hands = armed && this.throwCd <= 0 && !T.crawl;
+    const tree = hands && !T.thrower && this.h >= RAMPAGE.hurl.minH ? game.world.nearestTree(x, z, this.h * 0.5 + 6) : null;
+    const house = hands ? game.world.housesNear(x, z, this.h * 0.5 + 2)[0] : undefined;
+    const tx = p.pos.x + p.vel.x * 0.9;
+    const tz = p.pos.z + p.vel.z * 0.9;
+    const move = pickMove({ h: this.h, dist, dy, pound: T.pounds?.reach ?? 0, poundReady: this.poundCd <= 0 && this.canLand(tx, tz), throwReady: hands, tree: tree !== null, house: house !== undefined });
+    if (!move) return false;
+    if (move === 'pound') {
+      this.startPound(tx, tz, false);
+      return true;
+    }
+    const C = move === 'hurl' ? RAMPAGE.hurl.cd : RAMPAGE.bash.cd;
+    this.throwCd = C[0] + Math.random() * (C[1] - C[0]);
+    if (move === 'hurl') this.tree = tree;
+    else this.poundAt.set((house!.minX + house!.maxX) / 2, 0, (house!.minZ + house!.maxZ) / 2);
+    this.attackKind = move;
+    this.setState('windup');
+    this.say('grunt', 1.8);
+    return true;
+  }
+
+  /** Boşta gezen anormal: yakınındaki bir evin ya da ağacın üstüne sıçrar. */
+  private wildSmash(game: Game, dist: number) {
+    const P = this.type.pounds;
+    if (!P?.wild || this.poundCd > 0) return false;
+    this.poundCd = 3;
+    if (dist > RAMPAGE.wild.seen || this.sits || game.raid.active || game.trials.active) return false;
+    const { x, z } = this.pos;
+    const R = RAMPAGE.wild.look;
+    const homes = game.world.housesNear(x, z, R).filter((b) => !b.town);
+    const b = homes[Math.floor(Math.random() * homes.length)];
+    const a = Math.random() * 6.28;
+    const t = b ? null : game.world.nearestTree(x + Math.sin(a) * 26, z + Math.cos(a) * 26, 30);
+    const tx = b ? (b.minX + b.maxX) / 2 : t?.x;
+    const tz = b ? (b.minZ + b.maxZ) / 2 : t?.z;
+    if (tx === undefined || tz === undefined || !this.canLand(tx, tz)) return false;
+    if (this.alt > 2) {
+      this.wildAct = true;
+      this.flyT = this.type.flies?.ground ?? 5;
+      this.say('shriek', 1.6);
+      this.launch(tx, tz, 6);
+    } else this.startPound(tx, tz, true);
+    return true;
   }
 
   // ---------------------------------------------------------------- kanca koparma
@@ -694,6 +846,17 @@ export class Giant {
     if (this.state === 'grab' && s !== 'grab') this.game.player.releaseGrab(this);
     // Kaldırdığı kaya, saldırısı kesilirse elinden düşer.
     if (this.state === 'windup' && s !== 'recover' && (this.attackKind === 'boulder' || this.attackKind === 'shard')) this.game.boulders.drop(this);
+    if (this.state === 'windup' && s !== 'recover' && this.attackKind === 'hurl') this.game.timber.drop(this);
+    // Sıçrayışı havada kesilen dev olduğu yerden düşer.
+    if (this.state === 'leap' && s !== 'leap' && s !== 'dead' && s !== 'held') {
+      const up = this.pos.y - this.game.world.heightAt(this.pos.x, this.pos.z);
+      if (up > 2) {
+        this.alt = up;
+        this.airborne = false;
+        this.fallV = 4;
+      }
+    }
+    if (s !== 'leap') this.pounding = false;
     // Ağaçtaki tırmanıcı sersemlerse ya da bacağı kesilirse tutunamaz, düşer.
     if (this.state === 'climb' && s !== 'climb' && s !== 'leap' && s !== 'dead') {
       this.vel.set(0, 0, 0);
@@ -1173,6 +1336,32 @@ export class Giant {
       if (along > -1.5 && along < this.h * 0.98 && side < this.radius + 2 && dy < 4) this.hurt(p, dmg * 1.25, this.pos, 10);
       return true;
     }
+    if (this.attackKind === 'pound') {
+      const P = this.type.pounds;
+      if (!P) return false;
+      v.set(this.pos.x, this.pos.y + 0.6, this.pos.z);
+      game.smoke.burst(v, 7, 8, 1.4, 0xa39a86, this.radius * 1.4, 1, 3, 1.5);
+      if (dist < 200) game.audio.stomp(0.7);
+      this.say('shriek', 1.8);
+      this.launch(this.poundAt.x, this.poundAt.z, P.rise);
+      return true;
+    }
+    if (this.attackKind === 'hurl') {
+      // Söktüğü ağacı avının birazdan olacağı yere fırlatır.
+      const lead = Math.min(1.4, dist / 60);
+      this.tree = null;
+      game.timber.hurl(this, p.pos.x + p.vel.x * lead * 0.7, p.pos.z + p.vel.z * lead * 0.7, dmg * 0.85);
+      return false;
+    }
+    if (this.attackKind === 'bash') {
+      // Yanındaki evi yumruklar: moloz avına doğru savrulur.
+      const { x, z } = this.poundAt;
+      game.demolition.rampage(x, z, 3, this.pos, 0);
+      v.set(x, this.pos.y + this.h * 0.4, z);
+      game.boulders.spray(v, p.pos.x + p.vel.x * 0.6, p.pos.z + p.vel.z * 0.6, 12, 12, dmg * 0.14, game);
+      if (dist < 200) game.audio.stomp(0.9);
+      return false;
+    }
     if (this.attackKind === 'throw') {
       // Kaya, oyuncunun birazdan olacağı yere atılır; düşeceği yer halkayla işaretlenir.
       this.handWorld(v);
@@ -1311,6 +1500,9 @@ export class Giant {
     if (this.attackCd > 0) this.attackCd -= dt;
     if (this.diveCd > 0) this.diveCd -= dt;
     if (this.leapCd > 0) this.leapCd -= dt;
+    if (this.poundCd > 0) this.poundCd -= dt;
+    if (this.throwCd > 0) this.throwCd -= dt;
+    if (this.scanT > 0) this.scanT -= dt;
     if (this.guardCd > 0) this.guardCd -= dt;
     if (this.chargeCd > 0) this.chargeCd -= dt;
     if (this.commandCd > 0) this.commandCd -= dt;
@@ -1429,6 +1621,7 @@ export class Giant {
           }
           break;
         }
+        if (this.wildSmash(game, dist)) break;
         this.wanderT -= dt;
         if (this.wanderT <= 0) {
           this.wanderT = 3 + Math.random() * 5;
@@ -1586,6 +1779,8 @@ export class Giant {
           this.say('growl', 1.4);
           break;
         }
+        // Yıkıp dökme: avı uzaktaysa üstüne çakılır, ağaç fırlatır ya da evin molozunu savurur.
+        if (this.tryRampage(game, dist, dy, armed)) break;
         // Taşçı uzaktan atar: menzile girince durur, çok yaklaşılırsa yumrukla karşılar.
         const holds = armed && this.type.thrower === true && dist > 36 && dist < 125;
         if (dist > reach * 0.7 && !holds) move = speed * CFG.giantPace.chase * (this.type.sprinter && p.mode === 'mounted' ? CFG.huntress.mountedChase : 1);
@@ -1612,17 +1807,33 @@ export class Giant {
       }
       case 'windup': {
         moveYaw = this.attackKind === 'smash' && this.raid ? Math.atan2(this.raid.x - this.pos.x, this.raid.z - this.pos.z) : Math.atan2(dx, dz);
+        if (this.attackKind === 'pound' || this.attackKind === 'bash') moveYaw = Math.atan2(this.poundAt.x - this.pos.x, this.poundAt.z - this.pos.z);
+        if (this.attackKind === 'hurl' && this.tree) {
+          const t = this.tree;
+          if (this.stateT < RAMPAGE.hurl.lift) moveYaw = Math.atan2(t.x - this.pos.x, t.z - this.pos.z);
+          else {
+            // Ağaç topraktan kopar, başının üstüne kalkar.
+            this.tree = null;
+            game.timber.grip(this, t, () => this.handsWorld(), () => this.yaw, this.h * 2.2);
+          }
+        }
         if (this.wallScene) {
           this.playWall(dt, game);
           moveYaw = this.wallScene.yaw;
         }
-        const wind = this.wallScene ? WALL_HIT : this.attackKind === 'power' ? (this.power?.kind === 'beam' ? 1.3 : 1.05) : this.attackKind === 'stomp' ? 1.2 : this.attackKind === 'throw' ? 1.05 : this.attackKind === 'grab' ? 0.9 : this.attackKind === 'bite' ? CFG.bite.windup : this.attackKind === 'kick' ? CFG.giantKick.windup : this.attackKind === 'smash' ? (this.raid?.siege ? 1.7 : 1.05) : this.attackKind === 'charge' ? 0.9 : this.attackKind === 'boulder' ? 1.8 : this.attackKind === 'shard' ? 1.4 : this.attackKind === 'command' ? 1.3 : this.attackKind === 'wallkick' ? CFG.colossus.windup : 0.75;
+        const wind = this.wallScene ? WALL_HIT : this.attackKind === 'power' ? (this.power?.kind === 'beam' ? 1.3 : 1.05) : this.attackKind === 'stomp' ? 1.2 : this.attackKind === 'throw' ? 1.05 : this.attackKind === 'pound' ? RAMPAGE.crouch : this.attackKind === 'hurl' ? RAMPAGE.hurl.wind : this.attackKind === 'bash' ? 0.9 : this.attackKind === 'grab' ? 0.9 : this.attackKind === 'bite' ? CFG.bite.windup : this.attackKind === 'kick' ? CFG.giantKick.windup : this.attackKind === 'smash' ? (this.raid?.siege ? 1.7 : 1.05) : this.attackKind === 'charge' ? 0.9 : this.attackKind === 'boulder' ? 1.8 : this.attackKind === 'shard' ? 1.4 : this.attackKind === 'command' ? 1.3 : this.attackKind === 'wallkick' ? CFG.colossus.windup : 0.75;
         // Kaya ezerken avucundan toz ve kırıntı dökülür.
         if (this.attackKind === 'shard' && this.stateT > 0.8 && Math.random() < 0.4) game.particles.burst(this.handsWorld(), 3, 6, 0.6, 0xa39a86, this.h * 0.04);
         if (this.attackKind === 'power') this.telegraph(game);
         if (this.stateT > wind) {
           this.attackCd = this.heavy ? 2.4 : 1.5;
+          const k = this.attackKind;
           if (!this.strike(game)) this.setState('recover');
+          // Yumruk, tekme ve ezme boşa gitse de değdiği evi ve ağacı kırar.
+          if (this.h >= RAMPAGE.bash.minH && (k === 'swipe' || k === 'kick' || k === 'stomp') && !this.ally) {
+            const f = k === 'stomp' ? 0 : this.h * 0.35;
+            game.demolition.rampage(this.pos.x + Math.sin(this.yaw) * f, this.pos.z + Math.cos(this.yaw) * f, this.h * 0.24, this.pos, 2);
+          }
         }
         break;
       }
@@ -1717,7 +1928,11 @@ export class Giant {
       }
       case 'recover':
         // Kükreyen dev kükreyişi bitene dek yerinde kalır.
-        if (this.stateT > 0.8 && this.roarT <= 0) this.setState('chase');
+        if (this.stateT > 0.8 && this.roarT <= 0) {
+          const wild = this.wildAct;
+          this.wildAct = false;
+          this.setState(wild ? 'wander' : 'chase');
+        }
         break;
       case 'stunned':
         if (this.stateT > this.stunDur) this.setState('chase');
@@ -1734,8 +1949,16 @@ export class Giant {
         }
         break;
       case 'leap': {
-        this.vel.y -= LEAP_G * dt;
+        this.vel.y -= LEAP_G * (this.pounding && this.vel.y < 0 ? RAMPAGE.plunge : 1) * dt;
         this.pos.addScaledVector(this.vel, dt);
+        if (this.pounding) {
+          // Çakılacağı yer kızıl halkalarla belli olur: kaçmak için birkaç saniye vardır.
+          this.markT -= dt;
+          if (this.markT <= 0) {
+            this.markT = 0.32;
+            game.rings.spawn(this.poundAt.x, this.poundAt.y + 0.4, this.poundAt.z, poundRadius(this.h), 0xff3b2f, 0.5);
+          }
+        }
         if (!this.leapHit && !p.dead) {
           v.set(this.pos.x, this.pos.y + this.h * 0.6, this.pos.z);
           if (v.distanceTo(p.pos) < this.h * 0.45 + 1.4) {
@@ -1746,6 +1969,12 @@ export class Giant {
         const gy = game.world.heightAt(this.pos.x, this.pos.z);
         if (this.pos.y <= gy && this.vel.y < 0) {
           this.pos.y = gy;
+          if (this.pounding) {
+            this.attackCd = 1.2;
+            this.crash(game);
+            this.setState('recover');
+            break;
+          }
           game.audio.stomp();
           game.rings.spawn(this.pos.x, gy, this.pos.z, this.h * 0.6 + 4, 0xd8cdb4, 0.5);
           this.attackCd = 1;
@@ -1830,7 +2059,17 @@ export class Giant {
         this.moving = true;
       }
       if (this.type.flies) this.fly(dt, game, dist);
-      if (this.state !== 'climb') this.pos.y = game.world.heightAt(this.pos.x, this.pos.z) + this.alt;
+      else if (this.alt > 0) {
+        this.fallV += LEAP_G * 1.5 * dt;
+        this.alt = Math.max(0, this.alt - this.fallV * dt);
+        if (this.alt === 0) {
+          this.fallV = 0;
+          game.audio.stomp(0.7);
+          game.shakeCam(Math.max(0, 0.6 - dist / 100));
+        }
+      }
+      // (Uçan dev bu arada çakılmak için sıçramış olabilir: o zaman yüksekliği yayı belirler.)
+      if (this.state !== 'climb' && (this.state as GiantState) !== 'leap') this.pos.y = game.world.heightAt(this.pos.x, this.pos.z) + this.alt;
     }
     // Devler şehre ve Taç Suru kasabalarına giremez; surlardan yalnızca kapılardan geçer.
     const r = Math.hypot(this.pos.x, this.pos.z);
@@ -1858,6 +2097,8 @@ export class Giant {
       this.trampleT = 0.25;
       const rushing = this.state === 'rush';
       game.demolition.smash(this.pos.x, this.pos.z, this.bodyR * (rushing ? 1.3 : 1.05), this.pos, rushing || this.h >= CFG.trample.structuresH, false);
+      // İri dev kovalarken önündeki ağaçları da devirir (tosladığı ağaç toslayanı yine durdurur).
+      if (!rushing && this.h >= RAMPAGE.treesH && (this.state === 'chase' || this.heavy) && !game.raid.active && !game.trials.active) game.timber.fellNear(this.pos.x, this.pos.z, this.radius + 2.6, this.pos, 2);
     }
     if (this.tether && this.alive) {
       this.napeWorld(v);
@@ -2259,6 +2500,7 @@ export class Giant {
     let armZL = 0;
     let jawOpen = 0;
     let tiltRate = 6;
+    let squat = 0;
     let jawRate = 0;
     // Kovalarken adımlar daha geniş, kollar daha çok sallanır.
     this.hopStep(dt, dy, dist);
@@ -2360,7 +2602,37 @@ export class Giant {
           lL = -0.15;
           lR = 0.55;
           jawOpen = 0.4;
-        } else if (this.attackKind === 'smash') {
+        } else if (this.attackKind === 'pound') {
+          // Sıçrama hazırlığı: derin çömelir, kolları geride gerilir, bakışı avında.
+          const u = Math.min(1, this.stateT / (RAMPAGE.crouch * 0.7));
+          lL = lR = -1.15 * u;
+          kneeR = 2.05 * u;
+          squat = u;
+          aL = aR = 0.95 * u;
+          tiltX = 0.5 * u;
+          headX = -0.45 * u;
+          jawOpen = 0.5;
+          tiltRate = 14;
+        } else if (this.attackKind === 'hurl') {
+          if (this.stateT < RAMPAGE.hurl.lift + 0.1) {
+            // Gövdeye sarılır, dizlerinden güç alır.
+            aL = aR = -1.2;
+            elbowL = elbowR = -0.5;
+            tiltX = 0.5;
+            squat = 0.45;
+            lL = lR = -0.5;
+            kneeR = 0.95;
+          } else {
+            // Ağacı başının üstüne kaldırır, geriye gerilir.
+            aL = aR = -2.9;
+            elbowL = elbowR = -0.45;
+            tiltX = -0.2;
+            headX = -0.15;
+            lL = -0.35;
+            lR = 0.3;
+            jawOpen = 0.7;
+          }
+        } else if (this.attackKind === 'smash' || this.attackKind === 'bash') {
           // Yıkma: iki kol başın üstünde birleşir, gövde geriye gerilir.
           aL = aR = -2.9;
           elbowL = elbowR = -0.5;
@@ -2411,7 +2683,21 @@ export class Giant {
       case 'recover':
         if (this.attackKind === 'swipe') aR = -0.5;
         tiltX = 0.2;
-        if (this.attackKind === 'boulder' && this.stateT < 0.5) {
+        if (this.attackKind === 'pound' && this.stateT < 0.65) {
+          // Çakıldı: iki yumruğu yerde, dizleri kırık, gövdesi öne çökmüş.
+          const u = 1 - Math.max(0, this.stateT - 0.3) / 0.35;
+          lL = -1.2 * u;
+          lR = -0.7 * u;
+          kneeR = 1.9 * u;
+          squat = 0.95 * u;
+          tiltX = 0.85 * u;
+          headX = -0.5 * u;
+          aL = aR = -1.05;
+          elbowL = elbowR = -0.15;
+          jawOpen = 0.8;
+          tiltRate = 22;
+        }
+        if ((this.attackKind === 'boulder' || this.attackKind === 'hurl') && this.stateT < 0.5) {
           // Fırlatışın ardı: kollar öne savrulmuş, gövde öne eğik.
           aL = aR = -1.0;
           tiltX = 0.45;
@@ -2424,7 +2710,7 @@ export class Giant {
           aL = -0.4;
           tiltX = 0.3;
         }
-        if (this.attackKind === 'smash' && this.stateT < 0.45) {
+        if ((this.attackKind === 'smash' || this.attackKind === 'bash') && this.stateT < 0.45) {
           // Kollar aşağı inmiş, gövde öne çökmüş: vuruşun ardı.
           aL = aR = -1.05;
           tiltX = 0.5;
@@ -2474,6 +2760,30 @@ export class Giant {
         aL = aR = -2.5;
         lL = lR = 0.6;
         tiltX = 0.5;
+        if (this.pounding) {
+          if (this.vel.y > 0) {
+            // Yükselirken gövdesi gerili, yumrukları başının üstünde, bacakları geride.
+            aL = aR = -2.95;
+            elbowL = elbowR = -0.35;
+            lL = 0.45;
+            lR = 0.1;
+            kneeR = 0.7;
+            tiltX = 0.12;
+            headX = -0.35;
+          } else {
+            // Düşerken dizlerini karnına çeker, iki yumruğunu aşağı indirir.
+            const u = Math.min(1, -this.vel.y / 34);
+            aL = aR = lerp(-2.95, -1.7, u);
+            elbowL = elbowR = -0.2;
+            lL = -1.05 * u;
+            lR = -0.6 * u;
+            kneeR = 1.6 * u;
+            tiltX = 0.55 * u;
+            headX = 0.15;
+            tiltRate = 12;
+          }
+          jawOpen = 1;
+        }
         break;
       case 'climb': {
         // Tırmanış: kollar yukarıda sırayla tutunur, bacaklar gövdeyi sarar, baş avına kalkık.
@@ -2593,7 +2903,7 @@ export class Giant {
         aL = aR = 0.55;
       }
     }
-    let kneeL: number | undefined = this.state === 'climb' ? 1.4 : undefined;
+    let kneeL: number | undefined = this.state === 'climb' ? 1.4 : squat > 0 || this.pounding ? kneeR : undefined;
     // İnsansı yürüyüş: savrulan bacağın dizi bükülür, öne giden kolun dirseği kapanır, gövde hıza göre öne eğilir.
     const roam = (this.state === 'wander' || this.state === 'chase') && !this.type.crawl && !this.type.erratic && this.blindT <= 0 && !this.sits && !intro && this.roarT <= 0;
     // Anormal ve kör devler ile atılan devin de bacakları aynı eğrileri izler; kolları kendi hâlindedir.
@@ -2749,6 +3059,8 @@ export class Giant {
       setTwist(b, twistY, swayZ + this.leanZ, k);
     }
     if (this.sitK > 0.01) b.tilt.position.y = (this.lyingDown ? -0.47 : -0.44) * this.sitK;
+    this.squatK = lerp(this.squatK, this.type.crawl ? 0 : squat, 1 - Math.exp(-dt * 16));
+    if (this.squatK > 0.02) b.tilt.position.y = -0.17 * this.squatK;
     if (this.hopN > 0) b.tilt.position.y = hopY;
     // Baş, gövdenin salınımını dengeler ve avına döner.
     b.head.rotation.z = lerp(b.head.rotation.z, gait ? -(b.tilt.rotation.z + b.chest.rotation.z) * 0.8 : 0, k);
@@ -2767,13 +3079,14 @@ export class Giant {
     const mad = this.state === 'windup' || this.state === 'rush' || this.state === 'leap' || this.state === 'grab' || this.roarT > 0 || this.commandT > 0 || this.introT > 0;
     setMood(b, hurt ? -1 : mad ? 1.3 : this.state === 'chase' ? Math.max(b.mood, 0.7) : b.mood, 1 - Math.exp(-dt * 8));
     if (b.wings.length) {
-      const up = this.alt > 1.2;
+      const up = this.alt > 1.2 || (this.pounding && this.vel.y > 0);
       this.wingT += dt * (this.airborne ? 8 : 2);
       setWings(b, up ? 1 : 0, Math.sin(this.wingT) * (this.airborne ? 0.9 : 0.15), 1 - Math.exp(-dt * 10));
     }
   }
 
   dispose(scene: THREE.Scene) {
+    if (this.game.timber.holds(this)) this.game.timber.drop(this);
     if (this.tether) {
       this.game.crystals.dropTether(this.tether);
       this.tether = null;

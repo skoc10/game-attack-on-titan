@@ -164,6 +164,8 @@ export const CFG = {
   },
   // `minH` m'den uzun devler yürürken yolundaki evleri ezip geçer; `structuresH` m'den uzunlar ve atılanlar kuleleri ve öbür yapıları da yıkar.
   trample: { minH: 8, structuresH: 15 },
+  // Gezgin Kanatlı Anormal: sur dışındaki oyuncunun ufkunda hep bir tane dolaşır (ilk doğuş ve ölünce yeniden doğuş, sn).
+  prowler: { first: 45, respawn: 130, dist: [170, 260] as [number, number], level: 3 },
   // Devlerin yaşam belirtileri: durup etrafına bakma (`look` sn, `lookChance` olasılık), ardından arkasına dönme (`around`).
   life: { look: [2.5, 5], lookChance: 0.4, around: 0.45 },
   // Tepinme: dev olduğu yerde 2-4 kez zıplar, her inişte yer sarsılır. `height` boyun katı, `time` bir sıçrayışın süresi,

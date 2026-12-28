@@ -12,8 +12,8 @@ const S = CFG.spawn;
 /** Bölgelere göre dev türlerinin doğma olasılıkları (her tabloda toplam 1). */
 export const SPAWN_TABLES: Record<'inner' | 'middle' | 'outer' | 'forest', [CommonKind, number][]> = {
   inner: [['normal', 0.5], ['jaw', 0.03], ['glutton', 0.04], ['abnormal', 0.03], ['runner', 0.09], ['leaper', 0.07], ['crawler', 0.06], ['screamer', 0.05], ['thrower', 0.04], ['pack', 0.06], ['longarm', 0.03]],
-  middle: [['normal', 0.1], ['jaw', 0.03], ['snapper', 0.03], ['flyer', 0.01], ['troll', 0.03], ['blind', 0.02], ['glutton', 0.03], ['hulk', 0.03], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.1], ['armored', 0.11], ['crawler', 0.07], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.06], ['brute', 0.05], ['longarm', 0.04], ['climber', 0.02]],
-  outer: [['normal', 0.05], ['blind', 0.04], ['glutton', 0.03], ['hulk', 0.04], ['abnormal', 0.04], ['jaw', 0.02], ['snapper', 0.03], ['flyer', 0.03], ['troll', 0.03], ['runner', 0.09], ['leaper', 0.09], ['armored', 0.1], ['crawler', 0.06], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.07], ['brute', 0.07], ['longarm', 0.06], ['climber', 0.03]],
+  middle: [['normal', 0.08], ['jaw', 0.03], ['snapper', 0.03], ['flyer', 0.03], ['troll', 0.03], ['blind', 0.02], ['glutton', 0.03], ['hulk', 0.03], ['abnormal', 0.04], ['runner', 0.11], ['leaper', 0.1], ['armored', 0.11], ['crawler', 0.07], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.06], ['brute', 0.05], ['longarm', 0.04], ['climber', 0.02]],
+  outer: [['normal', 0.05], ['blind', 0.04], ['glutton', 0.03], ['hulk', 0.04], ['abnormal', 0.05], ['jaw', 0.02], ['snapper', 0.03], ['flyer', 0.05], ['troll', 0.03], ['runner', 0.06], ['leaper', 0.09], ['armored', 0.1], ['crawler', 0.06], ['thrower', 0.07], ['screamer', 0.05], ['pack', 0.07], ['brute', 0.07], ['longarm', 0.06], ['climber', 0.03]],
   // Dev ağaçlar ormanı: gövdelere tırmananlar çoğunlukta.
   forest: [['climber', 0.34], ['pack', 0.14], ['normal', 0.1], ['troll', 0.04], ['runner', 0.1], ['leaper', 0.1], ['longarm', 0.1], ['brute', 0.08]],
 };
@@ -33,9 +33,9 @@ function pickKind(x: number, z: number, game: Game): CommonKind {
 
 /** Hangi surlar arasında hangi dönüşümcüler dolaşır: içte çevik formlar, dışta en ağırları. */
 const SHIFTER_ZONES: Record<number, FormId[]> = {
-  1: ['ofke', 'firtina', 'buz'],
+  1: ['ofke', 'firtina', 'buz', 'saf'],
   2: ['kaya', 'isin', 'buz', 'ofke', 'pence', 'kapan', 'kristal'],
-  3: ['zirve', 'kaya', 'isin', 'firtina', 'pence', 'kapan', 'kanat', 'kristal'],
+  3: ['zirve', 'kaya', 'isin', 'firtina', 'pence', 'kapan', 'kanat', 'trol', 'kristal'],
 };
 
 /** Sırayla doğan dev yıkıcılar. */
@@ -146,6 +146,37 @@ export class Spawner {
       return;
     }
     this.shepherdT = 5;
+  }
+
+  /** Gezgin Kanatlı Anormal: oyuncu sur dışındayken ufkunda dolaşır; avı yokken köyleri ve koruları kırıp döker. */
+  prowler: Giant | null = null;
+  private prowlerT: number = CFG.prowler.first;
+  private updateProwler(dt: number, game: Game) {
+    const C = CFG.prowler;
+    const w = this.prowler;
+    if (w && w.alive && !w.gone) return;
+    if (w) {
+      this.prowler = null;
+      this.prowlerT = C.respawn;
+    }
+    const p = game.player;
+    const zone = ringOf(p.pos.x, p.pos.z);
+    // Acemiyken ve ilk ovada karşına çıkmaz.
+    if (p.dead || p.inTown || zone < 1 || (zone === 1 && game.save.level < C.level)) return;
+    this.prowlerT -= dt;
+    if (this.prowlerT > 0) return;
+    this.prowlerT = 5;
+    for (let tries = 0; tries < 14; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = C.dist[0] + Math.random() * (C.dist[1] - C.dist[0]);
+      const x = p.pos.x + Math.sin(a) * d;
+      const z = p.pos.z + Math.cos(a) * d;
+      if (ringOf(x, z) !== zone || !spawnable(x, z, 60, 40)) continue;
+      const g = this.spawn('flyer', x, z, game);
+      this.prowler = g;
+      game.hud.toast(`${g.type.name} ufukta — göğe sıçrayıp üstüne çakılır; kızıl halkadan kaç, yere inince ensesine git`);
+      return;
+    }
   }
 
   /** Dev yıkıcı (Muazzam Dev, Ulu Dev, Dağ Devi): Kalkan Suru'nun ötesinde, sırayla, uzun aralıklarla doğar. */
@@ -273,6 +304,7 @@ export class Spawner {
     this.updateHuntress(dt, game);
     this.updateShepherd(dt, game);
     this.updateColossus(dt, game);
+    this.updateProwler(dt, game);
     this.updateShifters(dt, game);
     this.timer -= dt;
     if (this.timer > 0 || alive >= S.maxAlive) return;

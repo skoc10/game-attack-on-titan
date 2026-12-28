@@ -38,6 +38,7 @@ import { dreadShake } from './data/techniques';
 import { Trials } from './world/trials';
 import { skillPointsFor } from './data/skills';
 import { Demolition } from './world/demolish';
+import { Timber } from './world/timber';
 import { tickWind } from './core/wind';
 import { clamp, lerp } from './core/rng';
 import { World } from './world/world';
@@ -135,6 +136,7 @@ export class Game {
   readonly blood: Bloodline;
   /** Dev tekmesiyle yıkılan evler ve molozları. */
   readonly demolition: Demolition;
+  readonly timber: Timber;
   readonly grass: Grass;
   private readonly sun: THREE.DirectionalLight;
   private skyTime = 0;
@@ -291,6 +293,7 @@ export class Game {
     this.remains = new Remains(this);
     this.flares = new Flares(this);
     this.demolition = new Demolition(this);
+    this.timber = new Timber(this);
     this.grass = new Grass(this.scene, this.world, lowPower);
     this.quests = new QuestLog(this);
     this.story = new Story(this);
@@ -1281,6 +1284,7 @@ export class Game {
     this.footprints.update(sdt);
     this.remains.update(sdt);
     this.demolition.update(sdt);
+    this.timber.update(sdt);
     if (!frozen) this.crates.update(sdt, this.player.pos.x, this.player.pos.z);
     this.stations.update(sdt, this);
     const gasRatio = this.player.gas / this.player.maxGas;

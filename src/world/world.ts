@@ -23,6 +23,24 @@ export interface CollideOpts {
   buildings: boolean;
 }
 
+/** Devrilen ağacın yerine dikilebilmesi için saklanan kaydı. */
+export interface Felled {
+  tree: Tree;
+  mesh: THREE.InstancedMesh;
+  matrix: THREE.Matrix4;
+}
+
+/** Ağın bir parçasının köşe yüksekliklerini saklar; dönen iş onları geri koyar. */
+function sliceY(mesh: THREE.Mesh, start: number, count: number) {
+  const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+  const ys = new Float32Array(count);
+  for (let i = 0; i < count; i++) ys[i] = pos.getY(start + i);
+  return () => {
+    for (let i = 0; i < count; i++) pos.setY(start + i, ys[i]);
+    pos.needsUpdate = true;
+  };
+}
+
 /** Statik dünya: görseller + çarpışma sorguları + kanca hedefleri. */
 export class World {
   readonly trees: Tree[];
@@ -49,6 +67,8 @@ export class World {
   private readonly pieceGrid = new Map<number, LandmarkPiece[]>();
   /** Evlerin birleşik ağlardaki yerleri (yıkılınca biçimleri değiştirilir). */
   private readonly pieces: Map<Building, HousePiece>;
+  /** Yıkık yerler: ne zamandır yıkık oldukları ve eski hâline döndüren iş. */
+  private readonly scars: { x: number; z: number; r: number; t: number; undo: () => void }[] = [];
   /** Kenar ormanının parçaları (uzaktakiler gizlenir). */
   private readonly edgeMeshes: THREE.InstancedMesh[];
   private readonly forestMeshes: THREE.InstancedMesh[];
@@ -183,6 +203,29 @@ export class World {
     return true;
   }
 
+  /** Ağacı söker ama yerine yeniden dikilebilsin diye çizim kaydını saklar. */
+  fell(t: Tree): Felled | null {
+    if (!t.mesh || t.slot === undefined) return null;
+    const mesh = t.mesh;
+    const matrix = new THREE.Matrix4();
+    mesh.getMatrixAt(t.slot, matrix);
+    return this.uproot(t) ? { tree: t, mesh, matrix } : null;
+  }
+
+  /** Devrilen ağaç yerinde yeniden biter. */
+  replant(f: Felled) {
+    const t = f.tree;
+    if (t.mesh || t.slot === undefined) return;
+    t.mesh = f.mesh;
+    f.mesh.setMatrixAt(t.slot, f.matrix);
+    f.mesh.instanceMatrix.needsUpdate = true;
+    const k = key(Math.floor(t.x / CELL), Math.floor(t.z / CELL));
+    let cell = this.treeGrid.get(k);
+    if (!cell) this.treeGrid.set(k, (cell = []));
+    cell.push(t);
+    this.trees.push(t);
+  }
+
   private areaBlocked(minX: number, maxX: number, minZ: number, maxZ: number, margin: number) {
     const reach = margin + 10;
     for (let cx = Math.floor((minX - reach) / CELL); cx <= Math.floor((maxX + reach) / CELL); cx++) {
@@ -233,6 +276,13 @@ export class World {
     const pc = this.pieces.get(b);
     if (!pc || b.wrecked) return false;
     b.wrecked = true;
+    const { roofH, eave, top } = b;
+    const heights = [sliceY(pc.walls, pc.wallStart, pc.wallCount), pc.roof ? sliceY(pc.roof, pc.roofStart, pc.roofCount) : null];
+    this.scar((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 30, () => {
+      heights[0]!();
+      heights[1]?.();
+      Object.assign(b, { roofH, eave, top, wrecked: false });
+    });
     const stub = 2 + Math.random() * 1.8;
     const jag = (x: number, z: number) => {
       const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
@@ -262,10 +312,13 @@ export class World {
    */
   wreckArea(x: number, z: number, r: number) {
     const hit: Building[] = [];
+    const undo: (() => void)[] = [];
     for (const b of this.buildingsIn(x, z, r)) {
       // Çok uzun yapılar (su kemerinin köprüsü) tek darbeyle bütünüyle çökmez.
       if (!this.landmarkSolids.has(b) || b.wrecked || Math.max(b.maxX - b.minX, b.maxZ - b.minZ) > 60) continue;
-      hit.push({ ...b });
+      const was = { ...b };
+      hit.push(was);
+      undo.push(() => Object.assign(b, was, { wrecked: false }));
       b.wrecked = true;
       b.eave = b.base;
       b.roofH = 0;
@@ -283,6 +336,11 @@ export class World {
         for (const p of cell) {
           if (p.wrecked || !p.mesh || !inside(p)) continue;
           p.wrecked = true;
+          const back = sliceY(p.mesh, p.start, p.count);
+          undo.push(() => {
+            back();
+            p.wrecked = false;
+          });
           const g = heightAt(p.x, p.z) - 1;
           const stub = 1.5 + Math.random() * 3;
           const pos = p.mesh.geometry.attributes.position as THREE.BufferAttribute;
@@ -299,10 +357,34 @@ export class World {
     for (const a of dirty) a.needsUpdate = true;
     if (hit.length > 0) {
       for (const rt of this.rotors) {
-        if (rt.visible && Math.hypot(rt.position.x - x, rt.position.z - z) < r + 10) rt.visible = false;
+        if (!rt.visible || Math.hypot(rt.position.x - x, rt.position.z - z) >= r + 10) continue;
+        rt.visible = false;
+        undo.push(() => (rt.visible = true));
       }
     }
+    if (undo.length > 0) this.scar(x, z, r + 25, () => undo.forEach((f) => f()));
     return hit;
+  }
+
+  private scar(x: number, z: number, r: number, undo: () => void) {
+    this.scars.push({ x, z, r, t: 0, undo });
+  }
+
+  /**
+   * Köylüler dönüp onarır: `age` saniyedir yıkık duran ve (x, z)'ye `far` metreden uzak evlerle yapılar
+   * eski hâline gelir. Onarılan yerleri ve molozlarının yayıldığı yarıçapı döner.
+   */
+  mend(dt: number, x: number, z: number, age: number, far: number) {
+    const done: { x: number; z: number; r: number }[] = [];
+    for (let i = this.scars.length - 1; i >= 0; i--) {
+      const s = this.scars[i];
+      s.t += dt;
+      if (s.t < age || Math.hypot(s.x - x, s.z - z) < far) continue;
+      s.undo();
+      this.scars.splice(i, 1);
+      done.push(s);
+    }
+    return done;
   }
 
   /** (x, z)'ye `r` metreden yakın bütün katı kutular. */
