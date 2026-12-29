@@ -1247,7 +1247,7 @@ export class Game {
       this.inventory.setOpen(false);
       this.skillTree.keys();
     } else if (this.inventory.open || inp.pressed('KeyI') || inp.pressed('KeyH')) {
-      // Çanta açıkken Esc ve rakamlar çantaya gider; oyuncu yürümeye devam eder.
+      // Envanter açıkken Esc ve rakamlar şeride gider; oyuncu yürümeye devam eder.
       this.inventory.keys();
     } else if (inp.pressed('KeyP') || inp.pressed('Escape')) {
       inp.endFrame();

@@ -15,7 +15,7 @@ export interface ShopItem {
 /** Levazımcının tezgâhı: av puanıyla alınır. */
 export const SHOP: ShopItem[] = [
   { id: 'spear', name: 'Patlar mızrak ×2', desc: 'Zırhı deler, devi yere serer', price: 45 },
-  { id: 'medic', name: 'Sargı', desc: 'Çantaya girer, H ile canın %60’ını doldurur', price: 25 },
+  { id: 'medic', name: 'Sargı', desc: 'Envantere girer, H ile canın %60’ını doldurur', price: 25 },
   { id: 'blade', name: 'Kılıç takımı', desc: 'Üç kılıcı da yeniler', price: 15 },
   { id: 'knife', name: 'Fırlatma bıçağı ×3', desc: 'Göze gelirse dev kör olur', price: 20 },
   { id: 'map', name: 'Hazine haritası', desc: 'Gömülü bir sandığın yerini gösterir; sandıktan 3 ganimet çıkar', price: 140 },

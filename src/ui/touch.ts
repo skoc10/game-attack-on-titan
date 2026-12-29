@@ -1,6 +1,5 @@
 import type { Game } from '../game';
 import { CFG } from '../data/config';
-import { TITAN_IDS } from '../data/titans';
 import { SLOT_CODE, stickVector, touchLayout, type Slot, type TouchBtn } from '../systems/touchLayout';
 
 /**
@@ -229,7 +228,7 @@ export class TouchControls {
       grabbed: p.grabbedBy !== null,
       cocoon: g.cocoon.active,
       canTransform: m.canTransform(),
-      formChoices: TITAN_IDS.filter((id) => m.needles[id] > 0 && id !== m.innate).length + (m.innate ? 1 : 0),
+      formChoices: m.options().length,
       interact: p.interactKind(),
       hooked: p.grapple.active,
       aimHook: g.aim !== null,

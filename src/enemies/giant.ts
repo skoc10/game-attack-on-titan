@@ -19,7 +19,7 @@ import { FORM_TRAITS, rollSize } from '../data/formTraits';
 import { rollRare } from '../data/rareSkins';
 import { WALL_HIT, wallPose } from '../systems/wallScene';
 import { armDrop, standGap, wallCrumbs, wallFront, type WallFront } from '../world/wallFront';
-import { ignoresTitan } from './giantTypes';
+import { ignoresTitan, isColossus } from './giantTypes';
 import { buildLongBones, type LongBones } from './longBones';
 import { gaitPose, HOP_LAND, hopPose, noise1, runAmount, stepIndex, strideLength, type GaitPose } from '../systems/gait';
 
@@ -1658,6 +1658,8 @@ export class Giant {
     let moveYaw = this.yaw;
     this.moving = false;
     const armed = this.armlessT <= 0;
+    // Suru yıkmaya gelen dev yıkıcı, el uzatamadığı (havadaki ya da surun üstündeki) avla uğraşmaz: işine döner.
+    const beyond = !!this.raid?.siege && isColossus(this.type) && !titan && dy >= 8;
     // İşaret fişeği: av yakında değilse dev fişeğin yandığı yere yürür ve orada dolanır.
     const lured = this.lureT > 0 && (this.state === 'wander' || this.state === 'chase') && dist > CFG.flare.notice;
     if (lured) {
@@ -1685,7 +1687,7 @@ export class Giant {
             break;
           }
           // `focus`: hedefine kilitlenmiş dev avı ancak dibine gelince fark eder.
-          if (targetable && !(R.focus && R.siege) && dist < (blind ? this.blindSense : R.focus ? this.h * 1.2 + 10 : this.type.aggro * 0.45 * p.sightMult) && this.eyesOn(dt, dx, dz)) {
+          if (targetable && !beyond && !(R.focus && R.siege) && dist < (blind ? this.blindSense : R.focus ? this.h * 1.2 + 10 : this.type.aggro * 0.45 * p.sightMult) && this.eyesOn(dt, dx, dz)) {
             this.setState('chase');
             this.say(this.type.kind === 'boss' ? 'growl' : this.voice, this.type.kind === 'boss' ? 2.5 : 1.2);
           }
@@ -1769,7 +1771,7 @@ export class Giant {
         }
         const leashed = this.home !== null && Math.hypot(p.pos.x - this.home.x, p.pos.z - this.home.z) > this.type.aggro * 1.3;
         // Baskındaki dev uzaklaşan avın peşine düşmez, hedefine döner.
-        const raidBack = this.raid !== null && ((this.raid.focus && this.raid.siege) || dist > (this.raid.focus ? this.h * 1.6 + 16 : this.type.aggro * 0.6));
+        const raidBack = this.raid !== null && (beyond || (this.raid.focus && this.raid.siege) || dist > (this.raid.focus ? this.h * 1.6 + 16 : this.type.aggro * 0.6));
         if (!targetable || (!commanded && (dist > this.type.aggro * 1.7 * p.sightMult || leashed || raidBack))) {
           this.setState('wander');
           break;
@@ -1878,7 +1880,7 @@ export class Giant {
           this.attackKind = 'throw';
           this.setState('windup');
           this.say('grunt');
-        } else if (armed && dist < reach && dy < (this.type.colossal && !titan ? 8 : this.h * 1.2) && this.attackCd <= 0) {
+        } else if (armed && dist < reach && dy < (isColossus(this.type) && !titan ? 8 : this.h * 1.2) && this.attackCd <= 0) {
           // Dev yıkıcı, havadaki avcıya elini kaldırmaz: yalnızca yerdekini ezer ve tekmeler.
           if (this.heavy) this.attackKind = titan || dy < 8 ? (Math.random() < 0.35 ? 'kick' : 'stomp') : 'swipe';
           else this.attackKind = pickMelee({ crawl: !!this.type.crawl, titan, low: dy < this.h * 0.5, grabChance: this.grabChance, grabRoll: Math.random(), biteRoll: Math.random(), kickRoll: Math.random() });
@@ -3040,7 +3042,7 @@ export class Giant {
     // Anormal ve kör devler ile atılan devin de bacakları aynı eğrileri izler; kolları kendi hâlindedir.
     const strides =
       (this.alt < 1.2 && (this.state === 'wander' || this.state === 'chase') && (this.moving || this.turning) && !this.type.crawl && !this.sits && !intro && this.roarT <= 0 && this.hopN <= 0) || (this.state === 'rush' && !this.type.crawl);
-    this.reachW = lerp(this.reachW, this.state === 'chase' && dist < this.h * 2.4 && !this.type.colossal ? 1 : 0, 1 - Math.exp(-dt * 3));
+    this.reachW = lerp(this.reachW, this.state === 'chase' && dist < this.h * 2.4 && !isColossus(this.type) ? 1 : 0, 1 - Math.exp(-dt * 3));
     if (roam && this.hopN > 0) {
       // Tepinme: çömelir, kollarını savurup sıçrar, inince dizleriyle karşılar.
       const hp = hopPose(this.hopT);

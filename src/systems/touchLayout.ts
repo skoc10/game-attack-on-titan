@@ -37,7 +37,7 @@ export interface TouchCtx {
   grabbed: boolean;
   cocoon: boolean;
   canTransform: boolean;
-  /** Dönüşülebilecek form sayısı (iğne türleri + kendi formu). */
+  /** Dönüşülebilecek form sayısı (iğneler, kendi formu ve yiyerek kazanılanlar). */
   formChoices: number;
   interact: Interact;
   /** Kanca takılı. */
@@ -130,7 +130,7 @@ export function touchLayout(c: TouchCtx): Partial<Record<Slot, TouchBtn>> {
   if (c.interact) out.r3 = { label: INTERACT[c.interact], sub: '', off: false };
   if (c.canTransform) out.o1 = { label: 'DÖNÜŞ', sub: '', off: false };
   if (c.mode === 'foot') out.o2 = { label: 'AT', sub: 'çağır', off: false };
-  if (c.formChoices > 1) out.o4 = { label: 'İĞNE', sub: 'değiştir', off: false };
+  if (c.formChoices > 1) out.o4 = { label: 'ÇARK', sub: 'dev seç', off: false };
   if (c.sargi > 0) out.o5 = { label: 'SARGI', sub: `×${c.sargi}`, off: false };
   return out;
 }
@@ -150,10 +150,10 @@ export function stickVector(dx: number, dy: number, radius: number, dead: number
 const TOUCH_WORDS: [RegExp, string][] = [
   [/\(F ile çağır, E ile bin\)/g, '(AT tuşuyla çağır, BİN tuşuyla bin)'],
   [/\(T\)/g, '(DÖNÜŞ)'],
-  [/\bTab ile\b/g, 'İĞNE tuşuyla'],
+  [/\bTab ile\b/g, 'ÇARK tuşuyla'],
   [/\bQ ile\b/g, 'MIZRAK tuşuyla'],
   [/\bH ile\b/g, 'SARGI tuşuyla'],
-  [/\bI ile\b/g, 'ÇANTA tuşuyla'],
+  [/\bI ile\b/g, 'ENVANTER tuşuyla'],
   [/\bEsc ile\b/g, '❚❚ tuşuyla'],
   [/\(sol tık\)/gi, '(KES tuşu)'],
 ];

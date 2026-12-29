@@ -314,7 +314,7 @@ export class TitanForm {
     const g = this.game;
     const s = g.save.fused;
     if (carriedOf(s, this.def.id).length === 0) {
-      g.hud.toast('Aktarılmış güç yok — insanken Tab ile çarkı aç, bir devi bu devin üstüne sürükle');
+      g.hud.toast('Aktarılmış güç yok — insan formunda Tab ile çarkı aç, bir devi bu devin üstüne sürükle');
       return;
     }
     const next = to ?? nextSet(s, this.def.id, this.setId);

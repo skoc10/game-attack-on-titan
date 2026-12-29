@@ -12,6 +12,7 @@ import { powerPoints } from '../systems/mastery';
 import { swordBars } from '../systems/swords';
 import { ITEM_ICON, LOOT_ICON } from './itemIcons';
 import { wheelRing } from './formWheel';
+import { isColossus } from '../enemies/giantTypes';
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -510,7 +511,7 @@ export class Hud {
     if (boss) {
       this.text('bossName', boss.type.name.toLocaleUpperCase('tr'));
       this.width('boss', boss.hp / boss.maxHp);
-      this.text('bossHint', boss.state === 'downed' ? 'YERDE — ENSESİNE VUR!' : boss.tag === 'huntress' ? 'Atla kaç, ağaçlara kanca at; bacaklarını kes ya da ensesine üç temiz kesik vur' : boss.tag === 'coban' ? 'Uzaktan kaya atar: düşeceği halkadan kaç, parça yağmuruna karşı yana koş; bacaklarına dört kesik, sonra enseye üç' : boss.tag === 'koc' ? 'Metal zırhlı: bacaklarına dört kesik, patlar mızrak ya da top — yere düşünce ensesine üç kesik' : boss.form ? 'Dönüşümcü: ensesine iki temiz kesik ya da dev gücüyle vur — düşerse iğnesi senin' : boss.long ? 'Kaburgalarının arasından içine gir: ortada asılı Buz Yürek’e vur' : boss.type.colossal ? 'Ayaklarının dibi yakar: kancayla sırtına çık, ensesine vur' : 'Zırhlı: bacaklarını kes ya da Taş Yumruk kullan');
+      this.text('bossHint', boss.state === 'downed' ? 'YERDE — ENSESİNE VUR!' : boss.tag === 'huntress' ? 'Atla kaç, ağaçlara kanca at; bacaklarını kes ya da ensesine üç temiz kesik vur' : boss.tag === 'coban' ? 'Uzaktan kaya atar: düşeceği halkadan kaç, parça yağmuruna karşı yana koş; bacaklarına dört kesik, sonra enseye üç' : boss.tag === 'koc' ? 'Metal zırhlı: bacaklarına dört kesik, patlar mızrak ya da top — yere düşünce ensesine üç kesik' : boss.form ? 'Dönüşümcü: ensesine iki temiz kesik ya da dev gücüyle vur — düşerse iğnesi senin' : boss.long ? 'Kaburgalarının arasından içine gir: ortada asılı Buz Yürek’e vur' : boss.type.colossal ? 'Ayaklarının dibi yakar: kancayla sırtına çık, ensesine vur' : isColossus(boss.type) ? 'Suru döver: kancayla sırtına çık, ensesine vur' : 'Zırhlı: bacaklarını kes ya da Taş Yumruk kullan');
     }
   }
 }

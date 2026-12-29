@@ -2700,7 +2700,7 @@ body.pageOpen #hud .tech {
     transform: translateY(60px) scale(0.6);
   }
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-height: 480px) {
   #hud .slot {
     width: 44px;
     height: 54px;
@@ -2722,10 +2722,22 @@ body.pageOpen #hud .tech {
     padding: 10px 6px;
   }
 }
+/* Dokunmatikte şerit çubukla tuşların arasında, ekranın altında durur. */
 body.touch #hud .itemBar {
-  bottom: auto;
-  top: 84px;
+  left: 47%;
+  bottom: 8px;
 }
-body.touch #hud .itemKeys kbd {
+body.touch #hud .itemKeys,
+body.touch #hud .itemInfo em {
+  display: none;
+}
+body.touch #hud .itemInfo {
+  max-width: 420px;
+  font-size: 12px;
+}
+/* Dev formunda güçler zaten sağdaki tuşlarda yazar: ortada yalnızca durumlar ve aktarılmış güçler kalır. */
+body.touch #hud.titanOn .titanInfo > span:not(.sets):has(> kbd),
+body.touch #hud.titanOn .needles,
+body.touch #hud.titanOn .trialBtn {
   display: none;
 }

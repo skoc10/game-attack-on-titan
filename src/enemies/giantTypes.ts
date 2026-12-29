@@ -101,6 +101,9 @@ export interface GiantType {
   crystal?: { tether: number };
 }
 
+/** Muazzam Dev ve öbür dev yıkıcılar (baskındaki yıkıcı da): havadaki avcıya el uzatmazlar. */
+export const isColossus = (t: Pick<GiantType, 'colossal' | 'asForm'>) => t.colossal !== undefined || t.asForm === 'muazzam';
+
 export const GIANT_TYPES: Record<CommonKind, GiantType> = {
   normal: {
     kind: 'normal',

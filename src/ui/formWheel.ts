@@ -172,7 +172,7 @@ export class FormWheel {
     this.got = { id: to, until: performance.now() + 1100 };
     g.audio.levelUp();
     g.hud.flash(hex(a.color), 0.28, 0.5);
-    g.hud.toast(`GÜÇ AKTARILDI: ${a.name} → ${b.name}. Bu deve dönüşünce Tab ile güçler arasında geç`);
+    g.hud.toast(`GÜÇ AKTARILDI: ${a.name} → ${b.name}. Bu deve dönüşünce ${g.input.touch ? 'güç adına dokunarak' : 'Tab ile'} güçler arasında geç`);
     if (r.dropped) g.hud.toast(`${b.name} en çok üç güç taşır — ${FORMS[r.dropped].name} gücü bırakıldı`);
   }
 
