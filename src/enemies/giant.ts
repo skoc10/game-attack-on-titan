@@ -1271,7 +1271,7 @@ export class Giant {
   }
 
   /** Göğsün, vurana bakan yüzeyindeki nokta (engel kıvılcımları için). */
-  private chestWorld(out: THREE.Vector3, from: THREE.Vector3) {
+  chestWorld(out: THREE.Vector3, from: THREE.Vector3) {
     const dx = from.x - this.pos.x;
     const dz = from.z - this.pos.z;
     const l = Math.hypot(dx, dz) || 1;

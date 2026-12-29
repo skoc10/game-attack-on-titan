@@ -45,6 +45,9 @@ import { World } from './world/world';
 import { crateColor, Crates, type Crate } from './world/crates';
 import { Spawner } from './world/spawner';
 import { Stations } from './world/stations';
+import { Armory } from './world/armory';
+import { Knives } from './world/knives';
+import { Treasure } from './world/treasure';
 import { TITAN_IDS, TITANS, type TitanId } from './data/titans';
 import { Grass } from './world/grass';
 import { tickWater } from './core/water';
@@ -115,6 +118,9 @@ export class Game {
   readonly horse: Horse;
   readonly crates: Crates;
   readonly stations: Stations;
+  readonly armory: Armory;
+  readonly knives: Knives;
+  readonly treasure: Treasure;
   /** Yapılardaki doğuş noktaları. */
   readonly camps: Camps;
   /** Köylerde dolaşan köylüler. */
@@ -278,6 +284,8 @@ export class Game {
     this.horse = new Horse(this, CFG.player.spawn.x + 4, CFG.player.spawn.z + 2);
     this.crates = new Crates(this.scene, this.world.villages);
     this.stations = new Stations(this.scene, this.world);
+    this.armory = new Armory(this.scene, this.world);
+    this.knives = new Knives(this.scene);
     this.camps = new Camps(this);
     this.blood = new Bloodline(this);
     this.skillTree = new SkillTree(this);
@@ -308,6 +316,7 @@ export class Game {
     this.march = new March(this);
     this.trials = new Trials(this);
     this.breaker = new Breaker(this);
+    this.treasure = new Treasure(this);
     this.menu = new Menu(this);
     this.touch = new TouchControls(this, document.getElementById('hud')!, canvas);
     this.input.onTouchChange = () => {
@@ -490,9 +499,9 @@ export class Game {
     storeSave(this.save);
   }
 
-  /** Fareyle tıklanan bir sayfa (özellikler, baskınlar, beceriler, dev çarkı, çanta, konuşma) açık mı. */
+  /** Fareyle tıklanan bir sayfa (özellikler, baskınlar, beceriler, dev çarkı, konuşma) açık mı. Envanter şeridi fareyi bırakmaz. */
   get pageOpen() {
-    return this.inventory.open || this.techPage.open || this.trials.open || this.skillTree.open || this.powerPage.open || this.wheel.open || this.npcs.open !== null || this.march.talking;
+    return this.techPage.open || this.trials.open || this.skillTree.open || this.powerPage.open || this.wheel.open || this.npcs.open !== null || this.march.talking;
   }
 
   private pageWas = false;
@@ -900,10 +909,13 @@ export class Game {
       this.grantCoins(CFG.crate.coins);
       this.hud.toast(`Ganimet: +${CFG.crate.coins} av puanı`);
     } else {
-      p.blades = p.maxBlades;
+      p.fillSwords();
       p.ammo = CFG.rifle.ammo;
-      this.hud.toast('Yeni kılıçlar ve mermi alındı');
+      this.inventory.giveKnives(2);
+      this.hud.toast('Üç yeni kılıç ve mermi alındı');
     }
+    // Her sandığın dibinden, küçük bir şansla, hazine haritası çıkar.
+    if (Math.random() < CFG.treasure.mapChance) this.inventory.giveMap();
     this.npcs.emit({ type: 'crate', content: c.content });
     target.set(c.x, c.y + 1, c.z);
     this.particles.burst(target, 30, 8, 1, color, 1, 4);
@@ -1138,6 +1150,7 @@ export class Game {
       return;
     }
     // Kamera: tekerlek sağa/sola çevirir (Shift ile yukarı/aşağı), orta tuşla sürükleme ve ok tuşları da çalışır.
+    if (this.inventory.scroll(inp.wheelYaw)) inp.wheelYaw = 0; // envanter açıkken tekerlek eşya seçer
     this.yawPending += inp.wheelYaw;
     this.pitchPending += inp.wheelPitch;
     inp.wheelYaw = 0;
@@ -1288,6 +1301,9 @@ export class Game {
     this.timber.update(sdt);
     if (!frozen) this.crates.update(sdt, this.player.pos.x, this.player.pos.z);
     this.stations.update(sdt, this);
+    this.armory.update(sdt);
+    this.knives.update(sdt, this);
+    this.treasure.update(sdt);
     const gasRatio = this.player.gas / this.player.maxGas;
     if (gasRatio < CFG.gas.lowRatio && !this.lowGasWarned && this.player.mode !== 'titan') {
       this.lowGasWarned = true;

@@ -55,7 +55,7 @@ export class TouchControls {
       <div class="stick"><i></i></div>
       <div class="tbtns">${SLOT_IDS.map((id) => `<button class="tb ${id}" data-slot="${id}"><b></b><small></small></button>`).join('')}</div>
       <div class="ttop">
-        <button class="tb mini" data-code="KeyI"><b>ÇANTA</b></button>
+        <button class="tb mini" data-code="KeyI"><b>ENVANTER</b></button>
         <button class="tb mini" data-act="pause"><b>❚❚</b></button>
       </div>
       <div class="rotate"><b>⟲</b>Oynamak için cihazı yatay çevir</div>`;

@@ -2,37 +2,50 @@ import type { Game } from '../game';
 import { CFG } from '../data/config';
 import { hex, TITAN_IDS, TITANS } from '../data/titans';
 import { storeSave } from '../core/save';
-import { addSargi, gainGear, gainHood, takeSargi, toggleHood, toggleGear } from '../systems/inventory';
+import { addItem, addSargi, gainGear, gainHood, takeSargi, toggleHood, toggleGear } from '../systems/inventory';
+import { swordBars } from '../systems/swords';
 
-export interface InvRow {
+/** Envanterdeki eşyalar; alttaki şeritte bu sırayla durur ve 1–8 tuşlarına denk gelir. */
+export type ItemId = 'sword' | 'knife' | 'medic' | 'map' | 'flare' | 'hood' | 'glasses' | 'scarf';
+export const ITEMS: ItemId[] = ['sword', 'knife', 'medic', 'map', 'flare', 'hood', 'glasses', 'scarf'];
+
+export interface InvSlot {
+  id: ItemId;
   key: string;
   name: string;
-  sub: string;
-  /** Sağdaki durum yazısı (giyili, ×2 …). */
+  /** Köşedeki sayı ya da durum (×3, GİYİLİ …). */
   tag: string;
+  /** Eşya yok. */
   off: boolean;
-  color: string;
-  /** Satırın bölümü: giyilenler ya da kullanılanlar. */
-  section: 'Kıyafetler' | 'Eşyalar';
-  /** Tıklanınca ne olur (TAK, ÇIKAR, KULLAN); eşya yoksa boş. */
-  action: string;
+  sel: boolean;
+  /** Takılı ya da kullanımda. */
+  on: boolean;
+  /** Kılıçların doluluğu (yalnızca kılıç gözünde). */
+  bars?: number[];
 }
 
 export interface InvView {
-  rows: InvRow[];
-  /** Kullanılamayan, yalnızca gösterilen eşyalar. */
+  slots: InvSlot[];
+  /** Seçili eşyanın adı, açıklaması ve tıklayınca ne olacağı. */
+  title: string;
+  text: string;
+  act: string;
+  /** Yalnızca gösterilen eşyalar. */
   gear: { name: string; value: string; color: string }[];
 }
 
 /**
- * Çanta: `I` ile açılır. Açıkken oyun sürer, oyuncu yürüyebilir; rakam tuşları eşyaları kullanır.
+ * Envanter modu: `I` ile açılır, eşyalar ekranın altında bir şerit olarak dizilir. Açıkken oyun sürer:
+ * rakamlar ya da fare tekerleği eşya seçer, sol tık seçileni kullanır (kılıç seçiliyse savurur, bıçak seçiliyse fırlatır).
  * Sargı her zaman `H` ile de kullanılabilir.
  */
 export class Inventory {
   open = false;
+  sel: ItemId = 'sword';
+  private wheel = 0;
 
   constructor(private readonly game: Game) {
-    // Masaüstünde çanta açıkken fare serbest kalır; satırlara tıklamak o satırın tuşuna basmak gibidir.
+    // Fare kilitli değilken şeritteki eşyaya tıklamak o eşyanın tuşuna basmak gibidir.
     document.addEventListener('pointerdown', (e) => {
       if (!this.open || this.game.input.touch) return;
       const t = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-id="inv"] [data-key]');
@@ -42,21 +55,38 @@ export class Inventory {
     });
   }
 
-  /** Çantayı açar/kapatır. Açıkken fare kilidi bırakılır ki eşyalara tıklanabilsin. */
   setOpen(on: boolean) {
-    const g = this.game;
     if (this.open === on) return;
     this.open = on;
-    if (on) {
-      if (document.pointerLockElement) document.exitPointerLock();
-    } else if (g.running && !g.input.touch) g.input.requestLock();
+    this.wheel = 0;
+    // Her açılışta kılıç seçilidir: oyunun olağan akışı bozulmaz.
+    this.select('sword', false);
   }
 
   private get inv() {
     return this.game.save.inv;
   }
 
-  /** Her kare: I açar/kapatır; açıkken 1 kapşonu giyer/çıkarır, 2 sargı kullanır. */
+  private select(id: ItemId, sound = true) {
+    if (this.sel !== id && sound) this.game.audio.hook();
+    this.sel = id;
+    this.game.player.holdKnife(this.open && id === 'knife');
+  }
+
+  /** Fare tekerleği: envanter açıkken kamerayı değil seçimi çevirir. Tüketildiyse true döner. */
+  scroll(d: number) {
+    if (!this.open) return false;
+    this.wheel += d;
+    const step = 60;
+    while (Math.abs(this.wheel) >= step) {
+      const dir = Math.sign(this.wheel);
+      this.wheel -= dir * step;
+      this.select(ITEMS[(ITEMS.indexOf(this.sel) + dir + ITEMS.length) % ITEMS.length]);
+    }
+    return true;
+  }
+
+  /** Her kare: I açar/kapatır; açıkken rakamlar eşya seçer ya da kullanır. */
   keys() {
     const g = this.game;
     const inp = g.input;
@@ -70,10 +100,54 @@ export class Inventory {
       this.setOpen(false);
       return;
     }
-    if (inp.pressed('Digit1')) this.toggleHood();
-    if (inp.pressed('Digit2')) this.useSargi();
-    if (inp.pressed('Digit3')) this.toggle('glasses');
-    if (inp.pressed('Digit4')) this.toggle('scarf');
+    ITEMS.forEach((id, i) => {
+      if (!inp.pressed(`Digit${i + 1}`)) return;
+      // Kılıç ve bıçak ele alınır; öbür eşyalar hemen kullanılır. Dokunmatikte seçili bıçağa yeniden dokunmak fırlatır.
+      if (id === 'sword') this.select(id);
+      else if (id === 'knife') {
+        const again = this.sel === 'knife';
+        this.select(id);
+        if (again) g.player.throwKnife();
+      } else {
+        this.select(id);
+        this.use(id);
+      }
+    });
+  }
+
+  /** Sol tık: seçili eşyayı kullanır. Kılıç seçiliyse false döner (tık savuruşa gider). */
+  useSelected() {
+    if (this.sel === 'sword') return false;
+    this.use(this.sel);
+    return true;
+  }
+
+  private use(id: ItemId) {
+    const g = this.game;
+    if (id === 'knife') g.player.throwKnife();
+    else if (id === 'medic') this.useSargi();
+    else if (id === 'map') g.treasure.use();
+    else if (id === 'flare') g.flares.fire();
+    else if (id === 'hood') this.toggleHood();
+    else if (id === 'glasses' || id === 'scarf') this.toggle(id);
+  }
+
+  /** Bıçak kazanıldı; sığmayanlar alınmaz. */
+  giveKnives(n: number) {
+    const got = addItem(this.inv, 'knives', n);
+    this.game.hud.toast(got > 0 ? `Fırlatma bıçağı +${got} — I ile envanterden seç, tıkla` : 'Bıçak kılıfın dolu');
+    storeSave(this.game.save);
+  }
+
+  /** Hazine haritası bulundu. */
+  giveMap() {
+    const g = this.game;
+    if (addItem(this.inv, 'maps') > 0) g.hud.banner('HAZİNE HARİTASI', 'I ile envanteri aç, haritayı kullan: gömülü hazinenin yeri işaretlenir');
+    else {
+      g.grantCoins(CFG.crate.coins);
+      g.hud.toast(`Çantanda yeterince harita var — bunu sattın: +${CFG.crate.coins} av puanı`);
+    }
+    storeSave(g.save);
   }
 
   toggleHood() {
@@ -142,7 +216,7 @@ export class Inventory {
   giveHood() {
     const g = this.game;
     if (gainHood(this.inv) === 'new') {
-      g.hud.banner('ORMAN KAPŞONU', 'Devler seni ancak yakından fark eder · I ile çanta');
+      g.hud.banner('ORMAN KAPŞONU', 'Devler seni ancak yakından fark eder · I ile envanter');
       g.audio.levelUp();
     } else {
       g.grantCoins(CFG.crate.coins);
@@ -156,10 +230,10 @@ export class Inventory {
     const g = this.game;
     const got = gainGear(this.inv, Math.random());
     if (got === 'glasses') {
-      g.hud.banner('GÖZCÜ GÖZLÜĞÜ', 'Gizli dönüşümcülerin gözleri parlar · I ile çantada tak/çıkar');
+      g.hud.banner('GÖZCÜ GÖZLÜĞÜ', 'Gizli dönüşümcülerin gözleri parlar · I ile envanterden tak/çıkar');
       g.audio.levelUp();
     } else if (got === 'scarf') {
-      g.hud.banner('KIZIL ATKI', 'Devin elinden daha çabuk kurtulursun · I ile çantada tak/çıkar');
+      g.hud.banner('KIZIL ATKI', 'Devin elinden daha çabuk kurtulursun · I ile envanterden tak/çıkar');
       g.audio.levelUp();
     } else {
       g.grantCoins(CFG.crate.coins);
@@ -173,60 +247,66 @@ export class Inventory {
     const g = this.game;
     const p = g.player;
     const inv = this.inv;
-    const pct = Math.round((1 - CFG.hood.sight) * 100);
-    const rows: InvRow[] = [
-      {
-        key: '1',
+    const hunt = g.treasure.line();
+    const I: Record<ItemId, Omit<InvSlot, 'id' | 'key' | 'sel'> & { text: string; act: string }> = {
+      sword: {
+        name: 'Kılıçlar',
+        tag: `${p.swords}/${CFG.blade.count}`,
+        off: p.swords === 0,
+        on: false,
+        bars: swordBars({ edge: p.blades, spare: p.spares }, p.maxBlades, CFG.blade.count),
+        text: p.swords > 0 ? `Eldeki kılıçta ${p.blades} kesik kaldı, belinde ${p.spares} yedek var. Kırılınca sıradaki çekilir.` : 'Hepsi kırıldı — demirciden, şatodan ya da açık kılıç kutusundan al.',
+        act: 'savur',
+      },
+      knife: { name: 'Fırlatma bıçağı', tag: `×${inv.knives}`, off: inv.knives <= 0, on: false, text: 'Gözüne nişan alırsan dev kör olur, gövdesine gelirse sendeler.', act: 'fırlat' },
+      medic: { name: 'Sargı', tag: `×${inv.sargi}`, off: inv.sargi <= 0, on: false, text: `Canın %${Math.round(CFG.crate.medicHeal * 100)}’ını doldurur. H ile de kullanılır.`, act: 'sar' },
+      map: {
+        name: 'Hazine haritası',
+        tag: `×${inv.maps}`,
+        off: inv.maps <= 0 && !hunt,
+        on: hunt !== null,
+        text: hunt ? `Süren av: ${hunt}` : 'Haritada bir yer işaretler: oraya git, görevleri yap, gömülü sandığı bul. Sandıktan 3 ganimet çıkar.',
+        act: hunt ? 'yeri göster' : 'aç',
+      },
+      flare: { name: 'İşaret fişeği', tag: `×${g.flares.count}`, off: g.flares.count <= 0, on: false, text: 'Yandığı yere devleri çeker. J ile de atılır.', act: 'at' },
+      hood: {
         name: 'Orman Kapşonu',
-        sub: inv.hood
-          ? `Devler seni %${pct} daha yakından fark eder. Saldırınca ${CFG.hood.reveal} sn görünür olursun; dev formunda işe yaramaz.`
-          : 'Henüz yok — koyu yeşil ışıklı sandıklardan çıkar.',
         tag: !inv.hood ? 'YOK' : inv.wear ? 'GİYİLİ' : 'ÇANTADA',
         off: !inv.hood,
-        color: '#2f9a4e',
-        section: 'Kıyafetler',
-        action: !inv.hood ? '' : inv.wear ? 'ÇIKAR' : 'GİY',
+        on: inv.wear,
+        text: inv.hood ? `Devler seni %${Math.round((1 - CFG.hood.sight) * 100)} daha yakından fark eder; saldırınca ${CFG.hood.reveal} sn görünürsün.` : 'Koyu yeşil ışıklı sandıklardan çıkar.',
+        act: inv.wear ? 'çıkar' : 'giy',
       },
-      {
-        key: '2',
-        name: 'Sargı',
-        sub: `Canın %${Math.round(CFG.crate.medicHeal * 100)}’ını doldurur. Her zaman H ile de kullanılır.`,
-        tag: `×${inv.sargi}/${CFG.inv.sargiMax}`,
-        off: inv.sargi <= 0 || p.hp >= p.maxHp,
-        color: '#ff7fa0',
-        section: 'Eşyalar',
-        action: inv.sargi > 0 ? 'KULLAN' : '',
-      },
-      {
-        key: '3',
+      glasses: {
         name: 'Gözcü Gözlüğü',
-        sub: inv.glasses ? 'Takılıyken köylülerin arasındaki gizli dönüşümcülerin gözleri parlar, mini haritada görünürler.' : 'Henüz yok — fıstık yeşili ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır.',
         tag: !inv.glasses ? 'YOK' : inv.wearGlasses ? 'TAKILI' : 'ÇANTADA',
         off: !inv.glasses,
-        color: '#7fd0ff',
-        section: 'Kıyafetler',
-        action: !inv.glasses ? '' : inv.wearGlasses ? 'ÇIKAR' : 'TAK',
+        on: inv.wearGlasses,
+        text: inv.glasses ? 'Gizli dönüşümcülerin gözleri parlar, mini haritada görünürler.' : 'Fıstık yeşili ışıklı sandıklardan çıkar ya da Nuran’dan alınır.',
+        act: inv.wearGlasses ? 'çıkar' : 'tak',
       },
-      {
-        key: '4',
+      scarf: {
         name: 'Kızıl Atkı',
-        sub: inv.scarf ? 'Takılıyken devin elinden %30 daha çabuk kurtulursun.' : 'Henüz yok — fıstık yeşili ışıklı teçhizat sandıklarından çıkar ya da Nuran’dan alınır.',
         tag: !inv.scarf ? 'YOK' : inv.wearScarf ? 'TAKILI' : 'ÇANTADA',
         off: !inv.scarf,
-        color: '#d8302a',
-        section: 'Kıyafetler',
-        action: !inv.scarf ? '' : inv.wearScarf ? 'ÇIKAR' : 'TAK',
+        on: inv.wearScarf,
+        text: inv.scarf ? 'Devin elinden %30 daha çabuk kurtulursun.' : 'Fıstık yeşili ışıklı sandıklardan çıkar ya da Nuran’dan alınır.',
+        act: inv.wearScarf ? 'çıkar' : 'tak',
       },
-    ];
-    rows.sort((a, b) => (a.section === b.section ? 0 : a.section === 'Kıyafetler' ? -1 : 1));
+    };
+    const slots = ITEMS.map((id, i) => {
+      const { name, tag, off, on, bars } = I[id];
+      return { id, key: String(i + 1), name, tag, off, on, bars, sel: this.sel === id };
+    });
+    const cur = I[this.sel];
     const needles = TITAN_IDS.filter((id) => g.meter.needles[id] > 0);
     const gear = [
       { name: 'Patlar mızrak', value: `${p.spears}/${p.maxSpears}`, color: '#ffee33' },
-      { name: 'Gaz', value: `%${Math.round((p.gas / p.maxGas) * 100)}`, color: '#ffffff' },
-      { name: 'Kılıç', value: `%${Math.round((p.blades / p.maxBlades) * 100)}`, color: '#8f9aa8' },
+      { name: 'Mermi', value: `${p.ammo}`, color: '#c9a24a' },
       ...needles.map((id) => ({ name: TITANS[id].needle, value: `×${g.meter.needles[id]}`, color: hex(TITANS[id].color) })),
+      { name: 'Hazine', value: `${g.save.treasure.found}`, color: '#ffcf5a' },
       { name: 'Av puanı', value: `◆ ${g.save.coins}`, color: '#2ee6a6' },
     ];
-    return { rows, gear };
+    return { slots, title: cur.name, text: cur.text, act: cur.off ? '' : cur.act, gear };
   }
 }

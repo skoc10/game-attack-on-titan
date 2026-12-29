@@ -12,6 +12,38 @@ const W = CFG.world;
 const MAX_SCALE = 3;
 const ZONES = ['Demir Ova', 'Kalkan Ormanları', 'Sur Ötesi'];
 
+/** Haritalardaki kılıç kutusu simgesi: çapraz iki kılıç. */
+export function swordMark(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  for (const [w, col] of [[3.6, '#1a1612'], [1.6, '#dfe6ee']] as const) {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x - r, y - r);
+    c.lineTo(x + r, y + r);
+    c.moveTo(x + r, y - r);
+    c.lineTo(x - r, y + r);
+    c.moveTo(x + r * 0.2, y + r * 0.95);
+    c.lineTo(x + r * 0.95, y + r * 0.2);
+    c.moveTo(x - r * 0.2, y + r * 0.95);
+    c.lineTo(x - r * 0.95, y + r * 0.2);
+    c.stroke();
+  }
+}
+
+/** Hazinenin kırmızı çarpısı. */
+export function treasureMark(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  for (const [w, col] of [[r * 0.75, '#2a0c08'], [r * 0.42, '#e0322a']] as const) {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x - r * 0.7, y - r * 0.7);
+    c.lineTo(x + r * 0.7, y + r * 0.7);
+    c.moveTo(x + r * 0.7, y - r * 0.7);
+    c.lineTo(x - r * 0.7, y + r * 0.7);
+    c.stroke();
+  }
+}
+
 /**
  * Tam ekran harita (M): sürükleyerek kaydırılır, tekerlekle ya da iki parmakla yakınlaştırılır.
  * Tıklanan yere işaret konur (sağ tık ya da işarete dokunmak kaldırır); oyun bu sırada durur.
@@ -50,6 +82,8 @@ export class BigMap {
         <span><i style="background:#9c7a52"></i>Köy</span>
         <span><i style="background:#c9a24a"></i>Doğuş noktası</span>
         <span><i style="background:#7fc8f0"></i>Gaz</span>
+        <span><i style="background:#dfe6ee"></i>Kılıç kutusu</span>
+        <span><i style="background:#e0322a"></i>Hazine</span>
         <span><i style="background:#8fd18a"></i>At</span>
       </div>`;
     document.body.appendChild(this.root);
@@ -77,7 +111,8 @@ export class BigMap {
     else this.show();
   }
 
-  show() {
+  /** Haritayı açar; yer verilirse orayı ortalar (hazine haritası), yoksa oyuncuyu. */
+  show(x?: number, z?: number) {
     const g = this.game;
     this.open = true;
     this.root.classList.add('show');
@@ -85,6 +120,10 @@ export class BigMap {
       ? 'sürükle: kaydır · iki parmak: yakınlaş · dokun: işaret koy · işarete dokun: kaldır'
       : 'sürükle: kaydır · tekerlek: yakınlaş · tıkla: işaret koy · sağ tık: işareti kaldır · M / Esc: kapat';
     this.centerOnPlayer();
+    if (x !== undefined && z !== undefined) {
+      this.cx = x;
+      this.cz = z;
+    }
     this.scale = Math.max(this.minScale(), 0.35);
     if (document.pointerLockElement) document.exitPointerLock();
     g.input.releaseAll();
@@ -388,6 +427,31 @@ export class BigMap {
         c.fillStyle = '#a07a50';
         c.fillRect(x - 22 * s, y - 15 * s, 44 * s, 30 * s);
       }
+    }
+
+    // Kılıç kutuları: çapraz iki kılıç.
+    if (s > 0.07) {
+      for (const a of g.armory.stands) {
+        const [x, y] = P(a.x, a.z);
+        if (x < -20 || y < -20 || x > Wd + 20 || y > Ht + 20) continue;
+        swordMark(c, x, y, Math.max(4, Math.min(7, 11 * s)));
+      }
+    }
+    // Hazine: kesik çizgili yol ve kırmızı çarpı.
+    const tr = g.treasure.site;
+    if (tr) {
+      const [x, y] = P(tr.x, tr.z);
+      const [px, py] = P(g.player.pos.x, g.player.pos.z);
+      c.strokeStyle = 'rgba(224, 50, 42, 0.7)';
+      c.lineWidth = 2;
+      c.setLineDash([7, 7]);
+      c.beginPath();
+      c.moveTo(px, py);
+      c.lineTo(x, y);
+      c.stroke();
+      c.setLineDash([]);
+      treasureMark(c, x, y, 11);
+      this.label(`HAZİNE — ${tr.name}`, x, y + 24, 13, '#ffcf5a');
     }
 
     // Doğuş noktaları: uğranan yapıların sancakları; seçili olan parlak ve adıyla.

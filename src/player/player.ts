@@ -16,6 +16,8 @@ import { CLASSES, type ClassDef } from './classes';
 import { Grapple } from './grapple';
 import { TitanForm } from './titanForm';
 import { sightMult } from '../systems/inventory';
+import { swordEdges, swordsLeft, wearSwords } from '../systems/swords';
+import { knifeGeometry } from '../world/knives';
 import type { Interact } from '../systems/touchLayout';
 import { districtAt, wallBetween, wallCentre, wallPush } from '../world/layout';
 
@@ -48,8 +50,12 @@ export class Player {
   maxHp = 100;
   gas = 100;
   maxGas = 100;
-  blades = 20;
-  maxBlades = 20;
+  /** Eldeki kılıcın kalan kesiği, bir kılıcın dayanımı ve beldeki yedek kılıçlar. */
+  blades: number = CFG.blade.max;
+  maxBlades: number = CFG.blade.max;
+  spares: number = CFG.blade.count - 1;
+  /** Kırılan kılıcın yerine yenisi çekiliyor: kalan süre. */
+  drawT = 0;
   /** Patlar mızrak sayısı. */
   spears: number = CFG.spear.start;
   maxSpears: number = CFG.spear.max;
@@ -195,6 +201,10 @@ export class Player {
   private climbHintT = 0;
   private bladeParts: THREE.Object3D[] = [];
   private rifleParts: THREE.Object3D[] = [];
+  /** Beldeki yedek kılıçlar (sıra: ilk çekilecek, son çekilecek) ve elde tutulan fırlatma bıçağı. */
+  private spareParts: THREE.Object3D[][] = [];
+  private knifeMesh!: THREE.Mesh;
+  private knifeCd = 0;
   private deadT = 0;
   private phase = 0;
   private puffT = 0;
@@ -285,16 +295,28 @@ export class Player {
     rig.part(b.tilt, GEO.box, iron, 0.062, 0.04, 0.036, 0, 0.552, -0.088);
     rig.part(b.tilt, GEO.box, leather, 0.02, 0.014, 0.02, 0, 0.552, -0.112, false);
     const brass = rig.toon(0xc9a24a);
+    const sheathDark = rig.toon(0x2f2a2c);
+    const grip = rig.toon(0x6a2420);
+    this.spareParts = [[], []];
     rig.part(b.tilt, GEO.box, brass, 0.03, 0.022, 0.012, 0, 0.535, 0.07, false); // kemer tokası
     for (const s of [-1, 1]) {
-      // Kalçada kın: deri gövde, demir ağız ve uç; arkaya doğru eğik durur.
-      const sheath = new THREE.Group();
-      sheath.position.set(s * 0.104, 0.515, -0.012);
-      sheath.rotation.x = 0.5;
-      b.tilt.add(sheath);
-      rig.part(sheath, GEO.box, leather, 0.02, 0.2, 0.034, 0, -0.1, 0);
-      rig.part(sheath, GEO.box, iron, 0.024, 0.022, 0.038, 0, -0.008, 0, false);
-      rig.part(sheath, GEO.box, iron, 0.022, 0.02, 0.03, 0, -0.196, 0, false);
+      // Kalçada üst üste iki uzun kın: yedek kılıçların kabzası ve namlusunun dibi dışarıda görünür, çekilince kın boş kalır.
+      for (const k of [0, 1]) {
+        const sheath = new THREE.Group();
+        sheath.position.set(s * (0.104 + k * 0.03), 0.52 - k * 0.012, 0.016 - k * 0.01);
+        sheath.rotation.set(0.95 + k * 0.2, 0, s * 0.06);
+        b.tilt.add(sheath);
+        rig.part(sheath, GEO.box, k ? sheathDark : leather, 0.02, 0.3, 0.036, 0, -0.15, 0);
+        rig.part(sheath, GEO.box, iron, 0.025, 0.022, 0.041, 0, -0.008, 0, false);
+        rig.part(sheath, GEO.box, iron, 0.023, 0.018, 0.039, 0, -0.15, 0, false);
+        rig.part(sheath, GEO.box, iron, 0.022, 0.024, 0.03, 0, -0.296, 0, false);
+        this.spareParts[k].push(
+          rig.part(sheath, GEO.box, steel, 0.008, 0.04, 0.026, 0, 0.018, 0, false), // namlunun dibi
+          rig.part(sheath, GEO.box, iron, 0.014, 0.012, 0.052, 0, 0.042, 0, false), // balçak
+          rig.part(sheath, GEO.box, grip, 0.015, 0.076, 0.019, 0, 0.084, 0, false), // kabza
+          rig.part(sheath, GEO.sphere, brass, 0.011, 0.009, 0.013, 0, 0.125, 0, false), // topuz
+        );
+      }
       // Uyluk kayışı ve dizlik.
       const leg = s < 0 ? b.legL : b.legR;
       const shin = s < 0 ? b.shinL : b.shinR;
@@ -321,6 +343,11 @@ export class Player {
         rig.part(hand, GEO.box, iron, 0.012, 0.012, 0.34, 0, 0.006, 0.34, false),
       );
     }
+    for (const o of this.bladeParts) o.userData.base = [o.scale.z, o.position.z];
+    this.knifeMesh = new THREE.Mesh(knifeGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.4 }));
+    this.knifeMesh.position.z = 0.05;
+    this.knifeMesh.castShadow = true;
+    b.handR.add(this.knifeMesh);
     this.showWeapon();
     // Pelerin omuzdan menteşeli üç parça: hızlandıkça kalkar, alt parçalar dalga gibi kıvrılır.
     this.cloakMat = rig.toon(L.cloak);
@@ -450,7 +477,7 @@ export class Player {
     this.spears = Math.max(this.spears, CFG.spear.start);
     this.hp = this.maxHp;
     this.gas = this.maxGas;
-    this.blades = this.maxBlades;
+    this.fillSwords();
     this.ammo = CFG.rifle.ammo;
   }
 
@@ -603,6 +630,8 @@ export class Player {
     if (inp.pressed('KeyY')) this.useTech();
     // G: iki yana birden kanca atar; basılı tuttukça iki halat da çeker.
     if (inp.pressed('KeyG')) this.fireTwin();
+    // Envanter açıkken sol tık seçili eşyayı kullanır (kılıç seçiliyse her zamanki gibi savurur).
+    if (g.inventory.open && inp.mousePressed(0) && g.inventory.useSelected()) return;
     // Sol tık: imlecin altında tutunacak yer varsa kanca atar; yakında dev varsa (ya da kanca atılamadıysa) kılıç savurur.
     if (this.weapon === 'rifle' && (inp.mousePressed(0) || (inp.mouseDown(0) && this.rifleCd <= 0 && !this.grapple.active)) && this.shoot()) {
       // Tüfek: nişangâhta dev varsa ateş eder (kanca atılmaz).
@@ -807,9 +836,15 @@ export class Player {
     if (g.march.tryTalk()) return true;
     if (g.npcs.tryOpen()) return true;
     if (g.gates.press(this.pos)) return true;
+    if (g.treasure.press()) return true;
     const crate = g.crates.nearest(this.pos, CFG.crate.reach);
     if (crate) {
       g.crates.open(crate, g);
+      return true;
+    }
+    const arms = g.armory.near(this.pos);
+    if (arms) {
+      g.armory.take(arms, g);
       return true;
     }
     const gun = g.cannons.nearest(this.pos);
@@ -830,7 +865,8 @@ export class Player {
     if (this.mode === 'titan' || this.dead) return '';
     if (this.mode === 'mounted') return 'dismount';
     if (this.game.npcs.near(this.pos)) return 'talk';
-    if (this.game.crates.nearest(this.pos, CFG.crate.reach)) return 'open';
+    if (this.game.treasure.hint() || this.game.crates.nearest(this.pos, CFG.crate.reach)) return 'open';
+    if (this.game.armory.near(this.pos)) return 'arms';
     if (this.game.cannons.manned === null && this.game.cannons.nearest(this.pos) !== null) return 'cannon';
     if (this.pos.distanceTo(this.game.horse.pos) < 4.5) return 'mount';
     return '';
@@ -853,8 +889,12 @@ export class Player {
     }
     const npc = this.game.npcs.near(this.pos);
     if (npc) return `E — ${npc.name} ile konuş`;
+    const dig = this.game.treasure.hint();
+    if (dig) return dig;
     const crate = this.game.crates.nearest(this.pos, CFG.crate.reach);
     if (crate) return `E — ${crateLabel(crate)}nı aç`;
+    const arms = this.game.armory.near(this.pos);
+    if (arms) return this.swordsNeeded > 0 ? `E — Kutudan ${this.swordsNeeded} kılıç al (${arms.name})` : `Kılıç kutusu — ${arms.name}`;
     if (guns.nearest(this.pos) !== null) return 'E — Topun başına geç';
     const door = this.game.gates.hint(this.pos);
     if (door) return door;
@@ -888,7 +928,8 @@ export class Player {
   }
 
   private startSwing() {
-    if (this.attackCd > 0) return;
+    if (this.attackCd > 0 || this.drawT > 0.12) return;
+    this.throwing = false;
     if (this.giantNear()) this.reveal();
     this.swingT = 0;
     this.attackCd = CFG.sword.cooldown;
@@ -1139,7 +1180,7 @@ export class Player {
     this.onGround = rp === null && camp === null;
     this.hp = this.maxHp;
     this.gas = this.maxGas;
-    this.blades = this.maxBlades;
+    this.fillSwords();
     this.ammo = CFG.rifle.ammo;
     this.spears = Math.max(this.spears, CFG.spear.start);
     this.invuln = 2;
@@ -1218,7 +1259,7 @@ export class Player {
     if (this.blockedToastT > 0) return;
     this.blockedToastT = 3;
     this.game.audio.clang();
-    this.game.hud.toast('Kılıç kör, kesmiyor — kutu bul ya da şehre dön');
+    this.game.hud.toast('Kılıcın kalmadı — demirciden ya da açık kılıç kutusundan al');
   }
 
   private afterEyes(res: EyeResult, at: THREE.Vector3, gi: Giant) {
@@ -1246,8 +1287,27 @@ export class Player {
   }
 
   private showWeapon() {
-    for (const o of this.bladeParts) o.visible = this.weapon === 'blade';
-    for (const o of this.rifleParts) o.visible = this.weapon === 'rifle';
+    // Bıçak elde: sağ eldeki kılıç gizlenir. Yeni kılıç çekilirken eller bir an boştur; kılıç kalmadıysa kırık dibi durur.
+    const knife = this.knifeOn;
+    const drawing = this.drawT > CFG.blade.draw * 0.5;
+    const stub = this.blades <= 0;
+    this.bladeParts.forEach((o, i) => {
+      o.visible = this.weapon === 'blade' && !drawing && !(knife && i >= 3) && !(stub && i % 3 === 2);
+      const [len, z] = o.userData.base as [number, number];
+      const cut = stub && i % 3 === 1;
+      o.scale.z = cut ? len * 0.2 : len;
+      o.position.z = cut ? z - len * 0.4 : z;
+    });
+    for (const o of this.rifleParts) o.visible = this.weapon === 'rifle' && !knife;
+    this.knifeMesh.visible = knife;
+    this.spareParts.forEach((row, k) => row.forEach((o) => (o.visible = this.spares > k)));
+  }
+  private knifeOn = false;
+  /** Envanterde bıçak seçilince ele bıçak gelir. */
+  holdKnife(on: boolean) {
+    if (this.knifeOn === on) return;
+    this.knifeOn = on;
+    this.showWeapon();
   }
 
   /** N: kılıç ile tüfek arasında geçer. */
@@ -1361,7 +1421,7 @@ export class Player {
       return;
     }
     const d = TECHS[id];
-    const why = lesson ? null : techBlock(id, { gas: this.gas, blades: this.blades, cd: this.techCd[id] ?? 0 });
+    const why = lesson ? null : techBlock(id, { gas: this.gas, blades: this.edges, cd: this.techCd[id] ?? 0 });
     if (why === 'cd') return;
     if (why) {
       g.hud.toast(why === 'gas' ? `${d.name} için ${d.gas} gaz gerekli` : `${d.name} için ${d.blade} keskin kılıç gerekli`);
@@ -1375,7 +1435,7 @@ export class Player {
     if (lesson) g.story.emit({ type: 'tech', id });
     else {
       this.gas = Math.max(0, this.gas - d.gas);
-      this.blades = Math.max(0, this.blades - d.blade);
+      if (d.blade > 0) this.useBlade(d.blade);
       this.techCd[id] = d.cd;
     }
     g.hud.callout(d.name.toLocaleUpperCase('tr'));
@@ -1581,12 +1641,94 @@ export class Player {
     }
   }
 
-  private useBlade() {
-    if (this.blades > 0) {
-      this.blades -= 1;
-      if (this.blades === 0) this.game.hud.toast('Kılıçlar köreldi — kutu bul ya da şehre dön');
-    }
+  /** Bütün kılıçlarda kalan kesik, sağlam kılıç sayısı ve takımı tamamlamak için gereken kılıç. */
+  get edges() {
+    return swordEdges({ edge: this.blades, spare: this.spares }, this.maxBlades);
   }
+  get swords() {
+    return swordsLeft({ edge: this.blades, spare: this.spares });
+  }
+  get swordsNeeded() {
+    return CFG.blade.count - this.spares - (this.blades >= this.maxBlades ? 1 : 0);
+  }
+
+  /** Takımı baştan doldurur (yeniden doğma, karakter değişimi, satıcı). */
+  fillSwords() {
+    this.blades = this.maxBlades;
+    this.spares = CFG.blade.count - 1;
+    this.drawT = 0;
+    this.showWeapon();
+  }
+
+  /** `n` yeni kılıç: önce eldeki aşınmış ya da kırık kılıç değişir, kalanlar bele girer. */
+  giveSwords(n: number) {
+    let left = n;
+    if (left > 0 && this.blades < this.maxBlades) {
+      this.blades = this.maxBlades;
+      left--;
+    }
+    this.spares = Math.min(CFG.blade.count - 1, this.spares + left);
+    this.drawT = CFG.blade.draw;
+    this.showWeapon();
+  }
+
+  /** Kesik harcar; kılıç kırılırsa parçaları savrulur ve yedek varsa belden yenisi çekilir. */
+  private useBlade(n = 1) {
+    const s = { edge: this.blades, spare: this.spares };
+    const broke = wearSwords(s, this.maxBlades, n);
+    this.blades = s.edge;
+    this.spares = s.spare;
+    if (broke === 0) return;
+    const g = this.game;
+    for (const hand of [this.body.handL, this.body.handR]) {
+      hand.getWorldPosition(tmp);
+      g.particles.burst(tmp, 16, 9, 0.8, 0xe6ecf2, 0.5, -16, 0.24, 0);
+      g.particles.burst(tmp, 8, 6, 0.3, 0xfff0b0, 0.3, 0, 0.3);
+    }
+    g.audio.clang();
+    g.shakeCam(0.2);
+    g.hud.callout('KILIÇ KIRILDI');
+    if (this.blades > 0) {
+      this.drawT = CFG.blade.draw;
+      g.hud.toast(this.spares > 0 ? `Belinden yeni kılıç çektin — ${this.spares} yedek kaldı` : 'Son kılıcını çektin — demirciden ya da kılıç kutusundan yenile');
+    } else g.hud.toast('Son kılıcın da kırıldı — demirciden ya da açık kılıç kutusundan al (haritada kılıç işareti)');
+    this.showWeapon();
+  }
+
+  /** Envanterde seçili bıçağı nişana fırlatır; elde bıçak yoksa söyler. */
+  throwKnife() {
+    const g = this.game;
+    const K = CFG.knife;
+    const inv = g.save.inv;
+    if (this.dead || this.mode === 'titan' || this.grabbedBy || this.knifeCd > 0) return;
+    if (inv.knives <= 0) {
+      g.hud.toast('Bıçağın kalmadı — demirciden, kılıç kutusundan ya da Nuran’dan al');
+      this.knifeCd = 0.6;
+      return;
+    }
+    inv.knives -= 1;
+    this.knifeCd = K.cd;
+    this.reveal();
+    const o = g.camera.position;
+    const d = g.aimDir;
+    this.faceYaw = Math.atan2(d.x, d.z);
+    const from = new THREE.Vector3(this.pos.x + d.x, this.pos.y + 1.5, this.pos.z + d.z);
+    const gi = this.aimGiant(K.range)?.gi ?? null;
+    let spot: 'eye' | 'body' = 'body';
+    if (gi && gi.faces(this.pos.x, this.pos.z)) {
+      gi.eyesWorld(eye);
+      const t = Math.max(0, tmp.copy(eye).sub(o).dot(d));
+      if (tmp.copy(o).addScaledVector(d, t).distanceTo(eye) < gi.eyeRadius * K.aim + 0.8) spot = 'eye';
+    }
+    const dir = gi ? (spot === 'eye' ? eye.clone().sub(from) : gi.chestWorld(tmp, from).clone().sub(from)) : d.clone();
+    g.knives.throw(from, dir, gi, spot);
+    this.swingT = 0;
+    this.swingHit.clear();
+    this.throwing = true;
+    g.audio.swing();
+  }
+  /** Süren savruş bıçak atışıdır: kılıç kesmez. */
+  private throwing = false;
 
   // ---------------------------------------------------------------- fizik
   step(dt: number) {
@@ -1594,6 +1736,11 @@ export class Player {
     if (this.invuln > 0) this.invuln -= dt;
     if (this.ridingT > 0) this.ridingT -= dt;
     if (this.rifleCd > 0) this.rifleCd -= dt;
+    if (this.knifeCd > 0) this.knifeCd -= dt;
+    if (this.drawT > 0) {
+      this.drawT -= dt;
+      if (this.drawT <= CFG.blade.draw * 0.5) this.showWeapon();
+    }
     if (this.stealthT > 0) this.stealthT -= dt;
     if (this.rollT > 0) {
       this.rollT -= dt;
@@ -1680,8 +1827,7 @@ export class Player {
     // Şehirde ikmal
     if (this.inTown) {
       this.hp = Math.min(this.maxHp, this.hp + 12 * dt);
-      this.blades = this.maxBlades;
-    this.ammo = CFG.rifle.ammo;
+      this.ammo = CFG.rifle.ammo;
     }
 
     if (this.mode === 'mounted') {
@@ -1777,7 +1923,7 @@ export class Player {
   private stepSwing(dt: number) {
     if (this.swingT >= 0) {
       this.swingT += dt;
-      if (this.swingT >= CFG.sword.activeFrom && this.swingT <= CFG.sword.activeTo) this.bladeCheck(this.swingReach, this.swingBonus >= 3);
+      if (!this.throwing && this.swingT >= CFG.sword.activeFrom && this.swingT <= CFG.sword.activeTo) this.bladeCheck(this.swingReach, this.swingBonus >= 3);
       if (this.swingT >= CFG.sword.duration) this.swingT = -1;
     }
     if (this.spinT > 0) {
@@ -2076,6 +2222,14 @@ export class Player {
     } else if (this.heavyT > 0) {
       aR = -2.9;
       twist = -0.4;
+    } else if (this.drawT > 0) {
+      // Yeni kılıç: iki el çapraz bele iner, kabzaları kavrayıp öne çeker.
+      const u = 1 - this.drawT / CFG.blade.draw;
+      const down = u < 0.5 ? Math.sin(u * Math.PI) : 1 - (u - 0.5) * 2;
+      aL = aR = lerp(-0.9, 0.35, down);
+      elbowL = elbowR = lerp(-0.4, -1.25, down);
+      outL = outR = lerp(0.35, -0.12, down);
+      twist = down * 0.12;
     }
     if (this.gestureT >= 0) {
       // Dönüşüm hareketi: el ağza götürülüp ısırılır ya da iki el göğsün önünde buluşup yüzük parmağı keser.
@@ -2147,7 +2301,7 @@ export class Player {
     b.head.rotation.x = lerp(b.head.rotation.x, headPitch, ks);
     autoBend(b, ka, { elbowL, elbowR, kneeL: gait ? gait.kneeL : kneeL, kneeR: gait ? gait.kneeR : kneeR, ankleL: gait?.ankleL, ankleR: gait?.ankleR });
     // Kılıç izi: namlular savrulurken ya da avcı dönerek keserken arkasında ince bir ışık perdesi kalır.
-    const cutting = !this.dead && this.weapon === 'blade' && (this.swingT >= 0 || this.spinT > 0 || this.heavyT > 0);
+    const cutting = !this.dead && !this.throwing && this.weapon === 'blade' && (this.swingT >= 0 || this.spinT > 0 || this.heavyT > 0);
     this.trails[0].update(dt, b.handL, BLADE_FROM, BLADE_TO, cutting);
     this.trails[1].update(dt, b.handR, BLADE_FROM, BLADE_TO, cutting);
     // Pelerin: kumaş ağı kendi hesabını yapar; hafif bir esinti dururken de kıpırdatır.

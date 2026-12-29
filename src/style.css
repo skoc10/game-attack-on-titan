@@ -295,8 +295,30 @@ kbd {
 #hud .bar.gas i {
   background: #a8d8ee;
 }
-#hud .bar.blade i {
-  background: #d5dbe2;
+/* Üç kılıç: eldeki parlak çerçeveli, kırılanlar boş. */
+#hud .swords {
+  display: flex;
+  gap: 5px;
+}
+#hud .swords i {
+  flex: 1;
+  height: 9px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(213, 219, 226, 0.35);
+  clip-path: polygon(0 0, 92% 0, 100% 50%, 92% 100%, 0 100%);
+  overflow: hidden;
+}
+#hud .swords i u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#f3f6fa, #aeb8c4);
+}
+#hud .swords i.cur {
+  border-color: #ffe07a;
+}
+#hud .swords i.out {
+  opacity: 0.45;
+  border-color: #c8473f;
 }
 /* Tuş yazıları: ekranın alt ortasında küçük, tek satıra sığmaya çalışan bir şerit. */
 #hud .ability {
@@ -1124,17 +1146,6 @@ kbd {
 #hud .inv.show {
   display: block;
 }
-#hud [data-id='inv'].show {
-  pointer-events: auto;
-  max-height: calc(100vh - 160px);
-  overflow-y: auto;
-}
-#hud [data-id='inv'] li[data-key] {
-  cursor: pointer;
-}
-#hud [data-id='inv'] li[data-key]:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
 #hud .inv li.branch,
 #hud .inv .branchLabel {
   font-size: 10px;
@@ -1142,25 +1153,6 @@ kbd {
   color: var(--dim);
   padding: 8px 0 2px;
   border-top: none;
-}
-#hud .inv .invSide {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-}
-#hud .inv .invAct {
-  font: inherit;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: #f0e6d0;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--c);
-  padding: 3px 9px;
-  cursor: pointer;
-}
-#hud .inv .invAct:hover {
-  background: rgba(255, 255, 255, 0.16);
 }
 #hud .inv ul {
   list-style: none;
@@ -2398,4 +2390,256 @@ body.pageOpen #hud .tech {
     flex: none;
     text-align: left;
   }
+}
+
+/* ------------------------------------------------------------ envanter modu */
+#hud .itemBar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translate(-50%, 24px);
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 0.16s, transform 0.16s;
+  width: max-content;
+  max-width: 96vw;
+}
+#hud .itemBar.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#hud .itemBar.show .slot,
+#hud .itemBar.show [data-key] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#hud .itemInfo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  justify-content: center;
+  max-width: min(720px, 92vw);
+  padding: 7px 16px;
+  background: rgba(10, 11, 10, 0.78);
+  border-radius: 6px;
+  text-align: center;
+  font-size: 13px;
+}
+#hud .itemInfo b {
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}
+#hud .itemInfo span {
+  color: #e6dfd0;
+}
+#hud .itemInfo em {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #ffe07a;
+}
+#hud .slots {
+  display: flex;
+  gap: 6px;
+  padding: 7px;
+  background: rgba(10, 11, 10, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#hud .slot {
+  position: relative;
+  width: 68px;
+  height: 72px;
+  padding: 0;
+  font: inherit;
+  color: #f0e6d0;
+  background: linear-gradient(#2b2a27, #1a1a19);
+  border: 2px solid #45413a;
+  border-radius: 8px;
+}
+#hud .slot svg {
+  position: absolute;
+  left: 13px;
+  top: 8px;
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+}
+#hud .slot kbd {
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  z-index: 1;
+  font-size: 10px;
+  padding: 0 4px;
+}
+#hud .slot em {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 4px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+}
+#hud .slot.on {
+  border-color: #5fae6a;
+}
+#hud .slot.off svg {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+#hud .slot.off em {
+  color: #a49a88;
+}
+#hud .slot.sel {
+  border-color: #ffd75a;
+  background: linear-gradient(#4a4128, #2a2518);
+  transform: translateY(-6px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 12px rgba(255, 215, 90, 0.35);
+}
+#hud .slotBars {
+  position: absolute;
+  right: 5px;
+  top: 6px;
+  display: flex;
+  gap: 2px;
+}
+#hud .slotBars u {
+  position: relative;
+  width: 4px;
+  height: 30px;
+  background: rgba(0, 0, 0, 0.55);
+  text-decoration: none;
+}
+#hud .slotBars u b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #dfe6ee;
+}
+#hud .itemBar .invGear {
+  justify-content: center;
+  font-size: 12px;
+  text-shadow: 0 1px 3px #000;
+}
+#hud .itemKeys {
+  font-size: 11px;
+  color: #d8d0c0;
+  text-shadow: 0 1px 3px #000;
+}
+#hud .itemKeys kbd {
+  font-size: 10px;
+  padding: 0 4px;
+}
+/* Şerit açıkken altındaki dev barı ve tuş yazıları çekilir. */
+#hud.invOn .bc,
+#hud.invOn .ability,
+#hud.invOn .techBar {
+  visibility: hidden;
+}
+/* Sol alttaki can ve gaz çubukları şeridin üstüne çıkar. */
+#hud.invOn .bl {
+  bottom: 250px;
+}
+#hud.invOn .toasts {
+  bottom: 380px;
+}
+#hud .contracts .hunt {
+  color: #ffcf5a;
+}
+/* Ganimet kartları */
+#hud .loot {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  display: none;
+  text-align: center;
+  pointer-events: none;
+}
+#hud .loot.show {
+  display: block;
+}
+#hud .lootHead {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: #ffd75a;
+  text-shadow: 0 2px 10px #000;
+  margin-bottom: 12px;
+}
+#hud .lootRow {
+  display: flex;
+  gap: 14px;
+}
+#hud .lootCard {
+  width: 150px;
+  padding: 16px 12px 14px;
+  background: linear-gradient(rgba(60, 48, 22, 0.94), rgba(22, 19, 14, 0.94));
+  border: 2px solid #d9a53a;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.6);
+  animation: lootIn 0.45s var(--d) both cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+#hud .lootCard svg {
+  width: 62px;
+  height: 62px;
+}
+#hud .lootCard b,
+#hud .lootCard small {
+  display: block;
+}
+#hud .lootCard b {
+  margin-top: 8px;
+  font-size: 15px;
+  color: #fff3d0;
+}
+#hud .lootCard small {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #d8c8a0;
+}
+@keyframes lootIn {
+  from {
+    opacity: 0;
+    transform: translateY(60px) scale(0.6);
+  }
+}
+@media (max-width: 720px) {
+  #hud .slot {
+    width: 44px;
+    height: 54px;
+  }
+  #hud .slot svg {
+    left: 7px;
+    top: 7px;
+    width: 27px;
+    height: 27px;
+  }
+  #hud .slot em {
+    font-size: 9px;
+  }
+  #hud .slotBars {
+    display: none;
+  }
+  #hud .lootCard {
+    width: 27vw;
+    padding: 10px 6px;
+  }
+}
+body.touch #hud .itemBar {
+  bottom: auto;
+  top: 84px;
+}
+body.touch #hud .itemKeys kbd {
+  display: none;
 }

@@ -59,7 +59,14 @@ export const CFG = {
   camRoll: { max: 0.32, hook: 0.75, lateral: 45, rate: 4.5 },
   // Gaz kendiliğinden dolmaz; yalnızca ikmal noktalarında ve gaz kutularında dolar.
   gas: { max: 100, stationRate: 55, stationReach: 5, lowRatio: 0.2 },
-  blade: { max: 20 },
+  // Kılıç: count tane taşınır (biri elde, ötekiler belde); her biri max kesikte kırılır, draw saniyede yenisi çekilir.
+  blade: { max: 8, count: 3, draw: 0.55 },
+  // Fırlatma bıçağı: menzil, hız, göz için nişan payı, gövdeye isabetin hasarı ve sersemletmesi.
+  knife: { range: 75, speed: 85, aim: 2.4, dmg: 14, stun: 0.9, cd: 0.35 },
+  // Kılıç ikmal kutusu: kaç takım durur, boşalan yer kaç saniyede dolar, ne kadar yakından alınır.
+  arms: { stock: 6, refill: 14, reach: 3.4 },
+  // Hazine: yere bu kadar yaklaşınca nöbetçiler çıkar, bu kadar uzaklaşınca av baştan başlar; taş ve sandık erişimi, haritanın sandıktan çıkma şansı.
+  treasure: { arrive: 75, leave: 420, reach: 3.6, mapChance: 0.12 },
   // Patlar Mızrak: teçhizattan fırlatılır, çarptığı yerde patlar. Zırhı deler; yakınında durana da zarar verir.
   spear: { max: 6, start: 2, perCrate: 2, speed: 100, gravity: 5, range: 190, radius: 7.5, cooldown: 0.8, selfRadius: 6.5, selfDmg: 22 },
   // Sur topları: surların üstünde aralıklarla durur. spacing/districtSpacing: halka surda ve kasaba surunda aralık (m),
@@ -212,8 +219,8 @@ export const CFG = {
   },
   spawn: { maxAlive: 14, minDist: 140, maxDist: 270, despawn: 440, interval: 1.2 },
   crate: { count: 170, respawn: 240, reach: 3.6, medicHeal: 0.6, coins: 60 },
-  // Çanta: en çok kaç sargı taşınır.
-  inv: { sargiMax: 3 },
+  // Çanta: en çok kaç sargı, fırlatma bıçağı ve hazine haritası taşınır.
+  inv: { sargiMax: 3, knifeMax: 8, mapMax: 5 },
   // Orman Kapşonu: giyiliyken devler oyuncuyu ancak bu oranda yakından fark eder; saldırınca `reveal` saniye görünür olur.
   hood: { sight: 0.45, reveal: 4 },
 } as const;

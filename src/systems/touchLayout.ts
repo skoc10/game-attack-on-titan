@@ -21,7 +21,7 @@ export const SLOT_CODE: Record<Slot, string> = {
   o5: 'KeyH',
 };
 
-export type Interact = '' | 'talk' | 'open' | 'mount' | 'dismount' | 'cannon';
+export type Interact = '' | 'talk' | 'open' | 'arms' | 'mount' | 'dismount' | 'cannon';
 
 export interface Power {
   name: string;
@@ -66,6 +66,7 @@ export interface TouchBtn {
 const INTERACT: Record<Exclude<Interact, ''>, string> = {
   talk: 'KONUŞ',
   open: 'AÇ',
+  arms: 'KILIÇ',
   mount: 'BİN',
   dismount: 'İN',
   cannon: 'TOP',

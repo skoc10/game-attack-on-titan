@@ -1,4 +1,5 @@
 import type { Game } from '../game';
+import { swordMark, treasureMark } from './bigmap';
 import { CFG } from '../data/config';
 import { hex } from '../data/titans';
 import { crateColor } from '../world/crates';
@@ -202,6 +203,18 @@ export class Minimap {
       c.beginPath();
       c.arc(x, y, 5, 0, Math.PI * 2);
       c.fill();
+    }
+
+    // Kılıç kutuları ve hazine
+    for (const a of g.armory.stands) {
+      if (Math.hypot(a.x - p.x, a.z - p.z) > VIEW) continue;
+      const [x, y] = map(a.x, a.z);
+      swordMark(c, x, y, 3.5);
+    }
+    const tr = g.treasure.site;
+    if (tr && Math.hypot(tr.x - p.x, tr.z - p.z) < VIEW) {
+      const [x, y] = map(tr.x, tr.z);
+      treasureMark(c, x, y, 6);
     }
 
     // Sur içindeki kişiler
