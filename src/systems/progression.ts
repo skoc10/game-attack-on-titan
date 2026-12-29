@@ -1,3 +1,4 @@
+import { sanitizeFuse, type FuseSave } from './fusion';
 import { RAIDS, RAID_TIERS, type RaidId, type RaidTier } from '../data/raids';
 import { sanitizeCamps } from './camps';
 import { SKILL_IDS, SKILLS, type SkillId } from '../data/skills';
@@ -82,6 +83,8 @@ export interface SaveData {
   powers: Partial<Record<FormId, PowerNode[]>>;
   /** Yiyerek kazanılan formlar: iğnesiz, dolu barla dönüşülür. */
   learned: FormId[];
+  /** Dev çarkında aktarılan güçler: alan form → güçlerini aldığı formlar. */
+  fused: FuseSave;
 }
 
 /** Serbest av ve baskınlar, hikâyenin ilk görevi (talim) bitince açılır. */
@@ -141,6 +144,7 @@ export function newSave(): SaveData {
     rareOn: {},
     mastery: {},
     powers: {},
+    fused: {},
     learned: [],
   };
 }
@@ -285,6 +289,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   d.mastery = ms.mastery;
   d.powers = ms.powers;
   d.learned = FORM_IDS.filter((id) => strs(r.learned).includes(id));
+  d.fused = sanitizeFuse(r.fused);
   d.treasure = sanitizeTreasure(r.treasure);
   // Eski dünyanın yapı sırası bugünküyle aynı değildir: doğuş noktaları yeniden keşfedilir.
   const same = r.world === WORLD_VERSION;

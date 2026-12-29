@@ -11,6 +11,7 @@ import { RARITY } from '../data/rareSkins';
 import { powerPoints } from '../systems/mastery';
 import { swordBars } from '../systems/swords';
 import { ITEM_ICON, LOOT_ICON } from './itemIcons';
+import { wheelRing } from './formWheel';
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -248,13 +249,14 @@ export class Hud {
     const wv = g.wheel.view();
     this.el.wheel.classList.toggle('show', wv !== null);
     if (wv) {
-      const r = wv.size / 2 - 34;
+      const r = wheelRing(wv.size);
       this.el.wheel.style.width = this.el.wheel.style.height = `${wv.size}px`;
-      const cur = wv.items.find((x) => x.sel);
+      // Çok dev varsa çark ekrana sığacak kadar küçülür.
+      this.el.wheel.style.transform = `translate(-50%, -50%) scale(${Math.min(1, (window.innerHeight * 0.94) / wv.size, (window.innerWidth * 0.94) / wv.size)})`;
       this.html(
         'wheel',
-        wv.items.map((x, i) => `<button class="${x.sel ? 'sel' : ''}" data-key="Form_${x.id}" title="${esc(x.name)}" style="left:${wv.size / 2 + Math.sin(x.ang) * r}px;top:${wv.size / 2 - Math.cos(x.ang) * r}px"><b>${esc(x.letter)}</b><small>${i + 1}</small></button>`).join('') +
-          `<div class="wheelMid"><b>${esc(cur?.name ?? 'Dev seç')}</b><span>Harfe tıkla · <kbd>T</kbd> dönüş · <kbd>Tab</kbd> kapat</span></div>`,
+        wv.items.map((x, i) => `<button class="${x.sel ? 'sel' : ''} ${x.state}" style="--c:${x.color};left:${wv.size / 2 + Math.sin(x.ang) * r}px;top:${wv.size / 2 - Math.cos(x.ang) * r}px"><b>${esc(x.letter)}</b><small>${i + 1}</small>${x.dots.length > 0 ? `<i>${x.dots.map((c) => `<u style="background:${c}"></u>`).join('')}</i>` : ''}</button>`).join('') +
+          `<div class="wheelMid"><b>${esc(wv.title)}</b>${wv.lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div>`,
       );
     }
     // Uyanış: ekranın kenarları kararır, altta kalan süreyi gösteren bar belirir.
@@ -382,11 +384,18 @@ export class Hud {
       // Her gücün yanında harcadığı bar; yetmiyorsa soluk görünür.
       const pw = (key: string, name: string, cost: number, extra = '') =>
         `<span class="${m.value >= cost ? '' : 'off'}"><kbd>${key}</kbd> ${name} <i>−${String(cost).replace('.', ',')}</i>${extra}</span>`;
-      if (d.hauler) {
+      // Çarkta aktarılmış güçler: seçili takım parlar, Tab ile (dokunmatikte üstüne basarak) değişir.
+      const sets = t.sets;
+      const fused =
+        sets.length > 1
+          ? `<span class="sets"><kbd>Tab</kbd>${sets.map((id) => `<em class="${id === t.setId ? 'sel' : ''}" style="--c:${hex(FORMS[id].color)}" data-key="Set_${id}">${esc(FORMS[id].name.replace(/ Dev[i]?$/, ''))}</em>`).join('')}</span>`
+          : '';
+      if (d.hauler && t.setId === d.id) {
         // Taşıyıcı Dev: yalnızca kol, ısırık, tüfek ve fıçı.
         this.html(
           'titanInfo',
-          pw('Sol tık', d.punch.name, d.punch.cost) +
+          fused +
+            pw('Sol tık', d.punch.name, d.punch.cost) +
             pw('Q', d.q.name, d.q.cost, ` <b>×${t.ammo}</b>${cd(t.qCd)}`) +
             pw('E', t.barrelOn ? 'Ağaç sök' : 'Fıçıyı tak', d.e.cost, t.barrelOn ? ` <b>${t.wood}/${d.hauler.wood} kütük</b>` : '') +
             pw('F', 'Isırık', CFG.titan.bite.cost, cd(t.biteCd)) +
@@ -396,7 +405,8 @@ export class Hud {
       } else
       this.html(
         'titanInfo',
-        pw('Sol tık', d.punch.name, d.punch.cost) +
+        fused +
+          pw('Sol tık', d.punch.name, d.punch.cost) +
           pw('Q', d.q.name, d.q.cost, d.q.kind === 'buff' && t.stone ? ' <b>AKTİF</b>' : cd(t.qCd)) +
           pw('E', d.e.name, d.e.cost, d.e.kind === 'buff' && t.stone ? ' <b>AKTİF</b>' : cd(t.eCd)) +
           (d.x ? pw('X', d.x.name, d.x.cost, cd(t.xCd)) : '') +

@@ -244,8 +244,8 @@ export class TouchControls {
           ? {
               meter: m.value,
               punch: { name: d.punch.name, cost: d.punch.cost, cd: 0 },
-              q: { name: d.hauler ? `${d.q.name} ×${t.ammo}` : d.q.name, cost: d.q.cost, cd: t.qCd },
-              e: { name: d.hauler ? (t.barrelOn ? `Ağaç sök ${t.wood}/${d.hauler.wood}` : 'Fıçıyı tak') : d.e.name, cost: d.e.cost, cd: t.eCd },
+              q: { name: d.hauler && t.setId === d.id ? `${d.q.name} ×${t.ammo}` : d.q.name, cost: d.q.cost, cd: t.qCd },
+              e: { name: d.hauler && t.setId === d.id ? (t.barrelOn ? `Ağaç sök ${t.wood}/${d.hauler.wood}` : 'Fıçıyı tak') : d.e.name, cost: d.e.cost, cd: t.eCd },
               x: d.x ? { name: d.x.name, cost: d.x.cost, cd: t.xCd } : undefined,
               claim: t.claimable,
               leap: d.napeLeap ? { ready: t.aimed !== null, cd: t.leapCd } : undefined,

@@ -594,6 +594,9 @@ export class Player {
       if (inp.pressed('KeyF')) this.titan.bite(this);
       if (inp.pressed('KeyR')) this.titan.steam(this);
       if (inp.pressed('KeyX')) this.titan.cast('x', this);
+      // Tab: çarkta aktarılmış güçler arasında geçer.
+      if (inp.pressed('Tab')) this.titan.switchSet();
+      for (const id of this.titan.sets) if (inp.pressed(`Set_${id}`)) this.titan.switchSet(id);
       // L: şansla çıkan görünüşü al; alınacak bir şey yoksa Dev Güçleri sayfası.
       if (inp.pressed('KeyL') && !this.titan.claim()) g.powerPage.show(this.titan.def.id);
       if (inp.pressed('Space') && this.titan.tryLeap(this)) {
