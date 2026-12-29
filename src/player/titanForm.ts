@@ -14,6 +14,7 @@ import { animateCollapse, newCollapse, resetPose, type Collapse } from '../enemi
 import { skinFor } from '../data/titanSkins';
 import { RARITY, rareFor, claimRare, type RareSkin } from '../data/rareSkins';
 import { FORM_TRAITS, rollSize, scaleDef } from '../data/formTraits';
+import { carriedOf, fuseArmor, fuseHit, lentPowers, lentTraits, nextSet, powerSets } from '../systems/fusion';
 import { addMastery, hasPower, MASTERY_GAIN, masteryLevel, masteryMult, NODE_EFFECT, upgradeAbility } from '../systems/mastery';
 import { canLeapTo, leapHeight, leapPlan, NAPE_LEAP, napeHits } from '../systems/napeLeap';
 import { WALL_HIT, WALL_TOTAL, wallPose, type WallPose } from '../systems/wallScene';
@@ -49,6 +50,10 @@ export class TitanForm {
   qCd = 0;
   eCd = 0;
   xCd = 0;
+  /** Q, E ve X'i veren dev: kendisi ya da çarkta gücü aktarılmış bir dev (Tab ile değişir). */
+  setId: FormId = 'ofke';
+  /** Seçili olmayan takımların bekleme süreleri. */
+  private readonly bank = new Map<FormId, { q: number; e: number; x: number }>();
   /** Bu dönüşümde şansla çıkan (ya da giyili) özel görünüş ve gövdenin boy çarpanı. */
   rare: RareSkin | null = null;
   sizeK = 1;
@@ -221,6 +226,8 @@ export class TitanForm {
     const save = this.game.save;
     this.rare = rareFor(save, id, Math.random());
     this.sizeK = rollSize(FORM_TRAITS[id].size, Math.random(), Math.random()) * (this.rare?.size ?? 1);
+    this.setId = id;
+    this.bank.clear();
     this.def = this.tuned(id);
     this.xCd = 0;
     this.leap = null;
@@ -274,13 +281,18 @@ export class TitanForm {
     const s = this.game.save;
     const has = (n: Parameters<typeof hasPower>[2]) => hasPower(s, id, n);
     const d = scaleDef(FORMS[id], this.sizeK);
-    const hard = has('vur') ? NODE_EFFECT.vur : 1;
+    const hard = (has('vur') ? NODE_EFFECT.vur : 1) * fuseHit(s.fused, id);
+    // Güçler seçili takımdan gelir; ustalıkları da o devin kendi açılmış ustalıklarıdır.
+    const src = this.setId;
+    const set = src === id ? d : lentPowers(src);
+    const lent = (n: Parameters<typeof hasPower>[2]) => hasPower(s, src, n);
     return {
       ...d,
-      q: has('q') ? upgradeAbility(d.q) : d.q,
-      e: has('e') ? upgradeAbility(d.e) : d.e,
-      x: has('ozel') ? FORM_TRAITS[id].special : undefined,
-      armor: d.armor * (has('deri') ? NODE_EFFECT.deri : 1),
+      ...(src === id ? {} : lentTraits(d, src)),
+      q: lent('q') ? upgradeAbility(set.q) : set.q,
+      e: lent('e') ? upgradeAbility(set.e) : set.e,
+      x: lent('ozel') ? FORM_TRAITS[src].special : undefined,
+      armor: fuseArmor(s.fused, id) * (has('deri') ? NODE_EFFECT.deri : 1),
       drain: d.drain * (has('soluk') ? NODE_EFFECT.soluk : 1),
       punch: { ...d.punch, dmg: d.punch.dmg * hard },
       slam: { ...d.slam, dmg: d.slam.dmg * hard },
@@ -290,6 +302,44 @@ export class TitanForm {
   /** Dev Güçleri sayfasında bir güç açılınca, dönüşmüş form da hemen güçlenir. */
   refreshPowers() {
     this.def = this.tuned(this.def.id);
+  }
+
+  /** Dönüşülen devin elindeki güç takımları (ilki kendisininki). */
+  get sets() {
+    return powerSets(this.game.save.fused, this.def.id);
+  }
+
+  /** Güç takımını değiştirir: verilmezse sıradakine geçer. Her takımın bekleme süresi ayrı işler. */
+  switchSet(to?: FormId) {
+    const g = this.game;
+    const s = g.save.fused;
+    if (carriedOf(s, this.def.id).length === 0) {
+      g.hud.toast('Aktarılmış güç yok — insan formunda Tab ile çarkı aç, bir devi bu devin üstüne sürükle');
+      return;
+    }
+    const next = to ?? nextSet(s, this.def.id, this.setId);
+    if (next === this.setId || !this.sets.includes(next) || this.rushT > 0 || this.leap || this.carried) return;
+    this.bank.set(this.setId, { q: this.qCd, e: this.eCd, x: this.xCd });
+    const b = this.bank.get(next);
+    this.qCd = b?.q ?? 0;
+    this.eCd = b?.e ?? 0;
+    this.xCd = b?.x ?? 0;
+    this.setId = next;
+    this.def = this.tuned(this.def.id);
+    const f = FORMS[next];
+    const p = g.player;
+    const H = this.def.height;
+    this.ring(p, H * 0.9, H * 0.5, f.color);
+    this.ring(p, H * 0.5, 1, 0xffffff);
+    v.set(p.pos.x, p.pos.y + H * 0.55, p.pos.z);
+    g.particles.burst(v, 46, 16, 0.9, f.color, H * 0.3, 5);
+    g.audio.crystal();
+    g.hud.callout(next === this.def.id ? 'KENDİ GÜCÜ' : `${f.name.toLocaleUpperCase('tr')} GÜCÜ`);
+  }
+
+  /** Güç takımının rengi: halkalar ve ışınlar gücü veren devin rengiyle parlar. */
+  private get hue() {
+    return FORMS[this.setId].color;
   }
 
   /** Üstündeki özel görünüş henüz alınmamış mı (L ile alınır). */
@@ -847,7 +897,7 @@ export class TitanForm {
     const cd = slot === 'q' ? this.qCd : slot === 'e' ? this.eCd : this.xCd;
     const g = this.game;
     if (!ab) {
-      g.hud.toast(`Özel güç kapalı: ${FORM_TRAITS[this.def.id].special.name} — L ile Dev Güçleri sayfasından aç`);
+      g.hud.toast(`Özel güç kapalı: ${FORM_TRAITS[this.setId].special.name} — L ile Dev Güçleri sayfasından aç`);
       return;
     }
     if (cd > 0 || this.rushT > 0 || this.biteT >= 0 || this.leap || this.wall) return;
@@ -892,9 +942,9 @@ export class TitanForm {
           }
         }
         g.shakeCam(ab.fill ? 1.4 : 1);
-        this.ring(p, ab.radius * 0.8, H * 0.85, this.def.color);
+        this.ring(p, ab.radius * 0.8, H * 0.85, this.hue);
         // Taç Soyu: kükreyiş (ışık ya da sis değil) bazen yanında dost dönüşümcüleri uyandırır.
-        if (this.def.id === 'coban') {
+        if (this.setId === 'coban') {
           // Canavar Dev: kükreyişi yakındaki gizli dönüşümcü köylüleri uyandırır; hepsi baktığın deve saldırır.
           const woke = g.villagers.rally(p.pos.x, p.pos.z, ab.radius);
           const target = this.biteTarget(p, 8);
@@ -943,11 +993,11 @@ export class TitanForm {
         g.audio.swing();
         break;
       case 'burst':
-        if (this.def.crystal) g.crystals.burst(p.pos.x, p.pos.z, ab.radius, 34, H * 0.55);
+        if (FORMS[this.setId].crystal) g.crystals.burst(p.pos.x, p.pos.z, ab.radius, 34, H * 0.55);
         this.hitArea(p, p.pos.x, p.pos.z, ab.radius, ab.dmg * this.mult, ab.armorBreak || this.stone, ab.stun);
         g.audio.stomp();
         g.shakeCam(1.1);
-        this.ring(p, ab.radius, 1, this.def.color);
+        this.ring(p, ab.radius, 1, this.hue);
         this.ring(p, ab.radius * 0.6, 0.6, 0xa39a86);
         break;
       case 'beam': {
@@ -967,11 +1017,11 @@ export class TitanForm {
         const y = p.pos.y + H * 0.82;
         for (let i = 0; i < 90; i++) {
           const d = 3 + (i / 90) * ab.length;
-          g.particles.emit(p.pos.x + sx * d, y - d * 0.02 + (Math.random() - 0.5) * 2, p.pos.z + sz * d, sx * 30, (Math.random() - 0.5) * 6, sz * 30, 0.5 + Math.random() * 0.4, i % 3 === 0 ? 0xffffff : this.def.color);
+          g.particles.emit(p.pos.x + sx * d, y - d * 0.02 + (Math.random() - 0.5) * 2, p.pos.z + sz * d, sx * 30, (Math.random() - 0.5) * 6, sz * 30, 0.5 + Math.random() * 0.4, i % 3 === 0 ? 0xffffff : this.hue);
         }
         v.set(p.pos.x + sx * 8, y, p.pos.z + sz * 8);
         look.set(sx, 0, sz);
-        g.slashes.spawn(v, look, 7, this.def.color, Math.PI / 2, 0.45);
+        g.slashes.spawn(v, look, 7, this.hue, Math.PI / 2, 0.45);
         g.audio.beam();
         g.shakeCam(0.9);
         g.hud.flash('#ffffff', 0.18, 0.3);
@@ -1327,6 +1377,11 @@ export class TitanForm {
     if (this.qCd > 0) this.qCd -= dt;
     if (this.eCd > 0) this.eCd -= dt;
     if (this.xCd > 0) this.xCd -= dt;
+    for (const b of this.bank.values()) {
+      b.q = Math.max(0, b.q - dt);
+      b.e = Math.max(0, b.e - dt);
+      b.x = Math.max(0, b.x - dt);
+    }
     if (this.leapCd > 0) this.leapCd -= dt;
     this.updateCursor(p);
     this.updateWall(dt, p);

@@ -1,4 +1,5 @@
-import { CFG } from './config';
+import { STORY_VILLAGES, type StoryVillage } from '../world/layout';
+import { CFG, outerGate } from './config';
 import type { TitanId } from './titans';
 import type { BossId, CommonKind, GiantKind } from '../enemies/giantTypes';
 import type { TechId } from './techniques';
@@ -83,23 +84,25 @@ export interface Chapter {
 }
 
 const W = CFG.world.walls;
+const SPAWN_Z = CFG.player.spawn.z;
 const IN = W[0].r;
 const MID = W[1].r;
 const OUT = W[2].r;
 /** Her surun +Z yolundaki kapı kasabasının dış kapısı. */
-const IN_G = IN + W[0].district;
-const MID_G = MID + W[1].district;
-const OUT_G = OUT + W[2].district;
+const IN_G = outerGate(W[0]);
+const MID_G = outerGate(W[1]);
+const OUT_G = outerGate(W[2]);
 
 /** Sur ötesindeki son hedef: simyacıların çağrı kulesi. */
 export const BEACON: [number, number] = [0, OUT_G + 260];
 
 /** Son sezonun köyleri: açık köy, koru içindeki köy, ormanlık köy ve sur ötesindeki iki köy. */
-const OVA: [number, number] = [381, 2697];
-const KORU: [number, number] = [-120, 2688];
-const ORMAN: [number, number] = [674, 2146];
-const ESIK: [number, number] = [1106, 3506];
-const GOLGE: [number, number] = [983, 4106];
+const at = (id: StoryVillage): [number, number] => [STORY_VILLAGES[id].x, STORY_VILLAGES[id].z];
+const OVA = at('ova');
+const KORU = at('koru');
+const ORMAN = at('orman');
+const ESIK = at('esik');
+const GOLGE = at('golge');
 
 const rep = (kind: CommonKind, n: number): CommonKind[] => Array.from({ length: n }, () => kind);
 
@@ -132,7 +135,7 @@ export const CHAPTERS: Chapter[] = [
           { kind: 'tech', text: 'Kasırga: bir maketin dibine gir, Y’ye bas — bacaklarını keser', tech: 'kasirga' },
           { kind: 'kill', text: 'Üç talim maketinin ensesini kes (sol tık: kanca · yakında sol tık: kılıç)', count: 3, tag: 's1-maket', by: 'blade' },
         ],
-        spawns: [{ on: 0, tag: 's1-maket', kinds: ['dummy', 'dummy', 'dummy'], fixed: [[-7, 118], [8, 88], [-6, 58]] }],
+        spawns: [{ on: 0, tag: 's1-maket', kinds: ['dummy', 'dummy', 'dummy'], fixed: [[-7, SPAWN_Z - 107], [8, SPAWN_Z - 137], [-6, SPAWN_Z - 167]] }],
         xp: 30,
       },
       {

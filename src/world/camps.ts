@@ -23,7 +23,7 @@ export class Camps {
 
   constructor(private readonly game: Game) {
     const w = game.world;
-    this.sites = w.landmarks;
+    this.sites = w.landmarks.filter((m) => !m.noCamp);
     const n = this.sites.length;
     const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 7, 6).translate(0, 3.5, 0);
     const clothGeo = new THREE.BoxGeometry(0.06, 1.6, 2.4).translate(0, 6.1, 1.25);

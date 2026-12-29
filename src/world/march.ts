@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import { KIND } from '../systems/fxRules';
 import { CFG } from '../data/config';
-import { BOSSES } from '../enemies/giantTypes';
+import { BOSSES, MARCH_GUARD } from '../enemies/giantTypes';
 import { Giant } from '../enemies/giant';
 import { buildHumanoid, type Humanoid } from '../enemies/humanoid';
 import { mulberry32 } from '../core/rng';
@@ -11,10 +11,23 @@ import { EDGE } from './layout';
 
 const M = CFG.march;
 const v = new THREE.Vector3();
+const shift = new THREE.Matrix4();
 const REALM_Y = 1500;
 const REALM_R = 300;
 const ICE_FOG = 0x5f86a6;
 const TALK_REACH = 4.5;
+
+/**
+ * Yürüyen Dev'lerin koldaki yerleri: Koruyucu Dev'e göre [sağa, ileri] (m). İkişer ikişer iki yanında, dörder dörder ardında;
+ * hiçbiri kemik gövdenin altında ya da kollarının arasında kalmaz.
+ */
+export const WALKER_SLOTS: [number, number][] = [
+  [-165, 70], [165, 70],
+  [-150, -60], [150, -60], [-255, -20], [255, -20],
+  [-150, -190], [150, -190], [-250, -150], [250, -150],
+  [-120, -320], [120, -320], [-225, -290], [225, -290],
+];
+const GUARD_SPOTS: [number, number][] = [[-8, 74], [9, 30], [-10, -4], [8, -36], [-6, -78]];
 
 export type MarchEnd = 'won' | 'survived' | 'lost';
 
@@ -54,6 +67,16 @@ export class March {
   /** Koruyucu Dev canı yarıya inince muazzam forma büründü mü. */
   private morphed = false;
   private readonly walkers: Giant[] = [];
+  /** Göğüs tablasındaki nöbetçiler, düşen dalga sayısı ve yeni dalgaya kalan süre. */
+  private guards: Giant[] = [];
+  private waves = 0;
+  private guardT = 0;
+  /** Kemik gövdenin bir önceki karedeki yeri (üstündekileri taşımak için) ve yürüyüş hızı. */
+  private readonly prev = new THREE.Matrix4();
+  private readonly lastPos = new THREE.Vector3();
+  private pace = 0;
+  private lastYaw = 0;
+  private inside = false;
   private group: THREE.Group | null = null;
   private guide: Humanoid | null = null;
   private readonly guidePos = new THREE.Vector3();
@@ -244,12 +267,12 @@ export class March {
         {
           key: '1',
           text: 'Büyük Yürüyüş’ü başlat',
-          sub: `Koruyucu Dev ve ${M.walkers} Yürüyen Dev üstüne gelir · ${clock(M.time)} dayan ya da Koruyucu Dev’i öldür · ödül ◆ ${M.reward.coins}`,
+          sub: `Koruyucu Dev ve ${WALKER_SLOTS.length} Yürüyen Dev üstüne gelir · ${clock(M.time)} dayan ya da Koruyucu Dev’i öldür · ödül ◆ ${M.reward.coins}`,
           off: false,
         },
         { key: '2', text: 'Geri dön', sub: 'Hiçbir şey olmadan dünyana dönersin', off: false },
       ],
-      note: 'Surlardaki toplara geç (E), manevra teçhizatınla enselerine ulaş; gücün yetmezse kaç.',
+      note: 'Kaburgaların arasından Koruyucu Dev’in içine gir: göğüs tablasında nöbetçiler, ortada Buz Yürek var. Surlardaki topları da kullan (E).',
     };
   }
 
@@ -273,12 +296,24 @@ export class March {
     this.enlist(leader);
     this.leader = leader;
     this.morphed = false;
-    for (let i = 0; i < M.walkers; i++) {
-      const side = (i - (M.walkers - 1) / 2) * M.spacing;
-      const w = new Giant(BOSSES.yuruyen, lx + dx * 70 - dz * side, lz + dz * 70 + dx * side, g);
+    const c = Math.cos(leader.yaw);
+    const s = Math.sin(leader.yaw);
+    for (const [x, z] of WALKER_SLOTS) {
+      const w = new Giant(BOSSES.yuruyen, lx + x * c + z * s, lz - x * s + z * c, g);
       this.enlist(w);
+      w.yaw = leader.yaw;
       this.walkers.push(w);
     }
+    this.lastPos.copy(leader.pos);
+    this.pace = 8;
+    this.lastYaw = leader.yaw;
+    this.inside = false;
+    this.waves = 0;
+    leader.body.root.rotation.y = leader.yaw;
+    leader.long!.rig.updateWorldMatrix(true, false);
+    this.prev.copy(leader.long!.rig.matrixWorld);
+    g.world.deck = (x, z) => this.leader?.long?.floorAt(x, z) ?? null;
+    this.spawnGuards();
     this.active = true;
     this.result = null;
     this.timeLeft = M.time;
@@ -286,25 +321,93 @@ export class March {
     g.strikeAt(lx, leader.pos.y, lz, leader.h, 0xdff2ff);
     g.shakeCam(1.4);
     g.audio.roar();
-    g.hud.banner('BÜYÜK YÜRÜYÜŞ', 'Koruyucu Dev ve ardındaki devler yürüyor — toplara geç, ensesine ulaş ya da kaç');
+    g.hud.banner('BÜYÜK YÜRÜYÜŞ', 'Koruyucu Dev ve Muazzam Dev’ler yürüyor — kaburgalarının arasından içine gir ya da toplara geç');
+    g.hud.toast('Göğüs kafesinin içinde bir kemik güverte var: nöbetçileri kes, ortadaki Buz Yürek’e vur');
+  }
+
+  /** Göğüs tablasına yeni bir nöbetçi dalgası çıkarır. */
+  private spawnGuards() {
+    const L = this.leader?.long;
+    if (!L) return;
+    this.waves += 1;
+    this.guardT = M.guardDelay;
+    for (let i = 0; i < M.guards; i++) {
+      const [x, z] = GUARD_SPOTS[i % GUARD_SPOTS.length];
+      L.toWorld(v.set(x, 0, z), v);
+      const gi = new Giant(MARCH_GUARD, v.x, v.z, this.game);
+      gi.deck = L;
+      gi.pos.y = L.floorY();
+      this.enlist(gi);
+      gi.home = null; // güverteyle birlikte yer değiştirir: bağlı olduğu bir yer yoktur
+      this.guards.push(gi);
+    }
+  }
+
+  /** Kemik gövde yürürken güvertesindekileri de taşır: nöbetçiler ve göğüs tablasında duran oyuncu onunla birlikte döner, ilerler. */
+  private carry(dt: number) {
+    const l = this.leader;
+    const L = l?.long;
+    if (!l || !L) return;
+    const p = this.game.player;
+    L.rig.updateWorldMatrix(true, false);
+    const step = shift.copy(L.rig.matrixWorld).multiply(this.prev.invert());
+    this.prev.copy(L.rig.matrixWorld);
+    for (const gi of this.guards) {
+      if (!gi.deck || gi.gone) continue;
+      gi.pos.applyMatrix4(step);
+      gi.yaw += l.yaw - this.lastYaw;
+    }
+    const floor = L.floorAt(p.pos.x, p.pos.z);
+    if (floor !== null && p.onGround && Math.abs(p.pos.y - floor) < 3 && !p.dead) p.pos.applyMatrix4(step);
+    this.lastYaw = l.yaw;
+    if (dt > 0) this.pace += (Math.hypot(l.pos.x - this.lastPos.x, l.pos.z - this.lastPos.z) / dt - this.pace) * Math.min(1, dt * 2);
+    this.lastPos.copy(l.pos);
+    // İçeri ilk giriş.
+    const now = L.contains(p.pos);
+    if (now && !this.inside) {
+      this.game.hud.banner('KEMİK KAFES', 'Koruyucu Dev’in içindesin — nöbetçileri kes, ortada asılı Buz Yürek’e kılıçla vur');
+      this.inside = true;
+    }
+    this.guards = this.guards.filter((gi) => !gi.gone);
+    if (this.waves < M.guardWaves && !this.guards.some((gi) => gi.alive)) {
+      this.guardT -= dt;
+      if (this.guardT <= 0) {
+        this.spawnGuards();
+        this.game.hud.toast('Kemik güvertede yeni nöbetçiler belirdi');
+      }
+    }
+  }
+
+  /** Yürüyen devlerin koldaki yerini Koruyucu Dev'in yürüyüşüne göre günceller. */
+  private setSlots() {
+    const l = this.leader;
+    if (!l) return;
+    const c = Math.cos(l.yaw);
+    const s = Math.sin(l.yaw);
+    this.walkers.forEach((w, i) => {
+      const [x, z] = WALKER_SLOTS[i];
+      w.slot = { x: l.pos.x + x * c + z * s, z: l.pos.z - x * s + z * c, yaw: l.yaw, speed: Math.max(4, this.pace) };
+    });
   }
 
   /**
-   * Koruyucu Dev'in canı yarıya indi: iskelet gövde buhara boğulur, içinden ayakta yürüyen muazzam bir dev çıkar.
-   * Yavaş yürür ama çok sert vurur; tekmesi surları yıkar.
+   * Koruyucu Dev'in canı yarıya indi: kemik gövde baştan kuyruğa dağılıp sise karışır, aynı anda göğsünün olduğu yerde
+   * ayakta duran, uzun saçlı bir Muazzam Dev belirir. Yavaş yürür ama çok sert vurur; tekmesi surları yıkar.
    */
   private morph(old: Giant) {
     const g = this.game;
     const x = old.pos.x;
     const z = old.pos.z;
     const hp = old.hp;
-    const i = g.giants.indexOf(old);
-    if (i >= 0) g.giants.splice(i, 1);
-    old.dispose(g.scene);
+    // Eski gövde aynı karede kalkar; nöbetçiler ve üstündekiler boşluğa düşer.
+    old.boneDust(g, 46, 2.2);
+    g.world.deck = null;
+    for (const gi of this.guards) gi.leaveDeck();
+    this.remove(old);
     const K = BOSSES.kemik;
     const Y = BOSSES.yikici;
-    const gi = new Giant({ ...Y, name: 'Koruyucu Dev', minH: M.morphH, maxH: M.morphH, hair: { color: 0x14110f, style: 'mane' }, hpBase: hp / CFG.giantPower.hp, hpPerM: 0, speed: Y.speed * M.morphSpeed, dmg: Y.dmg * M.morphDmg, aggro: K.aggro, napeCuts: 4, colossal: K.colossal, xp: K.xp }, x, z, g);
-    g.giants.push(gi);
+    const gi = new Giant({ ...Y, name: 'Koruyucu Dev', minH: M.morphH, maxH: M.morphH, hair: { color: 0xdfe8ee, style: 'mane' }, hpBase: hp / CFG.giantPower.hp, hpPerM: 0, speed: Y.speed * M.morphSpeed, dmg: Y.dmg * M.morphDmg, aggro: K.aggro, napeCuts: 4, colossal: K.colossal, xp: K.xp }, x, z, g);
+    gi.yaw = old.yaw;
     this.enlist(gi);
     this.leader = gi;
     this.morphed = true;
@@ -314,11 +417,12 @@ export class March {
       g.smoke.burst(v, 26, 20, 5, 0xf0e8dc, 14, 4, 14, 2.4);
     }
     g.rings.spawn(x, gi.pos.y, z, 140, 0xfff0d0, 1.2);
+    g.player.invuln = Math.max(g.player.invuln, 3); // içinden düşen oyuncuya toparlanma payı
     g.shakeCam(1.6);
     g.audio.explosion(x, z);
     g.audio.roar();
     g.hud.flash('#fff4e0', 0.8, 0.9);
-    g.hud.banner('KORUYUCU DEV MUAZZAM FORMDA', 'Dağ gibi, beline inen kara saçlı; yavaş yürüyor ama çok sert vuruyor; surları yıkabilir — ensesine dört temiz kesik gerek');
+    g.hud.banner('KORUYUCU DEV MUAZZAM FORMDA', 'Kemikler dağıldı, içinden ak saçlı bir Muazzam Dev çıktı; çok sert vuruyor, surları yıkabilir — ensesine dört temiz kesik gerek');
   }
 
   private enlist(gi: Giant) {
@@ -331,19 +435,22 @@ export class March {
     g.giants.push(gi);
   }
 
+  /** Devi oyundan bütünüyle kaldırır: listede tek kaydı bile kalmaz, saplı kancalar da çözülür. */
+  private remove(gi: Giant) {
+    const L = this.game.giants;
+    for (let i = L.length - 1; i >= 0; i--) if (L[i] === gi) L.splice(i, 1);
+    gi.gone = true;
+    gi.dispose(this.game.scene);
+  }
+
   private clearGiants() {
     const g = this.game;
-    for (const gi of [this.leader, ...this.walkers]) {
-      if (!gi) continue;
-      const i = g.giants.indexOf(gi);
-      // Ölenler eriyip kemik bırakır; hâlâ ayakta olanlar sahneden kalkar.
-      if (i >= 0 && gi.alive) {
-        gi.dispose(g.scene);
-        g.giants.splice(i, 1);
-      }
-    }
+    g.world.deck = null;
+    // Ölenler eriyip kemik bırakır; hâlâ ayakta olanlar sahneden kalkar.
+    for (const gi of [this.leader, ...this.walkers, ...this.guards]) if (gi?.alive && g.giants.includes(gi)) this.remove(gi);
     this.leader = null;
     this.walkers.length = 0;
+    this.guards.length = 0;
   }
 
   private finish(end: MarchEnd) {
@@ -355,7 +462,9 @@ export class March {
     this.cooldown = M.cooldown;
     if (end === 'won') {
       // Koruyucu Dev düşünce ardındaki devler de yıkılır.
-      for (const w of this.walkers) if (w.alive) w.titanHit(1e7, g, true, p);
+      g.world.deck = null;
+      for (const w of this.guards) w.leaveDeck();
+      for (const w of [...this.walkers, ...this.guards]) if (w.alive) w.titanHit(1e7, g, true, p, true, { other: true });
       g.grantCoins(M.reward.coins);
       g.grantXp(M.reward.xp);
       g.meter.value = g.meter.max;
@@ -363,6 +472,7 @@ export class March {
       g.hud.banner('YÜRÜYÜŞ DURDU', `Koruyucu Dev düştü, ardındakiler yıkıldı · +${M.reward.coins} puan · +${M.reward.xp} XP`);
       this.leader = null;
       this.walkers.length = 0;
+      this.guards.length = 0;
     } else if (end === 'survived') {
       g.grantCoins(M.survive.coins);
       g.grantXp(M.survive.xp);
@@ -382,7 +492,9 @@ export class March {
     const line = this.active
       ? l?.state === 'downed'
         ? 'Koruyucu Dev yerde — ensesine vur!'
-        : `Kalan ${clock(this.timeLeft)} · ${alive} yürüyen dev`
+        : this.inside && !this.morphed
+          ? `Kalan ${clock(this.timeLeft)} · Buz Yürek’e vur · ${this.guards.filter((w) => w.alive).length} nöbetçi`
+          : `Kalan ${clock(this.timeLeft)} · ${alive} yürüyen dev`
       : this.result === 'won'
         ? 'Yürüyüş durdu'
         : this.result === 'survived'
@@ -430,8 +542,10 @@ export class March {
     this.alertT -= dt;
     if (this.alertT <= 0) {
       this.alertT = 2;
-      for (const gi of [this.leader, ...this.walkers]) if (gi?.alive) gi.alert();
+      for (const gi of [this.leader, ...this.walkers, ...this.guards]) if (gi?.alive) gi.alert();
     }
+    this.carry(dt);
+    this.setSlots();
     const l = this.leader;
     if (l?.alive && !this.morphed && l.hp <= l.maxHp * M.morphAt) this.morph(l);
     const end = marchOutcome(this.leader?.alive ?? false, this.timeLeft, p.dead);

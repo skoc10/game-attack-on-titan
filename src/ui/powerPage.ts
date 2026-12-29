@@ -89,7 +89,7 @@ export class PowerPage {
     g.audio.levelUp();
     g.hud.callout(this.label(node).toLocaleUpperCase('tr'));
     g.hud.toast(`${FORMS[f].name}: ${this.label(node)} açıldı${node === 'ozel' ? ' — dev formunda X' : ''}`);
-    if (g.player.mode === 'titan' && g.player.titan.def.id === f) g.player.titan.refreshPowers();
+    if (g.player.mode === 'titan' && (g.player.titan.def.id === f || g.player.titan.setId === f)) g.player.titan.refreshPowers();
   }
 
   private wear(id: string) {

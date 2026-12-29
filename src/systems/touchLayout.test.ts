@@ -56,7 +56,7 @@ describe('touchLayout', () => {
     const l = touchLayout(base({ interact: 'open', canTransform: true, formChoices: 2, sargi: 3 }));
     expect(l.r3?.label).toBe('AÇ');
     expect(l.o1?.label).toBe('DÖNÜŞ');
-    expect(l.o4?.label).toBe('İĞNE');
+    expect(l.o4?.label).toBe('ÇARK');
     expect(l.o5?.sub).toBe('×3');
   });
   it('atlıyken atı çağırma tuşu yok, zıplama attan indirir', () => {
@@ -119,7 +119,7 @@ describe('sur topu', () => {
 describe('touchText', () => {
   it('klavye tuşlarını ekran tuşlarının adlarıyla değiştirir', () => {
     expect(touchText('Atına bin (F ile çağır, E ile bin)')).toBe('Atına bin (AT tuşuyla çağır, BİN tuşuyla bin)');
-    expect(touchText('Tab ile Kaya’yı seç ve dönüş (T)')).toBe('İĞNE tuşuyla Kaya’yı seç ve dönüş (DÖNÜŞ)');
+    expect(touchText('Tab ile Kaya’yı seç ve dönüş (T)')).toBe('ÇARK tuşuyla Kaya’yı seç ve dönüş (DÖNÜŞ)');
     expect(touchText('Patlar mızrak +1 — Q ile fırlat')).toBe('Patlar mızrak +1 — MIZRAK tuşuyla fırlat');
     expect(touchText('Gaz yok — kılıçla kes (sol tık)')).toBe('Gaz yok — kılıçla kes (KES tuşu)');
   });

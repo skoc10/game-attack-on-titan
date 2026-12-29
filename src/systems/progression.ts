@@ -1,3 +1,4 @@
+import { sanitizeFuse, type FuseSave } from './fusion';
 import { RAIDS, RAID_TIERS, type RaidId, type RaidTier } from '../data/raids';
 import { sanitizeCamps } from './camps';
 import { SKILL_IDS, SKILLS, type SkillId } from '../data/skills';
@@ -13,6 +14,10 @@ import { TITAN_SKINS } from '../data/titanSkins';
 import { FORM_IDS, type FormId } from '../data/titans';
 import { RARE_BY_ID, RARE_SKINS } from '../data/rareSkins';
 import { sanitizeMastery, type PowerNode } from './mastery';
+import { newTreasure, sanitizeTreasure, type TreasureSave } from './treasure';
+
+/** Dünyanın yerleşimi değişince artırılır: yapı sırasına bağlı kayıtlar (doğuş noktaları) o zaman sıfırlanır. */
+export const WORLD_VERSION = 2;
 
 export type GameMode = 'story' | 'free';
 export type ClassId = 'nefer' | 'as' | 'muhafiz' | 'taktisyen';
@@ -50,6 +55,10 @@ export interface SaveData {
   /** Uğranan yapılar (doğuş noktaları, yapı sırasıyla) ve şu an seçili olanı (-1: şehir). */
   camps: number[];
   camp: number;
+  /** Doğuş noktalarının ait olduğu dünya sürümü. */
+  world: number;
+  /** Süren hazine avı ve bulunan hazineler. */
+  treasure: TreasureSave;
   /** Beceri ağacı: alınan beceriler ve harcanmamış beceri puanı (dev öldürerek kazanılır). */
   skills: SkillId[];
   skillPts: number;
@@ -74,6 +83,8 @@ export interface SaveData {
   powers: Partial<Record<FormId, PowerNode[]>>;
   /** Yiyerek kazanılan formlar: iğnesiz, dolu barla dönüşülür. */
   learned: FormId[];
+  /** Dev çarkında aktarılan güçler: alan form → güçlerini aldığı formlar. */
+  fused: FuseSave;
 }
 
 /** Serbest av ve baskınlar, hikâyenin ilk görevi (talim) bitince açılır. */
@@ -115,6 +126,8 @@ export function newSave(): SaveData {
     raidBest: {},
     camps: [],
     camp: -1,
+    world: WORLD_VERSION,
+    treasure: newTreasure(),
     skills: [],
     skillPts: 0,
     trials: newTrialSave(),
@@ -131,6 +144,7 @@ export function newSave(): SaveData {
     rareOn: {},
     mastery: {},
     powers: {},
+    fused: {},
     learned: [],
   };
 }
@@ -275,7 +289,11 @@ export function sanitizeSave(raw: unknown): SaveData {
   d.mastery = ms.mastery;
   d.powers = ms.powers;
   d.learned = FORM_IDS.filter((id) => strs(r.learned).includes(id));
-  const cp = sanitizeCamps(r.camps, r.camp, 100000);
+  d.fused = sanitizeFuse(r.fused);
+  d.treasure = sanitizeTreasure(r.treasure);
+  // Eski dünyanın yapı sırası bugünküyle aynı değildir: doğuş noktaları yeniden keşfedilir.
+  const same = r.world === WORLD_VERSION;
+  const cp = sanitizeCamps(same ? r.camps : [], same ? r.camp : -1, 100000);
   d.camps = cp.camps;
   d.camp = cp.camp;
   if (!freeUnlocked(d)) d.mode = 'story';

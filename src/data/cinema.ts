@@ -1,5 +1,6 @@
 import type { BossId, CommonKind } from '../enemies/giantTypes';
-import { CFG } from './config';
+import { STORY_VILLAGES } from '../world/layout';
+import { CFG, outerGate } from './config';
 
 /**
  * Ara sahneler: sezon açılırken oynayan, kameranın kendi başına gezdiği kısa "film" bölümleri.
@@ -29,9 +30,11 @@ const W = CFG.world.walls;
 const IN = W[0].r;
 const MID = W[1].r;
 const OUT = W[2].r;
-const IN_G = IN + W[0].district;
-const OUT_G = OUT + W[2].district;
+const IN_G = outerGate(W[0]);
+const OUT_G = outerGate(W[2]);
 const SP = CFG.player.spawn;
+const INIS = STORY_VILLAGES.inis;
+const GOLGE = STORY_VILLAGES.golge;
 
 /** Sezon kimliğine göre ara sahne. */
 export const CINEMA: Record<string, Scene> = {
@@ -42,7 +45,7 @@ export const CINEMA: Record<string, Scene> = {
       ['runner', 4, IN_G + 215],
     ],
     shots: [
-      { from: [0, 190, -560], to: [0, 130, -440], look: [0, 30, 0], dur: 6, text: 'Taç Suru. İnsanlığın elinde kalan son halka.' },
+      { from: [0, 250, -1060], to: [0, 170, -800], look: [0, 40, 0], dur: 6, text: 'Taç Suru. İnsanlığın elinde kalan son halka.' },
       { from: [64, 40, IN_G + 66], to: [34, 30, IN_G + 92], look: [4, 8, IN_G + 172], dur: 6, text: 'Kapının ötesi otuz yıldır onların. Çıkanların yarısı geri dönmedi.' },
       { from: [-60, 62, IN - 60], to: [-20, 56, IN - 30], look: [0, 20, IN_G], dur: 5, text: 'Surun tepesindeki nöbetçiler her sabah aynı ovaya bakar.' },
       { from: [10, 7, SP.z + 16], to: [5, 3, SP.z + 8], look: [SP.x, 1.5, SP.z], dur: 5, text: 'Bugün kapı yeniden açılıyor. Bu kez çıkan sensin.' },
@@ -99,32 +102,32 @@ export const CINEMA: Record<string, Scene> = {
   // Kanatlılar köye iner: sahne canlıdır, evler gerçekten yıkılır.
   s6: {
     giants: [
-      ['flyer', 745, 2755],
-      ['flyer', 727, 2850],
-      ['abnormal', 760, 2850],
+      ['flyer', INIS.x + 32, INIS.z - 40],
+      ['flyer', INIS.x + 14, INIS.z + 55],
+      ['abnormal', INIS.x + 47, INIS.z + 55],
     ],
     acts: [
-      { t: 3, who: 0, to: [696, 2779], rise: 9 },
-      { t: 8, who: 1, to: [687, 2812], rise: 10 },
-      { t: 9.2, who: 2, to: [712, 2837], rise: 20 },
-      { t: 13.8, who: 0, to: [735, 2811], rise: 30 },
+      { t: 3, who: 0, to: [INIS.x - 17, INIS.z - 16], rise: 9 },
+      { t: 8, who: 1, to: [INIS.x - 26, INIS.z + 17], rise: 10 },
+      { t: 9.2, who: 2, to: [INIS.x - 1, INIS.z + 42], rise: 20 },
+      { t: 13.8, who: 0, to: [INIS.x + 22, INIS.z + 16], rise: 30 },
     ],
     shots: [
-      { from: [655, 11, 2759], to: [663, 8, 2764], look: [696, 15, 2779], dur: 7, text: 'Kule sustuğunda herkes bayram etti. Üç gün sonra gökten bir şey düştü.' },
-      { from: [649, 13, 2839], to: [656, 9, 2834], look: [696, 11, 2821], dur: 6, text: 'Sonra bir tane daha. Bunlar yürüyerek gelmiyordu.' },
-      { from: [630, 72, 2784], to: [650, 50, 2790], look: [716, 4, 2803], dur: 6, text: 'Çan devleri yalnızca çağırmıyormuş. Göktekileri uyutuyormuş.' },
+      { from: [INIS.x - 58, 11, INIS.z - 36], to: [INIS.x - 50, 8, INIS.z - 31], look: [INIS.x - 17, 15, INIS.z - 16], dur: 7, text: 'Kule sustuğunda herkes bayram etti. Üç gün sonra gökten bir şey düştü.' },
+      { from: [INIS.x - 64, 13, INIS.z + 44], to: [INIS.x - 57, 9, INIS.z + 39], look: [INIS.x - 17, 11, INIS.z + 26], dur: 6, text: 'Sonra bir tane daha. Bunlar yürüyerek gelmiyordu.' },
+      { from: [INIS.x - 83, 72, INIS.z - 11], to: [INIS.x - 63, 50, INIS.z - 5], look: [INIS.x + 3, 4, INIS.z + 8], dur: 6, text: 'Çan devleri yalnızca çağırmıyormuş. Göktekileri uyutuyormuş.' },
     ],
   },
   // Son görevin açılışı: Gök Yıkan sur ötesindeki köyü ezer.
   s6gok: {
-    bosses: [['gokyikan', 1040, 4146]],
+    bosses: [['gokyikan', GOLGE.x + 57, GOLGE.z + 40]],
     acts: [
-      { t: 2.4, who: 0, to: [988, 4091], rise: 12 },
-      { t: 7, who: 0, to: [1011, 4133], rise: 24 },
+      { t: 2.4, who: 0, to: [GOLGE.x + 5, GOLGE.z - 15], rise: 12 },
+      { t: 7, who: 0, to: [GOLGE.x + 28, GOLGE.z + 27], rise: 24 },
     ],
     shots: [
-      { from: [994, 17, 4008], to: [990, 11, 4024], look: [988, 17, 4091], dur: 7, text: 'Hepsinin döndüğü yer burası. En irisi de burada iniyor.' },
-      { from: [1072, 13, 4186], to: [1063, 9, 4178], look: [1010, 14, 4131], dur: 6, text: 'Bulut hizasında döner, gölgesi düştüğü yerde köy kalmaz.' },
+      { from: [GOLGE.x + 11, 17, GOLGE.z - 98], to: [GOLGE.x + 7, 11, GOLGE.z - 82], look: [GOLGE.x + 5, 17, GOLGE.z - 15], dur: 7, text: 'Hepsinin döndüğü yer burası. En irisi de burada iniyor.' },
+      { from: [GOLGE.x + 89, 13, GOLGE.z + 80], to: [GOLGE.x + 80, 9, GOLGE.z + 72], look: [GOLGE.x + 27, 14, GOLGE.z + 25], dur: 6, text: 'Bulut hizasında döner, gölgesi düştüğü yerde köy kalmaz.' },
     ],
   },
 };

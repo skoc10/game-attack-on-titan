@@ -315,7 +315,7 @@ export class World {
     const undo: (() => void)[] = [];
     for (const b of this.buildingsIn(x, z, r)) {
       // Çok uzun yapılar (su kemerinin köprüsü) tek darbeyle bütünüyle çökmez.
-      if (!this.landmarkSolids.has(b) || b.wrecked || Math.max(b.maxX - b.minX, b.maxZ - b.minZ) > 60) continue;
+      if (!this.landmarkSolids.has(b) || b.wrecked || b.strong || Math.max(b.maxX - b.minX, b.maxZ - b.minZ) > 60) continue;
       const was = { ...b };
       hit.push(was);
       undo.push(() => Object.assign(b, was, { wrecked: false }));
@@ -441,6 +441,8 @@ export class World {
 
   /** Buz Âlemi açıkken zemin her yerde bu yüksekliktedir (dünya aşağıda donmuş bekler). */
   realmY: number | null = null;
+  /** Hareketli güverte (Koruyucu Dev'in göğüs tablası): (x, z) onun üstündeyse yüksekliği. */
+  deck: ((x: number, z: number) => number | null) | null = null;
   /** Çim bitmeyen yer (göl gibi); boşsa her yerde biter. */
   bare: ((x: number, z: number) => boolean) | null = null;
 
@@ -452,6 +454,8 @@ export class World {
   groundAt(x: number, z: number, y: number) {
     if (this.realmY !== null) return this.realmY;
     let g = heightAt(x, z);
+    const dk = this.deck?.(x, z) ?? null;
+    if (dk !== null && y >= dk - 1.8) return Math.max(g, dk);
     const wt = wallTopAt(x, z);
     if (wt > g && y >= wt - 1.2) g = wt;
     if (y > g + 20) g = Math.max(g, this.perchAt(x, z, y));

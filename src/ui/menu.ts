@@ -36,9 +36,10 @@ const CONTROLS: [string, string][] = [
   ['Z / X', 'Girdap / Kaçış (beceri ağacından alınınca)'],
   ['B', 'Çelik Soyu: uyanış'],
   ['C', 'Billur koza: 6 sn dokunulmaz ol'],
-  ['I', 'Çanta: kapşon, gözlük ve atkıyı tak/çıkar, sargı kullan (tıklayarak ya da rakamla)'],
+  ['I', 'Envanter modu: eşyaların altta dizilir (kılıç, bıçak, sargı, hazine haritası, kapşon…); rakam ya da tekerlekle seç, sol tıkla kullan'],
   ['H', 'Sargı sar (canın %60’ı)'],
-  ['Tab', 'Dev çarkı: dönüşülecek devi harfine tıklayarak seç (T ile dönüş)'],
+  ['Tab', 'Dev çarkı: harfe tıkla ve dönüşeceğin devi seç · bir devi sol ya da sağ tıkla tutup öbürünün üstüne bırak: güçleri ona geçer · ortaya bırak: aldıklarını geri verir'],
+  ['Tab (dev)', 'Aktarılmış güçler arasında geç (Q, E ve X değişir)'],
   ['T', 'Deve dönüş (bar yarı + iğne)'],
   ['W A S D', 'Klavyeyle hareket (isteğe bağlı)'],
   ['E (surda)', 'Sur topunun başına geç · tıkla: ateş · E: ayrıl'],
@@ -58,8 +59,9 @@ const TOUCH_CONTROLS: [string, string][] = [
   ['AÇ / KONUŞ / BİN', 'Yanına gelince çıkar: kutu, kişi, at'],
   ['DÖNÜŞ', 'Bar yeterince dolunca çıkar: deve dönüş'],
   ['Dev formunda', 'Tuşlar formun güçlerine, ISIRIK ve ÇIK tuşlarına döner'],
-  ['KOZA · SARGI · İĞNE · AT', 'Koza, sargı, iğne seçimi, atı çağır'],
-  ['ÇANTA', 'Kapşonu giy/çıkar, sargı kullan (satırlara dokun)'],
+  ['KOZA · SARGI · ÇARK · AT', 'Koza, sargı, dev çarkı, atı çağır'],
+  ['Dev çarkı', 'Dokun: devi seç · bir devi öbürünün üstüne sürükle: güçleri ona geçer · dev formunda güç adına dokun: değiştir'],
+  ['ENVANTER', 'Eşyaların altta dizilir: dokun ve kullan (kılıç, bıçak, sargı, harita, kapşon…)'],
   ['⚔ BASKINLAR', 'Büyük Baskınlar sayfası: satıra dokunarak baskın başlat ya da sandık aç'],
   ['TOP · ATEŞ', 'Surdaki topun yanında TOP: başına geç · deve nişan al, ATEŞ · İN: ayrıl'],
   ['Harita', 'Dokun: büyük harita · sürükle, iki parmakla yakınlaş, dokunup işaret koy'],
@@ -271,7 +273,7 @@ export class Menu {
               <li>Devin yüzünün önündeyken <b>gözlerine</b> vur: dev bir süre <b>kör olur</b> ve sersemler, seni ancak dibindeyken sezer. Zırhlıların yüzü kapalıdır.</li>
               <li>Renkli ışıklı sandıklardan <b>dev iğnesi</b> topla: her renk başka bir dev. Sarı ışık <b>patlar mızrak</b>, pembe sargı, yeşil ganimet.</li>
               <li>Sur içinde <b>Levazımcı Nuran</b> av puanına eşya satar; <b>Kağan</b> ve <b>Behram</b> ödüllü sözleşme verir (<kbd>E</kbd> ile konuş).</li>
-              <li>Koyu yeşil ışıklı sandıktan çıkan <b>Orman Kapşonu</b>nu giyersen devler seni ancak yakından fark eder (<kbd>I</kbd> ile çanta).</li>
+              <li>Koyu yeşil ışıklı sandıktan çıkan <b>Orman Kapşonu</b>nu giyersen devler seni ancak yakından fark eder (<kbd>I</kbd> ile envanter).</li>
               <li>Sıkışınca <kbd>C</kbd> ile <b>billur kozaya</b> gir: devler sana dokunamaz, kırılınca çevreyi sersemletir.</li>
               <li><kbd>Q</kbd> ile <b>patlar mızrak</b> at: enseye yakın patlarsa zırhlıyı bile öldürür, gövdeye yakın patlarsa devi yere serer.</li>
               <li>Dev barı yarıyı geçince <kbd>T</kbd> ile deve dönüş. Bar <b>hareket ettikçe</b> yanar, yerinde durursan azalmaz; her güç bar harcar, <kbd>F</kbd> ile ısırırsın.</li>

@@ -1,10 +1,10 @@
-import { CFG } from '../data/config';
+import { CFG, outerGate, townCentre } from '../data/config';
 import { angDiff, type Rng } from '../core/rng';
 
 /**
  * Dünyanın yerleşimi (saf hesap, Three.js yok):
  * - ortada şehri çevreleyen Taç Suru, dışında Demir Sur ve Kalkan Suru,
- * - her surun dört yönünde dışa taşan, yarım daire biçimli bir kapı kasabası,
+ * - her surun dört yönünde, kapının dışında tam daire biçimli, surlu bir kapı kasabası,
  * - kapılardan geçen dört ana yol (iki eksen boyunca),
  * - surların arasındaki ovalara dağılmış köyler.
  * Çarpışma, arazi, görseller ve doğurma noktaları buradaki sorguları kullanır.
@@ -17,7 +17,7 @@ export const EDGE = W.size / 2 - 80;
 /** Kapı ve kasaba yönleri, atan2(x, z) açısı olarak: +Z, +X, -Z, -X. */
 export const DIRS = [0, Math.PI / 2, Math.PI, -Math.PI / 2] as const;
 /** Ana yollar en dıştaki kasabanın kapısından bu kadar ileri uzanır (güneydeki dev ağaçlar ormanının ortasına dek). */
-export const ROAD_END = W.walls[2].r + W.walls[2].district + 1850;
+export const ROAD_END = outerGate(W.walls[2]) + 1850;
 /** Dünyanın güney ucundaki dev ağaçlar ormanı: yüz metreyi aşan gövdeler, kancayla dolaşılır. */
 export const GIANT_FOREST = { x: 0, z: -(W.walls[2].r + 2050), r: 900, name: 'Dev Ağaçlar Ormanı' } as const;
 
@@ -34,7 +34,7 @@ export interface District {
   /** DIRS içindeki yön. */
   dir: number;
   ang: number;
-  /** Yarım dairenin merkezi: surun üstünde, kapının olduğu yer. */
+  /** Dairenin merkezi: surun dışında, kapının önünde. */
   x: number;
   z: number;
   r: number;
@@ -58,22 +58,41 @@ export interface Village {
   z: number;
   /** 1: Demir Ova, 2: Kalkan Ormanları, 3: Sur Ötesi. */
   zone: number;
+  /** Hikâyede adı geçen köyse kimliği (yeri ve bazılarının evleri sabittir). */
+  id?: StoryVillage;
 }
+
+/** Hikâyenin geçtiği köyler: yerleri dünyanın zarına bağlı değildir. */
+export type StoryVillage = 'ova' | 'koru' | 'orman' | 'inis' | 'esik' | 'golge';
+export const STORY_VILLAGES: Record<StoryVillage, { x: number; z: number; zone: number }> = {
+  ova: { x: 430, z: 3040, zone: 2 },
+  koru: { x: -150, z: 3050, zone: 2 },
+  orman: { x: 740, z: 2470, zone: 2 },
+  /** Kanatlıların indiği köy (altıncı sezonun açılış sahnesi). */
+  inis: { x: 780, z: 3080, zone: 2 },
+  esik: { x: 1180, z: 3930, zone: 3 },
+  /** Gök Yıkan'ın ezdiği köy. */
+  golge: { x: 1040, z: 4560, zone: 3 },
+};
 
 export const DISTRICTS: District[] = W.walls.flatMap((w, ring) =>
   DIRS.map((ang, dir) => ({
     ring,
     dir,
     ang,
-    x: Math.sin(ang) * w.r,
-    z: Math.cos(ang) * w.r,
+    x: Math.sin(ang) * townCentre(w),
+    z: Math.cos(ang) * townCentre(w),
     r: w.district,
     name: w.towns[dir],
   })),
 );
 
 /** Kasaba yayının sura değdiği yerin, kasaba merkezine göre açı farkı. */
-export const districtHalf = (d: District) => Math.acos(-d.r / (2 * W.walls[d.ring].r));
+export const districtHalf = (d: District) => {
+  const R = W.walls[d.ring].r;
+  const D = townCentre(W.walls[d.ring]);
+  return Math.acos((R * R - D * D - d.r * d.r) / (2 * D * d.r));
+};
 
 export const ARCS: Arc[] = [
   ...W.walls.map((w) => ({ cx: 0, cz: 0, r: w.r, mid: 0, half: Math.PI, gates: [...DIRS] })),
@@ -153,7 +172,7 @@ function dirOf(x: number, z: number) {
   return ((k % 4) + 4) % 4;
 }
 
-/** Nokta bir kapı kasabasının içindeyse o kasaba (surun dışında kalan yarım daire). */
+/** Nokta bir kapı kasabasının içindeyse o kasaba (dairenin surun dışında kalan bölümü). */
 export function districtAt(x: number, z: number): District | null {
   const r = Math.hypot(x, z);
   const dir = dirOf(x, z);
@@ -164,7 +183,7 @@ export function districtAt(x: number, z: number): District | null {
   return null;
 }
 
-/** En yakın kasaba yarım dairesinin kenarına uzaklık (içindeyse 0). */
+/** En yakın kasaba dairesinin kenarına uzaklık (içindeyse 0). */
 export function districtGap(x: number, z: number) {
   const dir = dirOf(x, z);
   let best = Infinity;
@@ -340,12 +359,13 @@ export function placeVillages(rng: Rng): Village[] {
   const V = W.villages;
   const [w0, w1, w2] = W.walls;
   const zones: [number, number][] = [
-    [w0.r + w0.district + 140, w1.r - 100],
-    [w1.r + w1.district + 100, w2.r - 100],
-    [w2.r + w2.district + 120, EDGE - 250],
+    [w0.r + 200, w1.r - 100],
+    [w1.r + 160, w2.r - 100],
+    [w2.r + 180, EDGE - 250],
   ];
+  for (const [id, v] of Object.entries(STORY_VILLAGES)) out.push({ ...v, id: id as StoryVillage });
   zones.forEach(([a, b], i) => {
-    let placed = 0;
+    let placed = out.filter((v) => v.zone === i + 1).length;
     for (let tries = 0; tries < 600 && placed < V.perZone[i]; tries++) {
       const ang = rng() * Math.PI * 2;
       // Alana göre düzgün dağılım: dış halkalar daha geniştir.
@@ -368,17 +388,17 @@ export interface Lot {
   d: number;
 }
 
-/** Kasabanın ev arsaları: yarım dairenin içinde, sur gövdelerinden ve ortadaki caddeden uzak. */
+/** Kasabanın ev arsaları: dairenin içinde, sur gövdelerinden, ortadaki caddeden ve demirci meydanından uzak. */
 export function districtLots(dist: District, rng: Rng): Lot[] {
   const R = W.walls[dist.ring].r;
   const out: Lot[] = [];
-  const step = 17;
+  const step = 18.5;
   const n = Math.ceil(dist.r / step);
   for (let i = -n; i <= n; i++) {
     for (let j = -n; j <= n; j++) {
-      if (rng() < 0.28) continue;
-      const w = 8 + rng() * 5;
-      const d = 8 + rng() * 5;
+      if (rng() < 0.12) continue;
+      const w = 8 + rng() * 4;
+      const d = 8 + rng() * 4;
       const x = dist.x + i * step + (rng() - 0.5) * 3;
       const z = dist.z + j * step + (rng() - 0.5) * 3;
       const ext = Math.hypot(w, d) / 2;
@@ -387,6 +407,8 @@ export function districtLots(dist: District, rng: Rng): Lot[] {
       // Kapıdan kapıya uzanan cadde ve iki yanındaki kaldırım boş kalır.
       const lateral = dist.dir % 2 === 0 ? Math.abs(x) : Math.abs(z);
       if (lateral - ext < 13) continue;
+      // Ortadaki küçük meydan: demirci orada durur.
+      if (Math.hypot(x - dist.x, z - dist.z) - ext < 34) continue;
       out.push({ x, z, w, d });
     }
   }

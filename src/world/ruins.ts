@@ -4,7 +4,8 @@ import { CFG } from '../data/config';
 import { mulberry32, type Rng } from '../core/rng';
 import { facadeSurface, masonryMaterial, roofSurface } from '../core/masonry';
 import { heightAt } from './terrain';
-import { DISTRICTS, districtLots, placeVillages, type Village } from './layout';
+import { DISTRICTS, districtLots, placeVillages, type StoryVillage, type Village } from './layout';
+import { cityLots } from './city';
 
 export type { Village };
 
@@ -25,6 +26,8 @@ export interface Building {
   town: boolean;
   /** Havadaki yapılarda (su kemeri köprüsü) alt yüzün yüksekliği: altından geçilir. */
   under?: number;
+  /** Yıkılamaz (şato, belediye gibi büyük kamu yapıları). */
+  strong?: boolean;
   /** Ev yıkıldı: geriye alçak, kırık duvarlar kalır; içinden geçilir. */
   wrecked?: boolean;
 }
@@ -50,6 +53,20 @@ export function roofY(b: Building, x: number, z: number) {
   return b.eave + b.roofH * Math.max(0, 1 - d / half);
 }
 
+/** Ara sahne köylerinin evleri: köyün ortasına göre yeri, eni, boyu, yüksekliği ve yıkık (1) olup olmadığı. */
+const FIXED_HOUSES: Partial<Record<StoryVillage, [number, number, number, number, number, 0 | 1][]>> = {
+  inis: [
+    [9.9, 22.8, 8, 12.1, 4.2, 1], [-8.2, -0.3, 11.9, 12.1, 3.8, 1], [-11.4, -34.8, 8, 9.4, 6.4, 0], [15.8, -33.5, 11.3, 10.4, 3.2, 0],
+    [21.6, 16.6, 11.2, 10, 6.4, 0], [16, 40, 10.3, 10.4, 6.4, 0], [-26.4, 17.1, 11.5, 11.2, 3.2, 0], [-17.1, -15.4, 8.7, 11.8, 6.4, 0],
+    [-4.7, 28.8, 9.7, 6.3, 6.4, 0], [22.1, -17, 7.1, 10.2, 3.2, 0], [-1.2, 42, 7.6, 7.9, 6.4, 0],
+  ],
+  golge: [
+    [37.3, 9.2, 8.3, 9.1, 6.4, 0], [24.6, -31.7, 8.9, 7.4, 4.7, 1], [27.9, 27.1, 12, 9.9, 6.4, 0], [-10.7, -36.6, 10.3, 11.3, 5.8, 1],
+    [-43.3, -6.5, 12.3, 8.6, 3.2, 0], [20, 22.1, 12, 10, 4, 1], [41, -22, 8.5, 12.8, 4.5, 1], [-1.4, -3.7, 11.9, 7.2, 5.1, 1],
+    [-16.9, -5.5, 8.3, 9.8, 5.1, 1], [4.9, -14.9, 12.8, 10.6, 6.4, 0], [-53.4, -29.4, 7.3, 6, 2.7, 1],
+  ],
+};
+
 /** Evlerin taban ve boy çarpanı. */
 export const HOUSE_SCALE = { plan: 1.28, height: 1.55 } as const;
 
@@ -68,18 +85,10 @@ export function generateBuildings(rng: Rng) {
     list.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, base, eave, roofH, ridgeX, top: eave + roofH, town });
   };
 
-  // Şehir: Taç Suru'nun içinde; doğuş alanı ve dört kapıya giden caddeler boş.
-  for (let i = 0; i < 52; i++) {
-    const a = rng() * Math.PI * 2;
-    const rr = 40 + rng() * 215;
-    const x = Math.sin(a) * rr;
-    const z = Math.cos(a) * rr;
-    if (Math.abs(x) < 20 && z > -30) continue;
-    if (Math.min(Math.abs(x), Math.abs(z)) < 16) continue;
-    add(x, z, 8 + rng() * 7, 8 + rng() * 7, 6.4 + Math.floor(rng() * 3) * 3.2, true, false);
-  }
+  // Şehir: Taç Suru'nun içinde sokak ızgarasına dizili evler; şato meydanı, caddeler ve kamu yapıları boş bırakılır.
+  for (const lot of cityLots(rng)) add(lot.x, lot.z, lot.w, lot.d, lot.h, true, false);
 
-  // Kapı kasabaları: surun dışına taşan yarım dairede sık, iki üç katlı evler.
+  // Kapı kasabaları: surlu dairenin içinde sık, iki üç katlı evler.
   for (const d of DISTRICTS) {
     for (const lot of districtLots(d, rng)) add(lot.x, lot.z, lot.w, lot.d, 6.4 + Math.floor(rng() * 2.4) * 3.2, true, false);
   }
@@ -87,6 +96,12 @@ export function generateBuildings(rng: Rng) {
   // Köyler: sur ötesindekiler çoğunlukla terk edilmiş, yıkık.
   for (const v of placeVillages(rng)) {
     villages.push(v);
+    // Ara sahnenin geçtiği köylerde evlerin yeri sabittir: devlerin nereye çakılacağı ve kameralar buna göredir.
+    const fixed = v.id && FIXED_HOUSES[v.id];
+    if (fixed) {
+      for (const [dx, dz, w, d, h, ruin] of fixed) add(v.x + dx, v.z + dz, w, d, h, false, ruin === 1);
+      continue;
+    }
     const n = 6 + Math.floor(rng() * 6);
     const ruinChance = v.zone === 3 ? 0.6 : 0.3;
     for (let i = 0; i < n; i++) {
@@ -96,23 +111,12 @@ export function generateBuildings(rng: Rng) {
       add(x, z, 7 + rng() * 6, 7 + rng() * 6, ruin ? 2.5 + rng() * 4 : 3.2 + Math.floor(rng() * 2) * 3.2, false, ruin);
     }
   }
-  // Ek binalar: şehir, kapı kasabaları ve köyler daha kalabalık. Ayrı bir zarla eklenir (dünyanın geri kalanı değişmez);
-  // var olan binalara, caddelere ve doğuş alanına değmeyen yerlere konur.
+  // Ek binalar: köyler daha kalabalık. Ayrı bir zarla eklenir (dünyanın geri kalanı değişmez); var olan binalara değmez.
   const xr = mulberry32(5150);
   const free = (cx: number, cz: number, w: number, d: number) =>
     !list.some((b) => cx + w / 2 + 3 > b.minX && cx - w / 2 - 3 < b.maxX && cz + d / 2 + 3 > b.minZ && cz - d / 2 - 3 < b.maxZ);
-  for (let i = 0; i < 160; i++) {
-    const a = xr() * Math.PI * 2;
-    const rr = 40 + xr() * 215;
-    const x = Math.sin(a) * rr;
-    const z = Math.cos(a) * rr;
-    if ((Math.abs(x) < 22 && z > -30) || Math.min(Math.abs(x), Math.abs(z)) < 17) continue;
-    const w = 7 + xr() * 6;
-    const d = 7 + xr() * 6;
-    if (!free(x, z, w, d)) continue;
-    add(x, z, w, d, 6.4 + Math.floor(xr() * 3) * 3.2, true, false);
-  }
   for (const v of villages) {
+    if (v.id && FIXED_HOUSES[v.id]) continue;
     for (let i = 0; i < 6; i++) {
       const x = v.x + (xr() - 0.5) * 110;
       const z = v.z + (xr() - 0.5) * 110;
@@ -145,6 +149,10 @@ function tris(pos: number[], uv: number[]) {
   geo.computeVertexNormals();
   return geo;
 }
+
+/** Şehir evlerinin sıva ve çatı tonları (dokunun rengiyle çarpılır): sokaklar tek örnek görünmesin. */
+const PLASTER = [[1, 1, 1], [1, 0.94, 0.8], [0.9, 0.96, 1], [1, 0.9, 0.84], [0.92, 0.98, 0.88]] as const;
+const ROOFING = [[1, 1, 1], [0.86, 0.72, 0.68], [1.04, 0.86, 0.68], [0.66, 0.66, 0.74], [0.95, 0.82, 0.8]] as const;
 
 /** Yarı ahşap evler ve kiremit beşik çatılar; iki birleştirilmiş ağ (duvarlar, çatılar). */
 export function buildRuins(buildings: Building[], rng: Rng) {
@@ -195,7 +203,11 @@ export function buildRuins(buildings: Building[], rng: Rng) {
     box.translate(cx, b.base + h / 2, cz);
     const shade = ruin ? 0.45 + rng() * 0.15 : b.town ? 0.9 + rng() * 0.14 : 0.7 + rng() * 0.16;
     const warm = b.town ? 1 - rng() * 0.08 : 0.92;
-    wallParts.push(tint(box, shade, shade * (0.97 + (1 - warm) * 0.3), shade * warm));
+    // Ton, evin yerinden türer (zar harcamaz: dünyanın geri kalanı değişmez).
+    const pick = Math.abs(Math.round(cx * 7.3 + cz * 3.1));
+    const pl = b.town ? PLASTER[pick % PLASTER.length] : PLASTER[0];
+    const rf = b.town ? ROOFING[(pick >> 2) % ROOFING.length] : ROOFING[0];
+    wallParts.push(tint(box, shade * pl[0], shade * (0.97 + (1 - warm) * 0.3) * pl[1], shade * warm * pl[2]));
     mark.wallCount = box.attributes.position.count;
     if (ruin) continue;
 
@@ -233,8 +245,8 @@ export function buildRuins(buildings: Building[], rng: Rng) {
     roof.translate(cx, 0, cz);
     gable.translate(cx, 0, cz);
     const rs = b.town ? 0.85 + rng() * 0.25 : 0.55 + rng() * 0.2;
-    roofParts.push(tint(roof, rs, rs * (b.town ? 1 : 0.95), rs * (b.town ? 1 : 0.9)));
-    wallParts.push(tint(gable, shade, shade * 0.97, shade * warm));
+    roofParts.push(tint(roof, rs * rf[0], rs * (b.town ? 1 : 0.95) * rf[1], rs * (b.town ? 1 : 0.9) * rf[2]));
+    wallParts.push(tint(gable, shade * pl[0], shade * 0.97 * pl[1], shade * warm * pl[2]));
     mark.wallCount += gable.attributes.position.count;
     mark.roofCount = roof.attributes.position.count;
   }

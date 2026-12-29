@@ -479,7 +479,7 @@ export class Raid {
     this.colossus = gi;
     this.escortT = 10;
     g.strikeAt(x, gi.pos.y, z, gi.h, 0xff8a5a);
-    g.hud.banner('SUR YIKAN GELİYOR', 'Surdan uzun bir dev — topları kullan, ensesine beş temiz kesik gerek');
+    g.hud.banner('MUAZZAM DEV GELİYOR', 'Surdan uzun, derisiz bir dev — topları kullan, ensesine beş temiz kesik gerek');
   }
 
   private spawnEscorts() {
@@ -641,7 +641,7 @@ export class Raid {
       g.hud.banner(`BASKIN PÜSKÜRTÜLDÜ · ${this.tier}`, `${def.place} kurtuldu · +${def.reward.coins} puan · +${def.reward.xp} XP`);
     } else {
       if (def.kind !== 'village' && this.state!.integrity <= 0) this.collapse();
-      g.hud.banner(def.kind !== 'village' ? 'SUR YIKILDI' : 'KÖY DÜŞTÜ', why || (def.kind === 'purge' ? 'Muazzam Dev suru deldi — yeniden dene' : def.kind === 'wall' ? 'Sur Yıkan kalkanı deldi — yeniden dene' : 'Devler köyü yerle bir etti — yeniden dene'));
+      g.hud.banner(def.kind !== 'village' ? 'SUR YIKILDI' : 'KÖY DÜŞTÜ', why || (def.kind === 'purge' ? 'Muazzam Dev suru deldi — yeniden dene' : def.kind === 'wall' ? 'Muazzam Dev kalkanı deldi — yeniden dene' : 'Devler köyü yerle bir etti — yeniden dene'));
     }
   }
 
@@ -791,7 +791,7 @@ export class Raid {
       else if (this.stage === 'shot') line = 'Gülle gözüne gidiyor';
       else line = `Ayaklarının dibinde dövüş · devin canı %${hp}`;
     }
-    else if (def.kind === 'wall') line = this.colossus?.state === 'downed' ? 'Yıkıcı yerde — ensesine vur!' : 'Sur Yıkan suru dövüyor';
+    else if (def.kind === 'wall') line = this.colossus?.state === 'downed' ? 'Yıkıcı yerde — ensesine vur!' : 'Muazzam Dev suru dövüyor';
     else line = `Dalga ${st.wave + 1}/${def.waves.length} · ${alive} dev`;
     return { name: `${def.name} · ${this.tier}`, place: def.kind !== 'village' ? 'SUR' : 'KÖY', line, integrity: st.integrity / 100, over: st.over, won: st.phase === 'won' };
   }

@@ -6,7 +6,7 @@ export type NpcId = 'nuran' | 'kagan' | 'behram';
 export const NPC_IDS: NpcId[] = ['nuran', 'kagan', 'behram'];
 
 export interface ShopItem {
-  id: 'spear' | 'medic' | 'blade' | 'gas' | 'needle' | 'lucky' | 'glasses' | 'scarf';
+  id: 'spear' | 'medic' | 'blade' | 'gas' | 'lucky' | 'glasses' | 'scarf' | 'knife' | 'map';
   name: string;
   desc: string;
   price: number;
@@ -15,10 +15,11 @@ export interface ShopItem {
 /** Levazımcının tezgâhı: av puanıyla alınır. */
 export const SHOP: ShopItem[] = [
   { id: 'spear', name: 'Patlar mızrak ×2', desc: 'Zırhı deler, devi yere serer', price: 45 },
-  { id: 'medic', name: 'Sargı', desc: 'Çantaya girer, H ile canın %60’ını doldurur', price: 25 },
-  { id: 'blade', name: 'Kılıç takımı', desc: 'Kılıçları yeniler', price: 15 },
+  { id: 'medic', name: 'Sargı', desc: 'Envantere girer, H ile canın %60’ını doldurur', price: 25 },
+  { id: 'blade', name: 'Kılıç takımı', desc: 'Üç kılıcı da yeniler', price: 15 },
+  { id: 'knife', name: 'Fırlatma bıçağı ×3', desc: 'Göze gelirse dev kör olur', price: 20 },
+  { id: 'map', name: 'Hazine haritası', desc: 'Gömülü bir sandığın yerini gösterir; sandıktan 3 ganimet çıkar', price: 140 },
   { id: 'gas', name: 'Gaz tüpü', desc: 'Gazı tamamen doldurur', price: 10 },
-  { id: 'needle', name: 'Kor İğnesi', desc: 'Öfke Devi’ne dönüştürür', price: 120 },
   { id: 'lucky', name: 'Mühürlü iğne', desc: 'Rastgele bir dev iğnesi', price: 160 },
   { id: 'glasses', name: 'Gözcü Gözlüğü', desc: 'Takınca köylülerin arasındaki gizli dönüşümcülerin gözleri parlar', price: 350 },
   { id: 'scarf', name: 'Kızıl Atkı', desc: 'Takınca devin elinden %30 daha çabuk kurtulursun', price: 220 },

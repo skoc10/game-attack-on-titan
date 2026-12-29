@@ -20,7 +20,7 @@ Açılan adresi (varsayılan `http://localhost:5173`) tarayıcıda aç. Diğer k
 
 ## Oynanış
 
-1. **Taç Suru**'nun kapısından çık. Surlar birbirinden çok uzak (yarıçap 300 m / 1600 m / 3000 m); **atınla** yol al. Haritanın düzeni aşağıda, [Dünya haritası](#dünya-haritası) bölümünde.
+1. **Taç Suru**'nun kapısından çık. Surlar birbirinden çok uzak (yarıçap 560 m / 1900 m / 3400 m); **atınla** yol al. Haritanın düzeni aşağıda, [Dünya haritası](#dünya-haritası) bölümünde.
 2. **Kanca Teçhizatı** ile ağaçlara, binalara, surlara ve devlere tutun.
 3. Devler yalnızca **enseden** ölür ve keskin kılıçla **tek temiz kesik yeter**: dev sendeler, devrilir, yere çarpar ve buharlaşır. Bacağına vurursan yere düşer; yerdeki deve de tek ense kesiği yeter. Zırhlı devin ensesi yalnızca yerdeyken kesilir (bacağına iki kesik); bölüm sonu devi üç ense kesiği ister. Kılıç körelmişse kesmez.
    - **Göz kesiği:** devin yüzünün önündeyken gözlerine kılıç savurursan gözlerini kesersin. Dev 9 saniye **kör** kalır (gözleri kızarır, buhar tüter) ve 1,6 saniye sersemleyip ellerini yüzüne kapatır; elindeki av kurtulur. Körken seni ancak 12 m'den (artı boyunun üçte biri) yakındayken sezer, el yordamıyla sendeleyerek yürür, savurduğu darbelerin çoğu boşa gider. Kör devin önünden de enseye uzanabilirsin. Zırhlıların yüzü kapalıdır, dönüşümcüler ve bölüm sonu devleri yarı süre kör kalır.
@@ -65,9 +65,9 @@ Karakter fareyle yönlendirilir. Tarayıcı izin verirse fare kilitlenir ve fare
 | `R` | Sınıf yeteneği | Buhar: çevrendeki devleri haşla |
 | `G` | Çift kanca: sağına ve soluna birden kanca at (basılı tut: iki halatla çekil) | Gard (basılı tut): önden gelen darbeleri karşıla; gardda sol tık basılı tutulursa yumruklar seri çıkar |
 | `V` | — | Tekme: devi iter, sersemletir, gardını kırar |
-| `I` | Çanta | Çanta |
+| `I` | Envanter modu (alttaki eşya şeridi) | — |
 | `H` | Sargı sar | — |
-| `Tab` | Dönüşülecek devi seç | — |
+| `Tab` | Dev çarkı: tıkla ve seç; bir devi öbürünün üstüne sürükle, gücünü aktar | Aktarılmış güçler arasında geç |
 | `T` | Seçili deve dönüş | İnsan formuna dön |
 | `M` | Büyük harita: kaydır, yakınlaş, tıklayıp işaret koy | Aynı |
 | `Esc` / `P` | Duraklat, menü | |
@@ -84,16 +84,37 @@ Karakter fareyle yönlendirilir. Tarayıcı izin verirse fare kilitlenir ve fare
 
 | Sur | Yarıçap | İçindeki bölge | Kapı kasabaları (+Z, +X, −Z, −X) |
 | --- | --- | --- | --- |
-| Taç Suru | 300 m | Şehir — güvenli bölge | Mühürhane, Çanlıkapı, Kandilli, Sancaktepe |
-| Demir Sur | 1600 m | Demir Ova | Örsköy, Karakule, Değirmenli, Taşhan |
-| Kalkan Suru | 3000 m | Kalkan Ormanları | Sınırboyu, Kuzgunkapı, Yelkovan, Sonkale |
-| — | 3000 m ötesi | Sur Ötesi | — |
+| Taç Suru | 560 m | Şehir — güvenli bölge | Mühürhane, Çanlıkapı, Kandilli, Sancaktepe |
+| Demir Sur | 1900 m | Demir Ova | Örsköy, Karakule, Değirmenli, Taşhan |
+| Kalkan Suru | 3400 m | Kalkan Ormanları | Sınırboyu, Kuzgunkapı, Yelkovan, Sonkale |
+| — | 3400 m ötesi | Sur Ötesi | — |
 
-- Her surun dört yönünde (ön, arka, sağ, sol) birer **kapı**, her kapının önünde de surdan dışarı taşan, yarım daire biçimli, kendi suruyla çevrili bir **kapı kasabası** vardır. Kasabaya surun iç kapısından girilir, dış kapısından ovaya çıkılır. Her kasabanın caddesinde bir ikmal noktası bulunur.
+- Her surun dört yönünde (ön, arka, sağ, sol) birer **kapı**, her kapının önünde de surdan dışarı taşan, tam yuvarlak, kendi suruyla çevrili bir **kapı kasabası** vardır. Kasabaya surun iç kapısından girilir, dış kapısından ovaya çıkılır. Kasabanın ortasındaki meydanda şato yoktur, yalnızca bir demirci durur.
 - Taç Suru'nun dört kasabası da şehir gibi **güvenli bölgedir**: devler giremez, orada can ve kılıç dolar. Dış surların kasabalarına devler kapıdan girebilir.
 - Dört **ana yol** kapılardan geçip şehirde kesişir ve Kalkan Suru'nun ötesine kadar uzanır.
-- Surların arasındaki ovalara **köyler** dağılmıştır: Demir Ova'da 12, Kalkan Ormanları'nda 18, Sur Ötesi'nde 10 (oradakiler çoğunlukla yıkık). Her köyde bir ikmal noktası ve bir sandık vardır.
-- Dünyanın kenarı yaklaşık 4100 m'dedir. Mini harita `M` ile (dokunmatikte haritaya dokunarak) yakın ve geniş görünüm arasında geçer; geniş görünümde surlar, kasabalar, yollar ve köyler (kahverengi kareler) görünür.
+- Surların arasındaki ovalara **köyler** dağılmıştır: Demir Ova'da 12, Kalkan Ormanları'nda 18, Sur Ötesi'nde 22 (oradakiler çoğunlukla yıkık). Her köyde bir ikmal noktası ve bir sandık vardır.
+- Dünyanın kenarı merkezden yaklaşık 6820 m uzaktadır. Mini harita `M` ile (dokunmatikte haritaya dokunarak) yakın ve geniş görünüm arasında geçer; geniş görünümde surlar, kasabalar, yollar ve köyler (kahverengi kareler) görünür.
+
+### Taç Şehri
+
+- **Taç Şatosu** şehrin tam ortasındadır: kuleleri, avlusu ve büyük salonu vardır. Kılıçlarını burada da yenilersin.
+- Dört ana cadde şatoda birleşir; caddelerin arası sokak sokak evle doludur.
+- Her çeyrekte büyük bir yapı durur: **Belediye Sarayı**, **Büyük Çarşı**, **Taç Kütüphanesi** ve **Muhafız Kışlası**; iki de şapel vardır.
+- Cadde kenarlarında ve mahalle aralarında altı **demirci** çalışır.
+
+## Üç kılıç ve ikmal
+
+- Elinde bir çift, belindeki kınlarda iki yedek olmak üzere **üç kılıcın** olur. Bir kılıç sekiz kesikte kırılır; kırılınca belinden sıradakini çekersin. Üçü de kırılırsa elinde yalnızca kabza kalır.
+- **Kılıç kutuları** şatoda, her demircide, sur kapılarında ve karakollarda durur. Üst üste kapalı kutuların önünde ağzı açık bir kutu vardır: içindeki kılıçlar görünür. Yanına gidip `E` ile alırsın; alındıkça azalır, zamanla dolar. Haritada kılıç işaretiyle görünür.
+- **Fırlatma bıçağı:** envanterde seçip sol tıkla fırlatırsın. Devin gözüne gelirse onu kör eder, gövdesine gelirse bir an sendeletir. Demirciden, kılıç kutusundan ve Nuran'dan alınır.
+
+## Hazine haritası
+
+1. Haritayı Nuran'dan alırsın ya da sandıklardan bulursun; envanterden kullanınca büyük haritada bir yer işaretlenir.
+2. İşarete gidince nöbetçi devler çıkar: hepsini öldür.
+3. Çevredeki üç işaret taşını `E` ile yak.
+4. Sıcak–soğuk ipucuyla gömülü sandığın yerini bul ve kaz.
+5. Sandığı aç: içinden **üç ganimet** çıkar (av puanı, tecrübe, iğne, bıçak, sargı, mızrak, fişek, teçhizat, yeni bir harita ya da güç puanı).
 
 ## Sur topları
 
@@ -129,11 +150,11 @@ S zorlukta köy baskınlarının son dalgasına, yoksa, bir dönüşümcü katı
 |---|---|---|---|
 | **Değirmen Baskını** | Demir Ova'da bir köy | 3 dalga: 7 → 9 → 12 dev (koşucular, çığlıkçılar; son dalgada üç iri dev) | ◆ 450 · 400 XP |
 | **Kuzgun Ormanı Baskını** | Kalkan Ormanları'nda bir köy | 3 dalga: 9 → 12 → 14 dev (zırhlılar, sıçrayanlar, taşçılar); son dalgada bir Öfke dönüşümcüsü | ◆ 800 · 700 XP |
-| **Sur Yıkan** | Kalkan Suru | 64 m'lik tek bir yıkıcı; 22 sn'de bir beşer eşlikçi gelir | ◆ 1400 · 1200 XP |
+| **Sur Yıkan** | Kalkan Suru | 64 m'lik tek bir Muazzam Dev; 22 sn'de bir beşer eşlikçi gelir | ◆ 1400 · 1200 XP |
 
 **Köy savunması:** devler köyle aynı sur bölgesinde, köyden 200–280 m uzakta doğar ve köye yürür. Varınca iki kolunu başının üstünde birleştirip evleri yumruklar: çatılardan toz ve tahta parçaları savrulur, köyün sağlamlığı düşer (iri devler daha çok yıkar). Sağlamlık her %12 düştüğünde bir ev alev alır. Yakınlarındaysan sana saldırırlar, uzaklaşınca köye dönerler. Dalga temizlenince birkaç saniye nefes alırsın; üçüncü dalga da düşerse baskın püskürtülür.
 
-**Sur savunması:** Sur Yıkan surdan uzundur, gövdesinden buhar tüter. Surun dışından ağır adımlarla gelir ve suru yumruklarıyla döver: her darbede taşlar kopup düşer, surun yüzünde çatlaklar açılır, sağlamlık %4,5 azalır. Ensesi açıktır ama **beş temiz kesik** ister. Bacaklarına dört kesik onu yere serer; o sırada suru dövemez. Surun üstündeki **toplar** (`E`) ona kilitlenir, enseye yakın isabet iki kesik sayılır. Sağlamlık biterse sur yıkılır: dev bir toz bulutu, düşen taşlar ve yarık.
+**Sur savunması:** gelen dev, senin dönüştüğün Muazzam Dev'in aynısıdır; surdan uzundur, gövdesinden buhar tüter. Surun dışından ağır adımlarla gelir ve suru elleriyle bastırıp tekmeler: her darbede taşlar kopup düşer, surun yüzünde çatlaklar açılır, sağlamlık %4,5 azalır. Ensesi açıktır ama **beş temiz kesik** ister. Bacaklarına dört kesik onu yere serer; o sırada suru dövemez. Surun üstündeki **toplar** (`E`) ona kilitlenir, enseye yakın isabet iki kesik sayılır. Sağlamlık biterse sur yıkılır: dev bir toz bulutu, düşen taşlar ve yarık.
 
 Kazanınca av puanı, XP ve dev barına +40 gelir; püskürtülen baskınlar menüde ✓ ile işaretlenir ve yeniden oynanabilir.
 
@@ -261,13 +282,13 @@ Yürürken `G` ile bakış yönünün sağına ve soluna birden iki kanca atars�
 
 Kancayla savrulurken kamera, ipin olduğu yana ve yanlamasına kayışına doğru yatar; dönüşlerde ekran sağa sola eğilir.
 
-## Çanta (envanter)
+## Envanter modu
 
-`I` ile açılır. Açıkken fare serbest kalır; satırlara ya da yanlarındaki düğmelere tıklayarak (ya da rakam tuşlarıyla) eşyaları kullanırsın. Çanta yürürken de açık kalır.
+`I` ile açılır: eşyaların ekranın altında bir şeritte dizilir, oyun sürer ve yürümeye devam edersin. Rakam ya da fare tekerleğiyle seçer, sol tıkla kullanırsın; `I` ya da `Esc` kapatır.
 
-- **Kıyafetler:** Orman Kapşonu (GİY/ÇIKAR), Gözcü Gözlüğü ve Kızıl Atkı (TAK/ÇIKAR). Her satırda eşyanın sende olup olmadığı ve takılı mı çantada mı olduğu yazar.
-- **Eşyalar:** Sargı (KULLAN).
-- **Taşıdıkların:** patlar mızrak, gaz, kılıç, dev iğneleri ve av puanı.
+- **Kullanılanlar:** kılıçlar, fırlatma bıçağı, sargı, hazine haritası, işaret fişeği.
+- **Kıyafetler:** Orman Kapşonu, Gözcü Gözlüğü ve Kızıl Atkı; seçip kullanınca takılır ya da çıkar.
+- **Taşıdıkların:** patlar mızrak, mermi, dev iğneleri, bulunan hazine ve av puanı şeridin altında yazar.
 
 Fıstık yeşili ışıklı **teçhizat sandıkları** (yaklaşık her 12 sandıktan biri): sende olmayan gözlüğü ya da atkıyı verir ve hemen takılır. İkisi de sendeyse yedek av puanına çevrilir.
 
@@ -296,7 +317,7 @@ Hepsi hem haritada düşman olarak çıkar hem de yeni bir karakterin kendi form
 | **Muazzam Dev** | 45 m | Toprak (19000 · 18) | Kastan gövde, ciğerlerin üstünde dışarı çıkmış kaburgalar, kafatası kemiği, iri ayaklar | Ayak izi bırakır, tekmesi suru yıkar. Buharı kendiliğinden çalışmaz: yalnızca `R` ile fışkırır ve diğer formlardakinden 2,5 kat güçlüdür |
 | **Dağ Devi** | 60 m | Bulut (22000 · 20) | Kastan gövde, dev ayaklar | En irisi. Ayak izi bırakır, tekmesi suru yıkar. Buharı kendiliğinden çalışmaz: yalnızca `R` ile fışkırır ve diğer formlardakinden 2,5 kat güçlüdür |
 
-**Buz Âlemi ve Büyük Yürüyüş:** Dev formundan çıktığında bazen (%35; ilk 20 saniyeden sonra, ardından dört dakikada bir) zamanın donduğu **Buz Âlemi** açılır: her yan buz, gökte kutup ışıkları, dünya aşağıda kıpırtısız bekler. Karşında duran **Ayaz**'ın yanına gidip `E` ile konuşursun: `1` **Büyük Yürüyüş**'ü başlatır, `2` hiçbir şey olmadan geri döndürür. Yürüyüşte 150 m'lik **Koruyucu Dev** (eti olmayan, dört ayak üstünde yürüyen dev bir insan iskeleti; üstüne çıktığında seni ezemez, buharı da yakmaz) ve ardında sıra hâlinde altı **Yürüyen Dev** 520 m öteden üstüne yürür; buharları yakar, tekmeleri suru yıkar. Surlardaki toplara geç, manevra teçhizatınla enselerine ulaş ya da kaç. Koruyucu Dev ölürse ardındakiler de yıkılır (+1500 av puanı, +2500 XP, bar dolar); beş dakika sağ kalırsan yürüyüş geçip gider (+600 av puanı, +500 XP); ölürsen ödül yok. Baskın sırasında açılmaz; her iki modda da çıkar.
+**Buz Âlemi ve Büyük Yürüyüş:** Dev formundan çıktığında bazen (%35; ilk 20 saniyeden sonra, ardından dört dakikada bir) zamanın donduğu **Buz Âlemi** açılır: her yan buz, gökte kutup ışıkları, dünya aşağıda kıpırtısız bekler. Karşında duran **Ayaz**'ın yanına gidip `E` ile konuşursun: `1` **Büyük Yürüyüş**'ü başlatır, `2` hiçbir şey olmadan geri döndürür. Yürüyüşte **Koruyucu Dev** üstüne yürür: yarım kilometreden uzun, 150 m yüksekliğinde, buzdan ve kemikten bir gövde; başı minicik, saçları uzun ve beyazdır. Çevresinde ve ardında on dört **Muazzam Dev** dizilir; buharları yakar, tekmeleri suru yıkar ama havadaki sana el uzatmazlar. Kaburgaların arasından içeri girebilirsin: göğsünde yürünen bir kemik tabla, üstünde dalga dalga gelen **Kemik Nöbetçiler** ve ortada asılı **Buz Yürek** vardır. Yüreğe her darbe canından %4,5 götürür, her dördüncüsü onu sersemletir. Surlardaki toplara da geçebilirsin. Koruyucu Dev ölürse ardındakiler de yıkılır (+1500 av puanı, +2500 XP, bar dolar); beş dakika sağ kalırsan yürüyüş geçip gider (+600 av puanı, +500 XP); ölürsen ödül yok. Baskın sırasında açılmaz; her iki modda da çıkar.
 
 **Dağ Devi ve Muazzam Dev (düşman):** Çok iri oldukları için seni ancak gözlerinin önünden (yaklaşık 30°'lik bir açı) geçersen ve 1,6 saniye baktıktan sonra fark ederler; arkalarından ve yanlarından yaklaşabilirsin. Buharları seni yalnızca ayaklarının dibindeyken yakar. Sırtlarına ya da omuzlarına çıktıysan hiçbir dev (yanındaki öbür dev yıkıcılar da) sana vuramaz, seni ezemez, yakamaz ya da yakalayamaz.
 - Kalkan Suru'nun ötesinde sırayla, uzun aralıklarla doğarlar. Yalnızca %15'i saçlıdır; çoğu kel olur.
@@ -451,7 +472,7 @@ Eldeki patlar mızraklar ön kollarına bağlı kızaklarda görünür (en çok 
 | Sarı | Patlar mızrak (+2) |
 | Beyaz | Gaz |
 | Gri | Kılıç |
-| Gül pembesi | Sargı (çantaya girer) |
+| Gül pembesi | Sargı (envantere girer) |
 | Koyu yeşil | Orman Kapşonu |
 | Zümrüt yeşili | Ganimet (60 av puanı) |
 | Kızıl | İşaret fişeği (+2) |
@@ -477,7 +498,7 @@ Eldeki patlar mızraklar ön kollarına bağlı kızaklarda görünür (en çok 
 
 | Kişi | Ne yapar |
 | --- | --- |
-| Levazımcı Nuran | Av puanına eşya satar: patlar mızrak ×2 (45), sargı (25), kılıç takımı (15), gaz (10), Kor İğnesi (120), rastgele mühürlü iğne (160) |
+| Levazımcı Nuran | Av puanına eşya satar: patlar mızrak ×2 (45), sargı (25), kılıç takımı (15), fırlatma bıçağı ×3 (20), hazine haritası (140), gaz (10), rastgele mühürlü iğne (160), Gözcü Gözlüğü (350), Kızıl Atkı (220) |
 | Avcıbaşı Kağan | Av sözleşmeleri: belirli sayıda ya da türde dev, dalış kesiği, kesip geçme, öldürme serisi |
 | Usta Behram | Teçhizat denemeleri: mızrakla öldürme, sandık açma, dev formunda av |
 
@@ -499,17 +520,12 @@ Eldeki patlar mızraklar ön kollarına bağlı kızaklarda görünür (en çok 
 
 **Karakter hareketleri:** koşarken dirsekler kırılır, gövde öne eğilir ve her adımda omuzdan döner; dururken nefes alıp ağırlık aktarır; havada dönüşlere yatar, inişte dizleri çöker; baş nişan alınan yere bakar.
 
-## Çanta ve Orman Kapşonu
+## Orman Kapşonu ve sargı
 
-`I` ile **çanta** açılır. Ekranın sağında durur ve açıkken oyun sürer, yürümeye devam edebilirsin. İçinde kullanılabilen eşyalar rakamla seçilir; altında mızrak, gaz, kılıç, iğneler ve av puanı görünür. Çanta kayda yazılır.
-
-| Tuş | Eşya | Ne yapar |
-| --- | --- | --- |
-| `1` | **Orman Kapşonu** | Giy / çıkar. Giyiliyken devler seni %55 daha yakından fark eder (sıradan bir dev 130 m yerine 58 m'den), kovalayan dev de seni daha çabuk kaybeder. Bir deve kılıç savurursan ya da mızrak atarsan 4 saniye görünür olursun. Dev formunda işe yaramaz. |
-| `2` ya da `H` | **Sargı** | Canın %60'ını doldurur. En çok 3 tane taşınır; `H` çanta kapalıyken de çalışır. |
-
+- **Orman Kapşonu:** envanterden giyilir ve çıkarılır. Giyiliyken devler seni %55 daha yakından fark eder (sıradan bir dev 130 m yerine 58 m'den), kovalayan dev de seni daha çabuk kaybeder. Bir deve kılıç savurursan ya da mızrak atarsan 4 saniye görünür olursun. Dev formunda işe yaramaz.
+- **Sargı:** canın %60'ını doldurur. En çok 3 tane taşınır; `H` envanter kapalıyken de çalışır.
 - **Kapşon** koyu yeşil ışıklı **Kapşon sandığından** çıkar. İlki kapının ötesindeki ilk ormanın kenarındadır; başka sandıklardan da nadiren çıkar. İkinci bir kapşon bulursan av puanına çevrilir. Giyince pelerinin rengi koyu yeşile döner ve başına kapşon gelir; armasızdır.
-- **Sargılar** artık hemen sarılmaz, çantaya girer. Sargı sandıkları ve Nuran'ın tezgâhındaki sargı çantaya ekler; çanta doluysa sargı hemen sarılır.
+- **Sargılar** envantere girer; envanter doluysa hemen sarılır.
 - HUD'da yetenek satırında sargı sayısı ve kapşon durumu (GİZLİ ya da GÖRÜNÜRSÜN) yazar.
 
 ## Isırık, dinlenen dev ve görsel yenilemeler
@@ -548,11 +564,11 @@ Oyun dokunmatik ekranı kendiliğinden tanır: tablette ya da telefonda açınca
 | **ZIPLA** | Zıpla; kancadayken "FIRLA", atlıyken "İN", yakalanınca "GAZ" olur. |
 | **MIZRAK**, sınıf yeteneği, **KOZA** | Patlar mızrak, sınıf yeteneği, billur koza. Bekleme süresi tuşun üstünde sayılır. |
 | **AÇ / KONUŞ / BİN / İN** | Yalnızca bir kutunun, kişinin ya da atın yanındayken çıkar. |
-| **DÖNÜŞ**, **İĞNE**, **SARGI**, **AT** | Dönüşme, iğne seçme, sargı sarma, atı çağırma; işe yaradıklarında görünürler. |
-| Dev formunda | Tuşlar formun güçlerine (yumruk, iki güç, ezme), **ISIRIK** ve **ÇIK** tuşlarına döner; bar yetmeyen güç soluk görünür. |
-| **ÇANTA**, **❚❚** | Sağ üstte: çantayı aç, duraklat. |
+| **DÖNÜŞ**, **ÇARK**, **SARGI**, **AT** | Dönüşme, dev çarkı (dokun: seç · sürükle: gücünü aktar), sargı sarma, atı çağırma; işe yaradıklarında görünürler. |
+| Dev formunda | Tuşlar formun güçlerine (yumruk, iki güç, ezme), **ISIRIK** ve **ÇIK** tuşlarına döner; bar yetmeyen güç soluk görünür. Aktarılmış güçler ekranın altında yazar: adına dokununca o devin güçlerine geçilir. |
+| **ENVANTER**, **❚❚** | Sağ üstte: eşya şeridini aç, duraklat. |
 | Harita | Sağ üstteki haritaya dokununca geniş görünüme geçer, tekrar dokununca yakına döner. |
-| Pencereler | Telsiz satırına dokununca sonraki satıra geçilir; Nuran'ın tezgâhında ve çantada satırlara dokunarak seçilir, **KAPAT** ile kapanır. |
+| Pencereler | Telsiz satırına dokununca sonraki satıra geçilir; Nuran'ın tezgâhında satırlara dokunarak seçilir, **KAPAT** ile kapanır. |
 
 Dokunmatikte görev ve bildirim yazılarındaki klavye tuşları ekran tuşlarının adlarıyla yazılır ("Q ile fırlat" yerine "MIZRAK tuşuyla fırlat"). Tablette çözünürlük ve gölge kalitesi biraz düşürülür; oyun uygulama değiştirilince ya da ekran kilitlenince duraklar. Dokunmatik düzeni masaüstünde denemek için adrese `?touch` ekle.
 
@@ -598,7 +614,7 @@ Oyunda `O` tuşuyla (dokunmatikte **⚔ BASKINLAR** düğmesiyle) Büyük Baskı
 - **Yumrukla yere serme:** dev formunda her yumruk %40 olasılıkla, seri sonu yumruğu her zaman devi 3 saniye yere serer.
 - **Ağza alma:** Hücum Devi formunda `F` basılı tutulursa ağza sığan dev zarar görmeden dişlerin arasında taşınır; tuş bırakılınca fırlatılır.
 - **Canavar Dev:** kükreyince yakındaki dönüşebilen köylüler 60 saniyeliğine deve dönüşüp müttefik olur ve gösterilen deve saldırır. Sura dayanıp `Space` basılı tutulursa surun üstüne tırmanır.
-- **Koruyucu Dev'in muazzam formu:** Büyük Yürüyüş'te canı yarıya inince 64 m'lik muazzam forma bürünür: daha yavaş yürür, daha sert vurur, surları yıkabilir; kalan canı ve ense kesikleri bitince yürüyüş kazanılır.
+- **Koruyucu Dev'in muazzam formu:** Büyük Yürüyüş'te canı yarıya inince uzun gövdesi kemik tozuna döner ve yerinde 100 m'lik, beyaz saçlı bir Muazzam Dev yükselir: daha yavaş yürür, daha sert vurur, surları yıkabilir; kalan canı ve ense kesikleri bitince yürüyüş kazanılır.
 
 ## Özellikler sayfası (`U`)
 
@@ -624,7 +640,7 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **Çift kanca (`G`):** iki halat da gerginken avcıyı bakılan yöne iter; en yüksek hız 1,4 katına çıkar.
 - **Dev boyları:** sıradan devler 3–15 m; iri doğanlar daha seyrek ve en çok 1,5 kat. Oyuncu dev formundayken doğan anormal devler 1,8 kat iridir.
 - **İri devlerin görüşü:** 12 m ve üstü sıradan devler uzağı %60 oranında görür; yaya avı gözünün önündeki açının dışındaysa ancak yakınındayken sezer.
-- **Koruyucu Dev'in ikinci formu:** 100 m boyunda, beline inen kara saçlı.
+- **Koruyucu Dev'in ikinci formu:** 100 m boyunda, beyaz saçlı bir Muazzam Dev.
 - **Evler** taban olarak %12, boy olarak %30 iridir. **Sınır ormanı** sık kuşağında ve haritanın dışında 80–130 m'lik dev ağaçlardan oluşur.
 
 ## Ara sahneler, takla ve dev huyları
@@ -649,6 +665,7 @@ Av puanıyla açılan geniş sayfa: teknikler, soğukkanlılık ve kostümler. R
 - **Sırıtkan yüz:** sıradan devlerin bir bölümü kulaktan kulağa sırıtır.
 - **Teknik talimi:** talim, maketlerden önce dört tekniği sırayla öğretir (Gaz Fırlatması, Sessiz Süzülüş, İleri Kesiş, Kasırga). O adımda teknik ödünç verilir: `Y` bedelsiz ve beklemesiz çalışır.
 - **Dev çarkı:** `Tab` çarkı açar, oyun o sırada durur. Dönüşebileceğin her dev baş harfiyle çemberde durur; harfe tıklayınca ya da numarasına basınca seçilir, `T` seçili deve dönüştürür. Çark, elindeki dev sayısı arttıkça büyür.
+- **Güç aktarma:** çarkta bir devi sol ya da sağ tıkla tutup öbürünün üstüne bırakırsan güçleri ona geçer; veren dev bir şey yitirmez. Alan deve dönüşünce `Tab` ile güçler arasında geçersin: `Q`, `E` ve (o devde açıksa) `X` seçili devin güçleri olur, her takımın beklemesi ayrı işler. Hücum Ruhu, ağza alma, enseye atlama ve uçuş da geçer; ağır gövdeler uçamaz. Taşınan her güç darbeleri %8 sertleştirir, dayanıklı devin gücü deriyi de kalınlaştırır. Bir dev en çok üç güç taşır; bir devi çarkın ortasına bırakınca aldıklarını geri verir. Aktarmalar kayda yazılır.
 - **Avcılar:** Öncü Birliği'nden üç avcı yanında koşar; yakındaki devlerin ensesine manevra teçhizatıyla dalar, yarı yarıya keserler. Görev devlerine, bölüm sonu devlerine ve maketlere dokunmazlar.
 - **Karşı birlik:** dev formundayken ara sıra iki avcı ensene gelir, her biri dört kez vurup çekilir; yumruk ya da tekmeyle savrulurlar.
 - **Dev formunda insanlar:** dev yumruğu köylüleri ezer; gizli dönüşümcü o anda deve dönüşür. `F` yakındaki insanı yer: dev barı dolar, yenen dönüşümcüyse iğnesi sana geçer.
@@ -726,11 +743,11 @@ Her devin ustalığı ayrıdır. O devle ısırdıkça (+10), ense atlayışı t
 
 **Nişanlı ense atlayışı:** Pençe, Kapan ve Kanat Devi'nde baktığın devin ensesinde ya da yerde kırmızı bir imleç belirir (12–95 m). `Space` oraya atlar, tepeden enseye iner ve %50 tutturur. Tutmazsa savrulursun. Kurallar: `src/systems/napeLeap.ts`.
 
-**Sur kırma sahnesi:** Muazzam, Dağ ve Ulu Dev ile baskınlardaki Sur Yıkan suru yıkarken önce iki elini sura dayayıp bastırır (taş kırıntıları dökülür), sonra bacağını geriye gerer ve tekmeyi indirir. Hem senin formunda (`V`) hem düşman devlerde aynıdır (`src/systems/wallScene.ts`).
+**Sur kırma sahnesi:** Muazzam, Dağ ve Ulu Dev (baskınlardaki de) suru yıkarken önce iki elini sura dayayıp bastırır (taş kırıntıları dökülür), sonra bacağını geriye gerer ve tekmeyi indirir. Hem senin formunda (`V`) hem düşman devlerde aynıdır (`src/systems/wallScene.ts`).
 
 ## Fareyle alışveriş
 
-Özellikler (`U`), Baskınlar (`O`), Beceriler (`K`), dev çarkı (`Tab`), çanta ve konuşma sayfaları açılınca fare kilidi bırakılır ve imleç görünür: satırlara ve kartlara tıklayarak alınır, fare tekerleğiyle kaydırılır. Sayfa kapanınca fare yeniden oyuna kilitlenir.
+Özellikler (`U`), Baskınlar (`O`), Beceriler (`K`), dev çarkı (`Tab`) ve konuşma sayfaları açılınca fare kilidi bırakılır ve imleç görünür: satırlara ve kartlara tıklayarak alınır, fare tekerleğiyle kaydırılır. Sayfa kapanınca fare yeniden oyuna kilitlenir.
 
 ## Dev formuna saldırı kuralı
 

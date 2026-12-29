@@ -28,7 +28,7 @@ function box(w: number, h: number, d: number, tile: number, shade: number) {
 }
 
 /**
- * Üç halka sur ve her birinin dört kapı kasabasını çevreleyen yarım daire surlar.
+ * Üç halka sur ve her birinin dört kapı kasabasını çevreleyen, ana sura dayanan daire surlar.
  * Her yay kapılarda kesilir; kapıların üstünde kemer, iki yanında kule durur. Tek birleştirilmiş geometri.
  */
 export function buildWalls() {
@@ -75,7 +75,8 @@ export function buildWalls() {
         // Gedik: yıkılan parçalar çizilmez.
         if (ring >= 0 && breachAtAngle(ring, th)) continue;
         // Komşu parçalar kenarda üst üste biner: üst yüzleri aynı düzlemde titreşmesin diye biri azıcık yüksektir.
-        const lift = (i % 2) * 0.03;
+        // Kasaba surunun üstü ana surunkiyle de aynı düzlemde olmaz (iki sur kapının yanında birbirine biner).
+        const lift = (i % 2) * 0.03 + (ring < 0 ? 0.06 : 0);
         place(box(chord, W.wallH + base + lift, W.wallT, TILE, 0.88 + rng() * 0.12), th, mid, (W.wallH - base + lift) / 2);
         // Dışa taşan saçak: yürüme yolunun biraz altında biter, yolla çakışmaz.
         place(box(chord, 1.1 + lift, W.wallT + 1.8, TILE, 0.74), th, mid, W.wallH - 0.75 + lift / 2);
@@ -109,8 +110,8 @@ export function buildWalls() {
     // Kasaba surunun ana sura bağlandığı iki köşede kalın burç
     if (a.half < Math.PI) {
       for (const s of [-1, 1]) {
-        place(box(14, W.wallH + base + 6, 14, TILE, 0.7), a.mid + s * a.half, R, (W.wallH + 6 - base) / 2);
-        place(box(15.4, 1.4, 15.4, TILE, 0.6), a.mid + s * a.half, R, W.wallH + 6.7);
+        place(box(19, W.wallH + base + 8, 19, TILE, 0.7), a.mid + s * a.half, R, (W.wallH + 8 - base) / 2);
+        place(box(20.6, 1.6, 20.6, TILE, 0.6), a.mid + s * a.half, R, W.wallH + 8.8);
       }
     }
   }

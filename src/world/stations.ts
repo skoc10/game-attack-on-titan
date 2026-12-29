@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { woodMaterial } from '../core/masonry';
 import type { Game } from '../game';
 import type { World } from './world';
-import { CFG } from '../data/config';
+import { CFG, townCentre } from '../data/config';
 import { DISTRICTS, GIANT_FOREST } from './layout';
 
 export interface Station {
@@ -87,7 +87,7 @@ export class Stations {
     add(-24, outer - 50);
     // Her kapı kasabasının caddesinde, iç kapıyla dış kapının arasında bir ikmal noktası.
     for (const d of DISTRICTS) {
-      const along = CFG.world.walls[d.ring].r + d.r * 0.45;
+      const along = townCentre(CFG.world.walls[d.ring]) - d.r * 0.42;
       const fx = Math.sin(d.ang);
       const fz = Math.cos(d.ang);
       add(fx * along - fz * 16, fz * along + fx * 16);

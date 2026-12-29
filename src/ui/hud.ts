@@ -9,6 +9,10 @@ import { touchText } from '../systems/touchLayout';
 import { TECH_IDS, TECHS, techBlock } from '../data/techniques';
 import { RARITY } from '../data/rareSkins';
 import { powerPoints } from '../systems/mastery';
+import { swordBars } from '../systems/swords';
+import { ITEM_ICON, LOOT_ICON } from './itemIcons';
+import { wheelRing } from './formWheel';
+import { isColossus } from '../enemies/giantTypes';
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -57,7 +61,8 @@ export class Hud {
       <div class="callout" data-id="callout"></div>
       <div class="cocoon" data-id="cocoon"><span class="label">BİLLUR KOZA</span><b data-id="cocoonT"></b><div class="bar"><i data-id="cocoonBar"></i></div><small><kbd>C</kbd> erken kır</small></div>
       <div class="npc" data-id="npc"></div>
-      <div class="inv" data-id="inv"></div>
+      <div class="itemBar" data-id="inv"></div>
+      <div class="loot" data-id="loot"></div>
       <div class="inv skills" data-id="skills"></div>
       <div class="inv skills trials" data-id="trials"></div>
       <div class="inv skills tech" data-id="tech"></div>
@@ -75,7 +80,7 @@ export class Hud {
       <div class="bl">
         <div class="row"><span class="label">CAN</span><div class="bar hp"><i data-id="hp"></i></div></div>
         <div class="row"><span class="label">GAZ</span><div class="bar gas"><i data-id="gas"></i></div></div>
-        <div class="row"><span class="label">KILIÇ</span><div class="bar blade"><i data-id="blade"></i></div></div>
+        <div class="row"><span class="label">KILIÇ</span><div class="swords" data-id="swords"></div></div>
         <div class="row"><span class="label">MIZRAK</span><div class="spears" data-id="spears"></div></div>
       </div>
       <div class="ability" data-id="ability"></div>
@@ -196,22 +201,25 @@ export class Hud {
         .join('');
       this.html('npc', `<div class="npcHead"><b>${esc(nv.name)}</b><span>${esc(nv.role)}</span></div><p>“${esc(nv.greet)}”</p><ul>${opts}</ul><div class="npcNote">${esc(nv.note)}</div><div class="npcKeys" data-key="Escape"><kbd>E</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
     }
-    // Çanta
+    // Envanter modu: eşyalar altta bir şerit olarak dizilir; seçili olanın açıklaması üstünde yazar.
     const iv = g.inventory.view();
     this.el.inv.classList.toggle('show', iv !== null);
+    this.root.classList.toggle('invOn', iv !== null);
     if (iv) {
-      let section = '';
-      const rows = iv.rows
-        .map((r) => {
-          const head = r.section !== section ? `<li class="branch">${esc(r.section.toLocaleUpperCase('tr'))}</li>` : '';
-          section = r.section;
-          const act = r.action ? `<button class="invAct" data-key="Digit${r.key}">${esc(r.action)}</button>` : '';
-          return `${head}<li class="${r.off ? 'off' : ''}" style="--c:${r.color}" data-key="Digit${r.key}"><kbd>${r.key}</kbd><div><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div><span class="invSide"><em>${esc(r.tag)}</em>${act}</span></li>`;
+      const slots = iv.slots
+        .map((x) => {
+          const bars = x.bars ? `<span class="slotBars">${x.bars.map((f) => `<u><b style="height:${Math.round(f * 100)}%"></b></u>`).join('')}</span>` : '';
+          return `<button class="slot ${x.sel ? 'sel' : ''} ${x.off ? 'off' : ''} ${x.on ? 'on' : ''}" data-key="Digit${x.key}" title="${esc(x.name)}"><kbd>${x.key}</kbd>${ITEM_ICON[x.id]}${bars}<em>${esc(x.tag)}</em></button>`;
         })
         .join('');
       const gear = iv.gear.map((x) => `<span style="--c:${x.color}">${esc(x.name)} <b>${esc(x.value)}</b></span>`).join('');
-      this.html('inv', `<div class="npcHead"><b>ÇANTA</b><span>tıkla ya da rakama bas</span></div><ul>${rows}</ul><div class="branchLabel">TAŞIDIKLARIN</div><div class="invGear">${gear}</div><div class="npcKeys" data-key="Escape"><kbd>I</kbd> / <kbd>Esc</kbd> kapat<b class="tapClose">KAPAT ✕</b></div>`);
+      this.html('inv', `<div class="itemInfo"><b>${esc(iv.title)}</b><span>${esc(iv.text)}</span>${iv.act ? `<em>SOL TIK: ${esc(iv.act)}</em>` : ''}</div><div class="slots">${slots}</div><div class="invGear">${gear}</div><div class="itemKeys"><kbd>1</kbd>–<kbd>8</kbd> seç / kullan &nbsp; <kbd>tekerlek</kbd> gez &nbsp; <kbd>sol tık</kbd> kullan &nbsp; <span data-key="Escape"><kbd>I</kbd> kapat</span></div>`);
     }
+    // Hazine sandığından çıkan üç ganimet
+    const loot = g.treasure.view();
+    this.el.loot.classList.toggle('show', loot !== null);
+    if (loot) this.html('loot', `<div class="lootHead">GANİMET</div><div class="lootRow">${loot.map((c, i) => `<div class="lootCard" style="--d:${0.25 + i * 0.28}s">${LOOT_ICON[c.icon]}<b>${esc(c.name)}</b><small>${esc(c.sub)}</small></div>`).join('')}</div>`);
+    else if (this.last.loot) this.html('loot', '');
     // Beceri ağacı
     const sv = g.skillTree.view();
     this.el.skills.classList.toggle('show', sv !== null);
@@ -242,13 +250,14 @@ export class Hud {
     const wv = g.wheel.view();
     this.el.wheel.classList.toggle('show', wv !== null);
     if (wv) {
-      const r = wv.size / 2 - 34;
+      const r = wheelRing(wv.size);
       this.el.wheel.style.width = this.el.wheel.style.height = `${wv.size}px`;
-      const cur = wv.items.find((x) => x.sel);
+      // Çok dev varsa çark ekrana sığacak kadar küçülür.
+      this.el.wheel.style.transform = `translate(-50%, -50%) scale(${Math.min(1, (window.innerHeight * 0.94) / wv.size, (window.innerWidth * 0.94) / wv.size)})`;
       this.html(
         'wheel',
-        wv.items.map((x, i) => `<button class="${x.sel ? 'sel' : ''}" data-key="Form_${x.id}" title="${esc(x.name)}" style="left:${wv.size / 2 + Math.sin(x.ang) * r}px;top:${wv.size / 2 - Math.cos(x.ang) * r}px"><b>${esc(x.letter)}</b><small>${i + 1}</small></button>`).join('') +
-          `<div class="wheelMid"><b>${esc(cur?.name ?? 'Dev seç')}</b><span>Harfe tıkla · <kbd>T</kbd> dönüş · <kbd>Tab</kbd> kapat</span></div>`,
+        wv.items.map((x, i) => `<button class="${x.sel ? 'sel' : ''} ${x.state}" style="--c:${x.color};left:${wv.size / 2 + Math.sin(x.ang) * r}px;top:${wv.size / 2 - Math.cos(x.ang) * r}px"><b>${esc(x.letter)}</b><small>${i + 1}</small>${x.dots.length > 0 ? `<i>${x.dots.map((c) => `<u style="background:${c}"></u>`).join('')}</i>` : ''}</button>`).join('') +
+          `<div class="wheelMid"><b>${esc(wv.title)}</b>${wv.lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div>`,
       );
     }
     // Uyanış: ekranın kenarları kararır, altta kalan süreyi gösteren bar belirir.
@@ -296,7 +305,7 @@ export class Hud {
           .map((id) => {
             const d = TECHS[id];
             const cdv = p.techCd[id] ?? 0;
-            const off = techBlock(id, { gas: p.gas, blades: p.blades, cd: cdv }) !== null;
+            const off = techBlock(id, { gas: p.gas, blades: p.edges, cd: cdv }) !== null;
             return `<span class="${id === g.save.tech ? 'sel' : ''} ${off ? 'off' : ''}">${id === g.save.tech ? '<kbd>Y</kbd> ' : ''}${esc(d.name)}${cdv > 0 ? ` <b>${Math.ceil(cdv)}</b>` : ''}<i>gaz ${d.gas} · kılıç ${d.blade}</i></span>`;
           })
           .join('') + '<span class="hint"><kbd>E</kbd> değiştir · <kbd>U</kbd> sayfa</span>',
@@ -307,12 +316,13 @@ export class Hud {
       g.npcs
         .active()
         .map((c) => `<div>◇ ${esc(c.giver)} · ${esc(c.title)} <i>${c.progress}/${c.goal}</i></div>`)
+        .concat(g.treasure.line() ? [`<div class="hunt">✕ Hazine · ${esc(g.treasure.line()!)}</div>`] : [])
         .join(''),
     );
     const story = g.save.mode === 'story';
     this.width('hp', p.hp / p.maxHp);
     this.width('gas', p.gas / p.maxGas);
-    this.width('blade', p.blades / p.maxBlades);
+    this.html('swords', swordBars({ edge: p.blades, spare: p.spares }, p.maxBlades, CFG.blade.count).map((f, i) => `<i class="${f <= 0 ? 'out' : i === 0 ? 'cur' : ''}"><u style="width:${Math.round(f * 100)}%"></u></i>`).join(''));
     this.html('spears', Array.from({ length: p.maxSpears }, (_, i) => `<i class="${i < p.spears ? 'on' : ''}"></i>`).join('') + '<kbd>Q</kbd>');
     // Öldürme serisi: sayı, av puanı çarpanı ve kalan süre.
     const streakOn = g.streak >= 2 && g.streakT > 0;
@@ -375,11 +385,18 @@ export class Hud {
       // Her gücün yanında harcadığı bar; yetmiyorsa soluk görünür.
       const pw = (key: string, name: string, cost: number, extra = '') =>
         `<span class="${m.value >= cost ? '' : 'off'}"><kbd>${key}</kbd> ${name} <i>−${String(cost).replace('.', ',')}</i>${extra}</span>`;
-      if (d.hauler) {
+      // Çarkta aktarılmış güçler: seçili takım parlar, Tab ile (dokunmatikte üstüne basarak) değişir.
+      const sets = t.sets;
+      const fused =
+        sets.length > 1
+          ? `<span class="sets"><kbd>Tab</kbd>${sets.map((id) => `<em class="${id === t.setId ? 'sel' : ''}" style="--c:${hex(FORMS[id].color)}" data-key="Set_${id}">${esc(FORMS[id].name.replace(/ Dev[i]?$/, ''))}</em>`).join('')}</span>`
+          : '';
+      if (d.hauler && t.setId === d.id) {
         // Taşıyıcı Dev: yalnızca kol, ısırık, tüfek ve fıçı.
         this.html(
           'titanInfo',
-          pw('Sol tık', d.punch.name, d.punch.cost) +
+          fused +
+            pw('Sol tık', d.punch.name, d.punch.cost) +
             pw('Q', d.q.name, d.q.cost, ` <b>×${t.ammo}</b>${cd(t.qCd)}`) +
             pw('E', t.barrelOn ? 'Ağaç sök' : 'Fıçıyı tak', d.e.cost, t.barrelOn ? ` <b>${t.wood}/${d.hauler.wood} kütük</b>` : '') +
             pw('F', 'Isırık', CFG.titan.bite.cost, cd(t.biteCd)) +
@@ -389,7 +406,8 @@ export class Hud {
       } else
       this.html(
         'titanInfo',
-        pw('Sol tık', d.punch.name, d.punch.cost) +
+        fused +
+          pw('Sol tık', d.punch.name, d.punch.cost) +
           pw('Q', d.q.name, d.q.cost, d.q.kind === 'buff' && t.stone ? ' <b>AKTİF</b>' : cd(t.qCd)) +
           pw('E', d.e.name, d.e.cost, d.e.kind === 'buff' && t.stone ? ' <b>AKTİF</b>' : cd(t.eCd)) +
           (d.x ? pw('X', d.x.name, d.x.cost, cd(t.xCd)) : '') +
@@ -430,7 +448,7 @@ export class Hud {
         ` &nbsp; <kbd>L</kbd> Dev güçleri` +
         ` &nbsp; <kbd>K</kbd> Beceriler${g.save.skillPts > 0 ? ` <b class="n">${g.save.skillPts}</b>` : ''}` +
         (g.blood.blood === 'celik' ? ` &nbsp; <kbd>B</kbd> Uyanış${g.blood.awake ? ` <b style="color:#ff5a3a">${Math.ceil(g.blood.awakeT)}</b>` : g.blood.awakeCd > 0 ? ` <b>${Math.ceil(g.blood.awakeCd)}</b>` : ''}` : '') +
-        ` &nbsp; <kbd>H</kbd> Sargı <b class="n">${g.save.inv.sargi}</b> &nbsp; <kbd>I</kbd> Çanta` +
+        ` &nbsp; <kbd>H</kbd> Sargı <b class="n">${g.save.inv.sargi}</b> &nbsp; <kbd>I</kbd> Envanter` +
         (g.save.inv.wear ? (p.revealT > 0 ? ` &nbsp; <span class="hoodTag seen">KAPŞON · GÖRÜNÜRSÜN ${Math.ceil(p.revealT)}</span>` : ' &nbsp; <span class="hoodTag">KAPŞON · GİZLİ</span>') : ''),
     );
 
@@ -493,7 +511,7 @@ export class Hud {
     if (boss) {
       this.text('bossName', boss.type.name.toLocaleUpperCase('tr'));
       this.width('boss', boss.hp / boss.maxHp);
-      this.text('bossHint', boss.state === 'downed' ? 'YERDE — ENSESİNE VUR!' : boss.tag === 'huntress' ? 'Atla kaç, ağaçlara kanca at; bacaklarını kes ya da ensesine üç temiz kesik vur' : boss.tag === 'coban' ? 'Uzaktan kaya atar: düşeceği halkadan kaç, parça yağmuruna karşı yana koş; bacaklarına dört kesik, sonra enseye üç' : boss.tag === 'koc' ? 'Metal zırhlı: bacaklarına dört kesik, patlar mızrak ya da top — yere düşünce ensesine üç kesik' : boss.form ? 'Dönüşümcü: ensesine iki temiz kesik ya da dev gücüyle vur — düşerse iğnesi senin' : 'Zırhlı: bacaklarını kes ya da Taş Yumruk kullan');
+      this.text('bossHint', boss.state === 'downed' ? 'YERDE — ENSESİNE VUR!' : boss.tag === 'huntress' ? 'Atla kaç, ağaçlara kanca at; bacaklarını kes ya da ensesine üç temiz kesik vur' : boss.tag === 'coban' ? 'Uzaktan kaya atar: düşeceği halkadan kaç, parça yağmuruna karşı yana koş; bacaklarına dört kesik, sonra enseye üç' : boss.tag === 'koc' ? 'Metal zırhlı: bacaklarına dört kesik, patlar mızrak ya da top — yere düşünce ensesine üç kesik' : boss.form ? 'Dönüşümcü: ensesine iki temiz kesik ya da dev gücüyle vur — düşerse iğnesi senin' : boss.long ? 'Kaburgalarının arasından içine gir: ortada asılı Buz Yürek’e vur' : boss.type.colossal ? 'Ayaklarının dibi yakar: kancayla sırtına çık, ensesine vur' : isColossus(boss.type) ? 'Suru döver: kancayla sırtına çık, ensesine vur' : 'Zırhlı: bacaklarını kes ya da Taş Yumruk kullan');
     }
   }
 }

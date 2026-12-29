@@ -1,6 +1,5 @@
 import type { Game } from '../game';
 import { CFG } from '../data/config';
-import { TITAN_IDS } from '../data/titans';
 import { SLOT_CODE, stickVector, touchLayout, type Slot, type TouchBtn } from '../systems/touchLayout';
 
 /**
@@ -55,7 +54,7 @@ export class TouchControls {
       <div class="stick"><i></i></div>
       <div class="tbtns">${SLOT_IDS.map((id) => `<button class="tb ${id}" data-slot="${id}"><b></b><small></small></button>`).join('')}</div>
       <div class="ttop">
-        <button class="tb mini" data-code="KeyI"><b>ÇANTA</b></button>
+        <button class="tb mini" data-code="KeyI"><b>ENVANTER</b></button>
         <button class="tb mini" data-act="pause"><b>❚❚</b></button>
       </div>
       <div class="rotate"><b>⟲</b>Oynamak için cihazı yatay çevir</div>`;
@@ -229,7 +228,7 @@ export class TouchControls {
       grabbed: p.grabbedBy !== null,
       cocoon: g.cocoon.active,
       canTransform: m.canTransform(),
-      formChoices: TITAN_IDS.filter((id) => m.needles[id] > 0 && id !== m.innate).length + (m.innate ? 1 : 0),
+      formChoices: m.options().length,
       interact: p.interactKind(),
       hooked: p.grapple.active,
       aimHook: g.aim !== null,
@@ -244,8 +243,8 @@ export class TouchControls {
           ? {
               meter: m.value,
               punch: { name: d.punch.name, cost: d.punch.cost, cd: 0 },
-              q: { name: d.hauler ? `${d.q.name} ×${t.ammo}` : d.q.name, cost: d.q.cost, cd: t.qCd },
-              e: { name: d.hauler ? (t.barrelOn ? `Ağaç sök ${t.wood}/${d.hauler.wood}` : 'Fıçıyı tak') : d.e.name, cost: d.e.cost, cd: t.eCd },
+              q: { name: d.hauler && t.setId === d.id ? `${d.q.name} ×${t.ammo}` : d.q.name, cost: d.q.cost, cd: t.qCd },
+              e: { name: d.hauler && t.setId === d.id ? (t.barrelOn ? `Ağaç sök ${t.wood}/${d.hauler.wood}` : 'Fıçıyı tak') : d.e.name, cost: d.e.cost, cd: t.eCd },
               x: d.x ? { name: d.x.name, cost: d.x.cost, cd: t.xCd } : undefined,
               claim: t.claimable,
               leap: d.napeLeap ? { ready: t.aimed !== null, cd: t.leapCd } : undefined,

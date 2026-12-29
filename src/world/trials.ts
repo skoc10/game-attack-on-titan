@@ -15,6 +15,7 @@ import { storeSave } from '../core/save';
 import { cannonSlots } from '../systems/cannon';
 import { betterBest, chestCount, gradeOf, rollChest, trialReward, trialScore, type Grade, type Loot } from '../systems/trialRules';
 import { HALF_T, spawnable } from './layout';
+import { CASTLE } from './city';
 import { clock } from './march';
 
 const W = CFG.world;
@@ -323,18 +324,26 @@ export class Trials {
     return this.enlist(gi);
   }
 
-  /** Şehrin içinde, oyuncuya `min`–`max` metre uzakta bir yer. */
+  /** Şehrin içinde, oyuncuya `min`–`max` metre uzakta açık bir yer: önce caddeler ve şato meydanı, olmazsa evlerin arası. */
   private spot(min: number, max: number) {
     const p = this.game.player.pos;
-    for (let k = 0; k < 60; k++) {
+    const w = this.game.world;
+    for (let k = 0; k < 160; k++) {
       const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * 225;
-      const x = Math.sin(a) * r;
-      const z = Math.cos(a) * r;
+      const r = min + Math.random() * (max - min);
+      let x = p.x + Math.sin(a) * r;
+      let z = p.z + Math.cos(a) * r;
+      // Cadde eksenine yakınsa ortasına çekilir.
+      if (k < 90) {
+        if (Math.abs(x) < 40) x = (Math.random() - 0.5) * 16;
+        else if (Math.abs(z) < 40) z = (Math.random() - 0.5) * 16;
+        else if (Math.hypot(x, z) > CASTLE.plaza) continue;
+      }
+      if (Math.hypot(x, z) > W.walls[0].r - 40 || Math.max(Math.abs(x - CASTLE.x), Math.abs(z - CASTLE.z)) < CASTLE.half + 12) continue;
       const d = Math.hypot(x - p.x, z - p.z);
-      if (d >= min && d <= max) return [x, z];
+      if (d >= min * 0.8 && d <= max * 1.2 && !w.solidAt(x, w.heightAt(x, z) + 1, z, 5)) return [x, z];
     }
-    return [0, 60];
+    return [0, CASTLE.half + 30];
   }
 
   private spawnPack(i: number) {
@@ -367,7 +376,8 @@ export class Trials {
       this.boss = this.shifter('avci', x, z, TRIAL_POWER.kiz);
       g.hud.banner('KIZ DEV SURUN İÇİNDE', 'Aşırı güçlü — canını yarıya indir');
     } else if (def.kind === 'town') {
-      this.boss = this.shifter('haykiran', 0, -40, TRIAL_POWER.ofke);
+      const [x, z] = this.spot(150, 200);
+      this.boss = this.shifter('haykiran', x, z, TRIAL_POWER.ofke);
       g.hud.banner('HÜCUM DEVİ SURUN İÇİNDE', 'Olağanın beş katı can, çok sert vurur — ensesine sekiz temiz kesik gerek');
     } else if (def.kind === 'wall') {
       const R = W.walls[2].r;

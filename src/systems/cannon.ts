@@ -31,8 +31,10 @@ export function cannonSlots(): CannonSlot[] {
     const full = a.half >= Math.PI;
     const step = (full ? C.spacing : C.districtSpacing) / a.r;
     const gateGap = (W.gateHalfW + 25) / a.r;
-    const start = full ? step / 2 : a.mid - a.half + 25 / a.r;
-    const end = full ? Math.PI * 2 : a.mid + a.half - 25 / a.r;
+    // Kasaba surunda toplar dış yarıya dizilir: ana sura bakan yanda gülle surun içine giderdi.
+    const span = Math.min(a.half - 25 / a.r, 1.85);
+    const start = full ? step / 2 : a.mid - span;
+    const end = full ? Math.PI * 2 : a.mid + span;
     for (let th = start; th <= end; th += step) {
       if (a.gates.some((g) => Math.abs(angDiff(th, g)) < gateGap)) continue;
       // Halka surun kasabanın içine ya da kasaba suruna bakan kısmı: oradan atılan gülle kasabaya düşer.

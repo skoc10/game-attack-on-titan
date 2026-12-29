@@ -1,13 +1,13 @@
 // Tüm denge sayıları tek yerde.
 export const CFG = {
   world: {
-    size: 12400,
-    // Her surun dört yönünde (+Z, +X, -Z, -X) dışa taşan yarım daire biçimli bir kapı kasabası vardır.
+    size: 13800,
+    // Her surun dört yönünde (+Z, +X, -Z, -X), kapının dışında tam daire biçimli, kendi surlu bir kapı kasabası vardır.
     // district: kasabanın yarıçapı, towns: o yönlerdeki kasabaların adları.
     walls: [
-      { name: 'Taç Suru', r: 300, district: 95, towns: ['Mühürhane', 'Çanlıkapı', 'Kandilli', 'Sancaktepe'] },
-      { name: 'Demir Sur', r: 1600, district: 150, towns: ['Örsköy', 'Karakule', 'Değirmenli', 'Taşhan'] },
-      { name: 'Kalkan Suru', r: 3000, district: 200, towns: ['Sınırboyu', 'Kuzgunkapı', 'Yelkovan', 'Sonkale'] },
+      { name: 'Taç Suru', r: 560, district: 130, towns: ['Mühürhane', 'Çanlıkapı', 'Kandilli', 'Sancaktepe'] },
+      { name: 'Demir Sur', r: 1900, district: 165, towns: ['Örsköy', 'Karakule', 'Değirmenli', 'Taşhan'] },
+      { name: 'Kalkan Suru', r: 3400, district: 200, towns: ['Sınırboyu', 'Kuzgunkapı', 'Yelkovan', 'Sonkale'] },
     ],
     // Surlar arasındaki ovalara dağılmış köyler: her bölgede kaç tane ve birbirine en az uzaklıkları.
     villages: { perZone: [12, 18, 22], spacing: 260 },
@@ -15,7 +15,7 @@ export const CFG = {
     wallT: 12,
     gateHalfW: 11,
     gateH: 24,
-    townR: 292,
+    townR: 552,
   },
   player: {
     walk: 7,
@@ -27,7 +27,7 @@ export const CFG = {
     friction: 22,
     airAccel: 16,
     maxAirWish: 9,
-    spawn: { x: 0, z: 225 },
+    spawn: { x: 0, z: 470 },
   },
   // Serbest imleçte: ortadaki ölü bölge (yarı genişlik oranı) ve kenardaki dönüş hızı (rad/sn).
   // Fare: kilitliyken nişangâh ekranın ortasındaki `aimZone` alanında (ekranın yarı boyuna oranla) serbestçe kayar;
@@ -59,7 +59,14 @@ export const CFG = {
   camRoll: { max: 0.32, hook: 0.75, lateral: 45, rate: 4.5 },
   // Gaz kendiliğinden dolmaz; yalnızca ikmal noktalarında ve gaz kutularında dolar.
   gas: { max: 100, stationRate: 55, stationReach: 5, lowRatio: 0.2 },
-  blade: { max: 20 },
+  // Kılıç: count tane taşınır (biri elde, ötekiler belde); her biri max kesikte kırılır, draw saniyede yenisi çekilir.
+  blade: { max: 8, count: 3, draw: 0.55 },
+  // Fırlatma bıçağı: menzil, hız, göz için nişan payı, gövdeye isabetin hasarı ve sersemletmesi.
+  knife: { range: 75, speed: 85, aim: 2.4, dmg: 14, stun: 0.9, cd: 0.35 },
+  // Kılıç ikmal kutusu: kaç takım durur, boşalan yer kaç saniyede dolar, ne kadar yakından alınır.
+  arms: { stock: 6, refill: 14, reach: 3.4 },
+  // Hazine: yere bu kadar yaklaşınca nöbetçiler çıkar, bu kadar uzaklaşınca av baştan başlar; taş ve sandık erişimi, haritanın sandıktan çıkma şansı.
+  treasure: { arrive: 75, leave: 420, reach: 3.6, mapChance: 0.12 },
   // Patlar Mızrak: teçhizattan fırlatılır, çarptığı yerde patlar. Zırhı deler; yakınında durana da zarar verir.
   spear: { max: 6, start: 2, perCrate: 2, speed: 100, gravity: 5, range: 190, radius: 7.5, cooldown: 0.8, selfRadius: 6.5, selfDmg: 22 },
   // Sur topları: surların üstünde aralıklarla durur. spacing/districtSpacing: halka surda ve kasaba surunda aralık (m),
@@ -136,10 +143,11 @@ export const CFG = {
   villagers: { city: 16, town: 6, shifterTown: 0.06, shifterVillage: [0.1, 0.15, 0.2] as [number, number, number], revealTime: 2, near: 420, far: 620, maxVillages: 4, perVillage: [3, 5] as [number, number], inside: 48, outChance: 0.25, outDist: [70, 150] as [number, number], sight: 90, walk: 1.5, run: 4.5, eatTime: 2.2 },
   // Dev yıkıcılar (Dağ Devi, Muazzam Dev): ilk doğuş ve öldükten sonra yeniden doğma (sn); tekme hazırlığı ve beklemesi;
   // tekmenin `kill` oranı içindekiler ölür; sura yakın (`wallNear` m) olan oyuncuya da sur yıkılırken hasar gelir.
-  colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22, eyeCone: 0.55, notice: 1.6, footSteam: 12, steamMult: 2.5 },
+  colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22, eyeCone: 0.55, notice: 1.6, footSteam: 12, steamMult: 2.5, kickH: 0.35 },
   // Buz Âlemi ve Büyük Yürüyüş: dev formundan çıkınca âlemin açılma şansı, ilk açılış ve sonraki açılışlar için bekleme (sn);
-  // yürüyüşün süresi (sn), Koruyucu Dev'ın doğduğu uzaklık (m), ardındaki dev sayısı ve aralarındaki mesafe; ödüller.
-  march: { morphH: 100, morphAt: 0.5, morphSpeed: 0.7, morphDmg: 1.6, chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 520, walkers: 6, spacing: 95, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
+  // yürüyüşün süresi (sn), Koruyucu Dev'in doğduğu uzaklık (m); yürüyen devler avına `engage` m'den yakınken saldırır, yoksa koldaki yerini korur;
+  // Buz Yürek'e inen her kesik canın `heart` payını götürür; göğüs tablasında `guards` nöbetçi durur, düşünce `guardDelay` sn sonra yenisi gelir.
+  march: { morphH: 100, morphAt: 0.5, morphSpeed: 0.7, morphDmg: 1.6, chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 560, engage: 120, heart: 0.045, guards: 5, guardWaves: 3, guardDelay: 14, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
   // Dev yıkıcıların görüşü ve buharı: avını yalnızca gözünün önündeki `eyeCone` radyanlık açıda ve `notice` sn baktıktan sonra fark eder;
   // buharı oyuncuyu yalnızca ayaklarının dibinde (gövde + `footSteam` m) yakar. Oyuncunun dev yıkıcı formunda buhar (R) `steamMult` kat güçlüdür.
   // Dönüşümcü yeme: dev formunda, yenilmiş bir dönüşümcünün gövdesi erimeden F ile yenir. Bar dolar, `dur` sn boyunca darbeler `buff` kat sert vurur;
@@ -212,10 +220,18 @@ export const CFG = {
   },
   spawn: { maxAlive: 14, minDist: 140, maxDist: 270, despawn: 440, interval: 1.2 },
   crate: { count: 170, respawn: 240, reach: 3.6, medicHeal: 0.6, coins: 60 },
-  // Çanta: en çok kaç sargı taşınır.
-  inv: { sargiMax: 3 },
+  // Çanta: en çok kaç sargı, fırlatma bıçağı ve hazine haritası taşınır.
+  inv: { sargiMax: 3, knifeMax: 8, mapMax: 5 },
   // Orman Kapşonu: giyiliyken devler oyuncuyu ancak bu oranda yakından fark eder; saldırınca `reveal` saniye görünür olur.
   hood: { sight: 0.45, reveal: 4 },
 } as const;
+
+/** Kapı kasabasının dairesi ana sura bu oranda (yarıçapına göre) biner: iki sur tek gövde gibi birleşir. */
+const TOWN_SINK = 0.1;
+type Wall = { r: number; district: number };
+/** Kapı kasabasının merkezinin dünyanın ortasına uzaklığı. */
+export const townCentre = (w: Wall) => w.r + w.district * (1 - TOWN_SINK);
+/** Kapı kasabasının dış kapısının dünyanın ortasına uzaklığı. */
+export const outerGate = (w: Wall) => townCentre(w) + w.district;
 
 export type MeterKind = 'normal' | 'elite' | 'boss';
