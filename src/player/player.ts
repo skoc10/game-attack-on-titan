@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../game';
 import type { EyeResult, Giant, NapeResult } from '../enemies/giant';
+import { LONG } from '../enemies/longBones';
 import type { SkillId } from '../data/skills';
 import { Cape } from './cape';
 import { BladeTrail } from '../core/trails';
@@ -1199,9 +1200,22 @@ export class Player {
     if (this.mode === 'foot') g.villagers.slash(chest, CFG.sword.reach * this.reachMul + extraReach);
     for (const gi of g.giants) {
       if (!gi.alive || this.swingHit.has(gi)) continue;
-      const span = gi.h + 12;
+      const span = gi.h * (gi.long ? 1.6 : 1) + 12;
       if (Math.abs(gi.pos.x - this.pos.x) > span || Math.abs(gi.pos.z - this.pos.z) > span) continue;
       const reach = CFG.sword.reach * this.reachMul + extraReach;
+      // Koruyucu Dev'in göğsündeki Buz Yürek.
+      if (gi.long && chest.distanceTo(gi.heartWorld(tmp)) < reach + LONG.heart.r) {
+        this.swingHit.add(gi);
+        const r = gi.hitHeart(sharp);
+        if (r === 'dull') this.dullToast();
+        else if (r === 'hit') {
+          this.useBlade();
+          g.audio.shatter();
+          g.particles.burst(tmp, 40, 22, 1, 0xa8ecff, 5, -6);
+          g.hud.callout('BUZ YÜREK');
+        }
+        continue;
+      }
       // Yüzünün önündeyken gözlere yakın savruş gözleri keser: dev kör olur ve sersemler (kör dev yeniden kesilmez, ensesi açılır).
       if (gi.blindT <= 0 && gi.faces(this.pos.x, this.pos.z)) {
         gi.eyesWorld(eye);

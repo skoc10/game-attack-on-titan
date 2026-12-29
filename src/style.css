@@ -2560,7 +2560,7 @@ body.pageOpen #hud .tech {
 #hud .loot {
   position: absolute;
   left: 50%;
-  top: 24%;
+  top: 9%;
   transform: translateX(-50%);
   display: none;
   text-align: center;

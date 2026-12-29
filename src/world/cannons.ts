@@ -272,6 +272,7 @@ export class Cannons {
 
   /** Bir devin gülleyle vurulacak noktası: gövdenin üst kısmı (enseye yakın). */
   private aimPointOf(gi: Giant, out: THREE.Vector3) {
+    if (gi.long) return gi.long.toWorld(out.set(0, 112, 0), out);
     if (gi.state === 'downed' || gi.type.crawl) return out.set(gi.pos.x, gi.pos.y + gi.h * 0.2, gi.pos.z);
     return out.set(gi.pos.x, gi.pos.y + gi.h * 0.72, gi.pos.z);
   }
@@ -486,7 +487,7 @@ export class Cannons {
   private touching(pos: THREE.Vector3, game: Game) {
     for (const gi of game.giants) {
       if (!gi.alive) continue;
-      const span = gi.h + 6;
+      const span = gi.h * (gi.long ? 1.6 : 1) + 6;
       if (Math.abs(gi.pos.x - pos.x) > span || Math.abs(gi.pos.z - pos.z) > span) continue;
       giantAxis(gi, a, b);
       if (segmentDistance(pos, a, b) < gi.radius * 1.1 + 0.6) return true;

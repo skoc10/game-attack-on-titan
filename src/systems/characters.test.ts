@@ -242,13 +242,15 @@ describe('beş yeni dev', () => {
     expect(FORMS.muazzam.opts.skullBone).toBeDefined();
   });
 
-  it('düşmanları: Anormal sıradan devlerin arasında çıkar; Dağ ve Muazzam sur tekmeleyen, buharlı, nadiren saçlı bölüm sonu devleri', () => {
+  it('düşmanları: Anormal sıradan devlerin arasında çıkar; Dağ ve Muazzam sur tekmeleyen, buharlı bölüm sonu devleri', () => {
     expect(GIANT_TYPES.abnormal.erratic).toBe(true);
     for (const id of ['dag', 'muazzam'] as const) {
       const b = BOSSES[id];
       expect(b.colossal!.kick).toBeGreaterThan(30);
       expect(b.colossal!.aura).toBeGreaterThan(20);
-      expect(b.hairChance!).toBeLessThan(0.3);
     }
+    expect(BOSSES.dag.hairChance!).toBeLessThan(0.3);
+    // Muazzam Dev her yerde (vahşi doğada, baskında, yürüyüşte) oyuncunun dönüştüğü gövdenin aynısıdır.
+    for (const id of ['muazzam', 'yikici', 'yuruyen'] as const) expect(BOSSES[id].asForm).toBe('muazzam');
   });
 });

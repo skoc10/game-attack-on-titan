@@ -143,10 +143,11 @@ export const CFG = {
   villagers: { city: 16, town: 6, shifterTown: 0.06, shifterVillage: [0.1, 0.15, 0.2] as [number, number, number], revealTime: 2, near: 420, far: 620, maxVillages: 4, perVillage: [3, 5] as [number, number], inside: 48, outChance: 0.25, outDist: [70, 150] as [number, number], sight: 90, walk: 1.5, run: 4.5, eatTime: 2.2 },
   // Dev yıkıcılar (Dağ Devi, Muazzam Dev): ilk doğuş ve öldükten sonra yeniden doğma (sn); tekme hazırlığı ve beklemesi;
   // tekmenin `kill` oranı içindekiler ölür; sura yakın (`wallNear` m) olan oyuncuya da sur yıkılırken hasar gelir.
-  colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22, eyeCone: 0.55, notice: 1.6, footSteam: 12, steamMult: 2.5 },
+  colossus: { first: 200, respawn: 600, windup: 1.8, cd: 7, kill: 0.22, wallNear: 60, wallKill: 22, eyeCone: 0.55, notice: 1.6, footSteam: 12, steamMult: 2.5, kickH: 0.35 },
   // Buz Âlemi ve Büyük Yürüyüş: dev formundan çıkınca âlemin açılma şansı, ilk açılış ve sonraki açılışlar için bekleme (sn);
-  // yürüyüşün süresi (sn), Koruyucu Dev'ın doğduğu uzaklık (m), ardındaki dev sayısı ve aralarındaki mesafe; ödüller.
-  march: { morphH: 100, morphAt: 0.5, morphSpeed: 0.7, morphDmg: 1.6, chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 520, walkers: 6, spacing: 95, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
+  // yürüyüşün süresi (sn), Koruyucu Dev'in doğduğu uzaklık (m); yürüyen devler avına `engage` m'den yakınken saldırır, yoksa koldaki yerini korur;
+  // Buz Yürek'e inen her kesik canın `heart` payını götürür; göğüs tablasında `guards` nöbetçi durur, düşünce `guardDelay` sn sonra yenisi gelir.
+  march: { morphH: 100, morphAt: 0.5, morphSpeed: 0.7, morphDmg: 1.6, chance: 0.35, firstDelay: 20, cooldown: 240, time: 300, dist: 560, engage: 120, heart: 0.045, guards: 5, guardWaves: 3, guardDelay: 14, reward: { coins: 1500, xp: 2500 }, survive: { coins: 600, xp: 500 } },
   // Dev yıkıcıların görüşü ve buharı: avını yalnızca gözünün önündeki `eyeCone` radyanlık açıda ve `notice` sn baktıktan sonra fark eder;
   // buharı oyuncuyu yalnızca ayaklarının dibinde (gövde + `footSteam` m) yakar. Oyuncunun dev yıkıcı formunda buhar (R) `steamMult` kat güçlüdür.
   // Dönüşümcü yeme: dev formunda, yenilmiş bir dönüşümcünün gövdesi erimeden F ile yenir. Bar dolar, `dur` sn boyunca darbeler `buff` kat sert vurur;

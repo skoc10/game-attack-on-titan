@@ -72,6 +72,10 @@ export interface GiantType {
   horns?: number;
   /** Ek görünüş (kemik yüz, kaburgalar, kas gövde, iri ayak...). */
   look?: Partial<HumanoidOpts>;
+  /** Gövdesi, oyuncunun dönüştüğü bu formun aynısıdır (Muazzam Dev her yerde aynı görünsün diye). */
+  asForm?: FormId;
+  /** Koruyucu Dev: insansı gövde yerine yarım kilometrelik kemik gövde (`longBones.ts`). */
+  long?: boolean;
   /** Saçı belli olan dev: rengi ve biçimi. */
   hair?: { color: number; style: 'short' | 'long' | 'mane' };
   /** Saçlı doğma olasılığı (verilmezse olağan devlerdeki gibi). */
@@ -717,8 +721,8 @@ export const BOSSES: Record<BossId, GiantType> = {
     arm: 1.1,
     skins: [0xa04236],
     downTime: 9,
-    hairChance: 0.15,
-    look: { muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
+    hairChance: 0,
+    asForm: 'muazzam',
     colossal: { kick: 55, aura: 45, dps: 11 },
   },
   // Ulu Dev: dev yıkıcıların en büyüğü. Beline inen kır saçlı, uzun sakallı, öfkeli; surdan otuz metre uzundur.
@@ -747,14 +751,15 @@ export const BOSSES: Record<BossId, GiantType> = {
     look: { muscle: true, feet: 1.7, cracks: true, ribs: 0xe0d2b8, beard: { color: 0xa8a094, long: true } },
     colossal: { kick: 85, aura: 62, dps: 15 },
   },
-  // Koruyucu Dev: Büyük Yürüyüş'ün başındaki dev. Eti yok: dağ gibi bir insan iskeleti; dört ayak üstünde, kamburu çıkmış yürür.
+  // Koruyucu Dev: Büyük Yürüyüş'ün başındaki dev. Eti yok: minik kafalı, uzun ak saçlı, yarım kilometrelik bir kemik gövde.
+  // Dört uzun kol üstünde yürür; göğüs kafesinin içine girilir, ortasında Buz Yürek asılıdır.
   kemik: {
     ...GIANT_TYPES.boss,
     name: 'Koruyucu Dev',
     minH: 150,
     maxH: 150,
-    speed: 3.4,
-    turn: 0.6,
+    speed: 1.4,
+    turn: 0.1,
     hpBase: 11000,
     armored: false,
     legCuts: 6,
@@ -762,22 +767,19 @@ export const BOSSES: Record<BossId, GiantType> = {
     aggro: 900,
     dmg: 65,
     xp: 2000,
-    bulk: [1, 1],
-    head: [1.15, 1.15],
-    arm: 1.35,
     skins: [0xe6dcc4],
     downTime: 10,
     hairChance: 0,
     crawl: true,
-    look: { skeleton: 0xe6dcc4 },
+    long: true,
     colossal: { kick: 90, aura: 70, dps: 15 },
   },
-  // Yürüyen Dev: Koruyucu Dev'in ardında sıra hâlinde yürüyen kastan devler; Muazzam Dev'in daha çabuk düşen kardeşleri.
+  // Yürüyen Dev: Koruyucu Dev'in iki yanında ve ardında yürüyen Muazzam Dev'ler; daha çabuk düşerler.
   yuruyen: {
     ...GIANT_TYPES.boss,
     name: 'Yürüyen Dev',
-    minH: 42,
-    maxH: 42,
+    minH: 40,
+    maxH: 47,
     speed: 3,
     turn: 0.8,
     hpBase: 2400,
@@ -787,13 +789,10 @@ export const BOSSES: Record<BossId, GiantType> = {
     aggro: 900,
     dmg: 45,
     xp: 150,
-    bulk: [1.05, 1.05],
-    head: [0.95, 0.95],
-    arm: 1.1,
     skins: [0xa04236],
     downTime: 9,
     hairChance: 0,
-    look: { muscle: true, feet: 1.6, ribs: 0xe8dcc4, skullBone: 0xe8dcc4 },
+    asForm: 'muazzam',
     colossal: { kick: 50, aura: 40, dps: 9 },
   },
   // Zırhlı Dev: baştan aşağı metal plakalı, sur ötesinde dolaşan zırhlı dev. Kollarıyla yüzünü kapatıp sura toslar, gedik açar.
@@ -847,10 +846,11 @@ export const BOSSES: Record<BossId, GiantType> = {
     pounds: { rise: 40, reach: 130, cd: [5, 8], wild: true },
     look: { maw: 0xf6e8ee, claws: 0x1a1420, horns: 0x2a1e28, cracks: true, wings: { skin: 0x7a2432, bone: 0x2e2228 } },
   },
-  // Sur baskınının yıkıcısı: surdan uzun, ağır adımlı; suru yumruklarıyla döver. Ensesi açıktır ama beş temiz kesik ister.
+  // Sur baskınının yıkıcısı: surdan uzun bir Muazzam Dev; suru elleri ve ayaklarıyla döver. Ensesi açıktır ama beş temiz kesik ister.
   yikici: {
     ...GIANT_TYPES.boss,
-    name: 'Sur Yıkan',
+    name: 'Muazzam Dev',
+    asForm: 'muazzam',
     minH: 64,
     maxH: 64,
     speed: 2.3,
@@ -862,12 +862,30 @@ export const BOSSES: Record<BossId, GiantType> = {
     aggro: 90,
     dmg: 60,
     xp: 2500,
-    bulk: [1.4, 1.4],
-    head: [0.85, 0.85],
-    arm: 1.25,
-    skins: [0x9a5a4c],
+    skins: [0xa04236],
     downTime: 8,
   },
+};
+
+/** Kemik Nöbetçi: Koruyucu Dev'in göğüs tablasında dolaşan, soluk derili, kemikleri dışarıda ince devler. */
+export const MARCH_GUARD: GiantType = {
+  ...GIANT_TYPES.normal,
+  name: 'Kemik Nöbetçi',
+  minH: 6,
+  maxH: 8.5,
+  speed: 5.6,
+  turn: 2.6,
+  hpBase: 90,
+  aggro: 210,
+  dmg: 15,
+  xp: 45,
+  bulk: [0.7, 0.78],
+  head: [0.86, 0.94],
+  arm: 1.24,
+  skins: [0x8f979c, 0x8a8c90],
+  face: 7,
+  hairChance: 0,
+  look: { muscle: true, belly: 0, beard: undefined, ribs: 0xe8e0cc, skullBone: 0xe8e0cc, boneFace: 0xe8e0cc, claws: 0x3a4a54 },
 };
 
 /**

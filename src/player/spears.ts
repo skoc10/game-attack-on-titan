@@ -37,7 +37,11 @@ export function segmentDistance(p: THREE.Vector3, s0: THREE.Vector3, s1: THREE.V
 
 /** Devin gövde ekseni (a → b): ayaktayken dikey, yerdeyken baktığı yöne doğru yatay. */
 export function giantAxis(gi: Giant, a: THREE.Vector3, b: THREE.Vector3) {
-  if (gi.state === 'downed' || gi.type.crawl) {
+  if (gi.long) {
+    // Koruyucu Dev: omurgası boyunca.
+    gi.long.toWorld(a.set(0, 112, -130), a);
+    gi.long.toWorld(b.set(0, 112, 125), b);
+  } else if (gi.state === 'downed' || gi.type.crawl) {
     a.set(gi.pos.x, gi.pos.y + gi.h * 0.12, gi.pos.z);
     b.set(gi.pos.x + Math.sin(gi.yaw) * gi.h * 0.9, gi.pos.y + gi.h * 0.2, gi.pos.z + Math.cos(gi.yaw) * gi.h * 0.9);
   } else {
