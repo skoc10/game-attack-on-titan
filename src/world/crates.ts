@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { woodMaterial } from '../core/masonry';
 import type { Game } from '../game';
-import { CFG } from '../data/config';
+import { CFG, outerGate } from '../data/config';
 import { mulberry32 } from '../core/rng';
 import { rollTitan, TITANS, type TitanId } from '../data/titans';
 import { heightAt } from './terrain';
@@ -123,11 +123,11 @@ export class Crates {
     const valid = (x: number, z: number) => !inSafe(x, z, 20) && wallDist(x, z) >= 30 && Math.hypot(x, z) < EDGE - 120;
     const [w0, w1, w2] = CFG.world.walls;
     // Kapı kasabalarının dış kapısının hemen önü (+Z yolunda).
-    const MID_G = w1.r + w1.district;
-    const OUT_G = w2.r + w2.district;
+    const MID_G = outerGate(w1);
+    const OUT_G = outerGate(w2);
 
     // İlk kutular kapının hemen dışında: oyuncu döngüyü erken öğrensin.
-    const IN_G = w0.r + w0.district;
+    const IN_G = outerGate(w0);
     add(16, IN_G + 25, 'needle', 'ofke');
     add(-20, IN_G + 165, 'gas');
     add(18, IN_G + 80, 'spear');
@@ -148,7 +148,7 @@ export class Crates {
     let guard = 0;
     while (this.list.length < CFG.crate.count && guard++ < 500) {
       const a = rng() * Math.PI * 2;
-      const a0 = w0.r + w0.district + 20;
+      const a0 = w0.r + 60;
       const a1 = EDGE - 150;
       const rr = Math.sqrt(a0 * a0 + (a1 * a1 - a0 * a0) * rng());
       const x = Math.sin(a) * rr;

@@ -38,15 +38,17 @@ const WORLD = `
 
 /**
  * Döşenen yüzeyi eskitir: geniş ton farkları karoların yinelenmesini gizler; dipte çamur, yukarıdan inen yağmur izleri.
+ * `wash`: dokunun rengi bu oranda griye çekilir (yosunsuz kesme taş, arduvaz), `gain`: ardından parlaklık katı.
  * `mud`: çamurun yüksekliği (m), `streaks`: yağmur izlerinin koyuluğu. `tile` verilirse yükseklik dokunun v'sinden (bir birim = `tile` m), yoksa dünya yüksekliğinden ölçülür.
  */
-export function weathered(m: THREE.MeshLambertMaterial, o: { mud?: number; tile?: number; streaks?: number } = {}) {
+export function weathered(m: THREE.MeshLambertMaterial, o: { mud?: number; tile?: number; streaks?: number; wash?: number; gain?: number } = {}) {
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMw;').replace('#include <project_vertex>', `#include <project_vertex>${WORLD}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMw;${NOISE}`).replace(
       '#include <map_fragment>',
       `#include <map_fragment>
       {
+        ${o.wash ? `diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), ${o.wash.toFixed(2)} ) * ${(o.gain ?? 1).toFixed(2)};` : ''}
         vec2 side = vec2( vMw.x + vMw.z, vMw.y );
         float big = mn( vMw.xz * 0.045 + vMw.y * 0.05 ) * 0.6 + mn( vMw.xz * 0.21 + vMw.y * 0.17 ) * 0.4;
         diffuseColor.rgb *= 0.8 + big * 0.4;
@@ -58,15 +60,15 @@ export function weathered(m: THREE.MeshLambertMaterial, o: { mud?: number; tile?
       }`,
     );
   };
-  const key = `weather${o.mud ?? 0}|${o.tile ?? 0}|${o.streaks ?? 0}`;
+  const key = `weather${o.mud ?? 0}|${o.tile ?? 0}|${o.streaks ?? 0}|${o.wash ?? 0}|${o.gain ?? 1}`;
   m.customProgramCacheKey = () => key;
   return m;
 }
 
 /** Yüzeyi ışığa duyarlı bir malzemeye çevirir. */
-export function masonryMaterial(s: { map: THREE.Texture; normal: THREE.Texture | null }, o: THREE.MeshLambertMaterialParameters & { bump?: number; mud?: number; tile?: number; streaks?: number } = {}) {
-  const { bump = 1, mud, tile, streaks, ...rest } = o;
-  return weathered(new THREE.MeshLambertMaterial({ map: s.map, normalMap: s.normal, normalScale: new THREE.Vector2(bump, bump), ...rest }), { mud, tile, streaks });
+export function masonryMaterial(s: { map: THREE.Texture; normal: THREE.Texture | null }, o: THREE.MeshLambertMaterialParameters & { bump?: number; mud?: number; tile?: number; streaks?: number; wash?: number; gain?: number } = {}) {
+  const { bump = 1, mud, tile, streaks, wash, gain, ...rest } = o;
+  return weathered(new THREE.MeshLambertMaterial({ map: s.map, normalMap: s.normal, normalScale: new THREE.Vector2(bump, bump), ...rest }), { mud, tile, streaks, wash, gain });
 }
 
 /** Tahta eşya (kasa, tezgâh, kapı): kutunun her yüzünde kalaslar. */

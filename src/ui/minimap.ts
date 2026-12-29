@@ -3,6 +3,7 @@ import { CFG } from '../data/config';
 import { hex } from '../data/titans';
 import { crateColor } from '../world/crates';
 import { ARCS, DIRS, GIANT_FOREST, ROAD_END } from '../world/layout';
+import { CASTLE, SMITHS } from '../world/city';
 
 /** Metre cinsinden görüş yarıçapı: yakın ve geniş (M ya da haritaya dokunarak geçilir). */
 const NEAR = 380;
@@ -68,7 +69,7 @@ export class Minimap {
     c.lineWidth = 2;
     c.beginPath();
     for (const a of DIRS) {
-      c.moveTo(...map(Math.sin(a) * 200, Math.cos(a) * 200));
+      c.moveTo(...map(Math.sin(a) * CASTLE.half, Math.cos(a) * CASTLE.half));
       c.lineTo(...map(Math.sin(a) * ROAD_END, Math.cos(a) * ROAD_END));
     }
     c.stroke();
@@ -142,6 +143,27 @@ export class Minimap {
       c.moveTo(x, y - 5);
       c.lineTo(x + 4, y + 3);
       c.lineTo(x - 4, y + 3);
+      c.closePath();
+      c.fill();
+    }
+
+    // Şato ve demirciler
+    if (Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < VIEW + CASTLE.half) {
+      const [x, y] = map(CASTLE.x, CASTLE.z);
+      const q = CASTLE.half * k;
+      c.strokeStyle = '#ffe07a';
+      c.lineWidth = 2;
+      c.strokeRect(x - q, y - q, q * 2, q * 2);
+    }
+    c.fillStyle = '#ff9a3a';
+    for (const s of SMITHS) {
+      if (Math.hypot(s.x - p.x, s.z - p.z) > VIEW) continue;
+      const [x, y] = map(s.x, s.z);
+      c.beginPath();
+      c.moveTo(x, y - 5);
+      c.lineTo(x + 5, y);
+      c.lineTo(x, y + 5);
+      c.lineTo(x - 5, y);
       c.closePath();
       c.fill();
     }

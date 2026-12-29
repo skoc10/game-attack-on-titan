@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CFG } from '../data/config';
+import { CFG, outerGate, townCentre } from '../data/config';
 import { mulberry32 } from '../core/rng';
 import {
   DISTRICTS,
   EDGE,
   HALF_T,
+  STORY_VILLAGES,
   districtAt,
+  districtHalf,
   districtLots,
   inSafe,
   onRoad,
@@ -21,6 +23,7 @@ import {
   wallTopAt,
   zoneName,
 } from './layout';
+import { CASTLE, CIVICS, SMITHS, SMITH_HALF, TOWN_SQUARE, armsSpots, cityLots } from './city';
 
 const W = CFG.world;
 const [w0, w1, w2] = W.walls;
@@ -30,10 +33,23 @@ describe('kapı kasabaları', () => {
     expect(DISTRICTS).toHaveLength(12);
     expect(new Set(DISTRICTS.map((d) => d.name)).size).toBe(12);
     const east = DISTRICTS.find((d) => d.ring === 1 && d.dir === 1)!;
-    expect(east.x).toBeCloseTo(w1.r);
+    expect(east.x).toBeCloseTo(townCentre(w1));
     expect(east.z).toBeCloseTo(0);
   });
-  it('kasaba, surun dışında kalan yarım dairedir', () => {
+  it('kasaba surun dışında, ana sura dayanan neredeyse tam bir dairedir', () => {
+    for (const d of DISTRICTS) {
+      const R = W.walls[d.ring].r;
+      // Çevresinin en az beşte dördü kendi surudur; geri kalanı kapının önündeki ana sur parçasıdır.
+      expect(districtHalf(d)).toBeGreaterThan(Math.PI * 0.8);
+      expect(districtHalf(d)).toBeLessThan(Math.PI);
+      // Dairenin sura değdiği iki uç ana surun üstündedir ve kapı kulelerine değmez.
+      const a = d.ang + districtHalf(d);
+      const ex = d.x + Math.sin(a) * d.r;
+      const ez = d.z + Math.cos(a) * d.r;
+      expect(Math.hypot(ex, ez)).toBeCloseTo(R, 3);
+      expect(Math.min(Math.abs(ex), Math.abs(ez))).toBeGreaterThan(W.gateHalfW + 7 + 10);
+    }
+
     expect(districtAt(0, w1.r + 60)?.name).toBe(w1.towns[0]);
     expect(districtAt(-(w2.r + 100), 0)?.name).toBe(w2.towns[3]);
     expect(districtAt(0, w1.r - 60)).toBeNull(); // surun iç tarafı kasaba değil
@@ -45,17 +61,17 @@ describe('bölgeler', () => {
   it('kasabalar kendi surunun içinden sayılır', () => {
     expect(ringOf(0, 0)).toBe(0);
     expect(ringOf(0, w0.r + 40)).toBe(0);
-    expect(ringOf(0, w0.r + w0.district + 30)).toBe(1);
+    expect(ringOf(0, outerGate(w0) + 30)).toBe(1);
     expect(ringOf(0, w1.r + 100)).toBe(1);
     expect(ringOf(w1.r * 0.75, w1.r * 0.75)).toBe(2);
     expect(ringOf(0, -(w2.r + 150))).toBe(2);
-    expect(ringOf(0, w2.r + w2.district + 40)).toBe(3);
+    expect(ringOf(0, outerGate(w2) + 40)).toBe(3);
   });
   it('Taç Suru kasabaları güvenli bölgedir, devler oraya doğmaz', () => {
     expect(inSafe(w0.r + 50, 0)).toBe(true);
     expect(inSafe(w0.r * 0.8, w0.r * 0.8)).toBe(false);
     expect(spawnable(0, w0.r + 60)).toBe(false);
-    expect(spawnable(0, w0.r + w0.district + 120)).toBe(true);
+    expect(spawnable(0, outerGate(w0) + 120)).toBe(true);
     expect(zoneName(0, w0.r + 40)).toContain('Güvenli');
     expect(zoneName(0, w1.r + 50)).toBe(`${w1.towns[0]} Kasabası — ${w1.name}`);
     expect(zoneName(w1.r * 0.75, w1.r * 0.75)).toBe('Kalkan Ormanları');
@@ -75,8 +91,8 @@ describe('sur gövdesi', () => {
       [w1.r, 0],
       [0, -w1.r],
       [-w1.r, 0],
-      [0, w1.r + w1.district],
-      [w2.r + w2.district, 0],
+      [0, outerGate(w1)],
+      [outerGate(w2), 0],
     ]) {
       const p = { x: x + 1, z };
       expect(wallPush(p, 0.5, 0), `${x},${z}`).toBe(false);
@@ -84,7 +100,7 @@ describe('sur gövdesi', () => {
       expect(wallSolid(x, W.gateH + 4, z, 0.3)).toBe(true); // kapı kemeri
     }
   });
-  it('kasabanın yarım daire suru da gövdedir; üstünde yürünür', () => {
+  it('kasabanın daire suru da gövdedir; üstünde yürünür', () => {
     const d = DISTRICTS.find((q) => q.ring === 2 && q.dir === 2)!;
     const a = d.ang + 0.6;
     const x = d.x + Math.sin(a) * d.r;
@@ -145,11 +161,12 @@ describe('köyler ve evler', () => {
       for (const b of v) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(W.villages.spacing);
     }
   });
-  it('kasaba evleri yarım dairenin içinde, surlardan ve caddeden uzak', () => {
+  it('kasaba evleri dairenin içinde, surlardan, caddeden ve ortadaki demirci meydanından uzak', () => {
     const rng = mulberry32(5);
     for (const d of DISTRICTS) {
       const lots = districtLots(d, rng);
-      expect(lots.length, d.name).toBeGreaterThan(d.ring === 0 ? 3 : 25);
+      expect(lots.length, d.name).toBeGreaterThan(40);
+      for (const l of lots) expect(Math.hypot(l.x - d.x, l.z - d.z)).toBeGreaterThan(TOWN_SQUARE);
       for (const l of lots) {
         for (const [cx, cz] of [
           [l.x - l.w / 2, l.z - l.d / 2],
@@ -162,6 +179,56 @@ describe('köyler ve evler', () => {
           expect(onRoad(cx, cz, 12)).toBe(false);
         }
       }
+    }
+  });
+});
+
+describe('büyük şehir', () => {
+  const R = w0.r;
+  const lots = cityLots(mulberry32(3));
+
+  it('surun içi evlerle doludur; caddeler, şato meydanı, kamu yapıları ve doğuş alanı boştur', () => {
+    expect(lots.length).toBeGreaterThan(700);
+    for (const l of lots) {
+      // Evler dünyaya konurken 1,28 kat büyütülür.
+      const hw = l.w * 0.64;
+      const hd = l.d * 0.64;
+      const r = Math.hypot(l.x, l.z);
+      expect(r + Math.hypot(hw, hd)).toBeLessThan(R - HALF_T - 10);
+      expect(r - Math.hypot(hw, hd)).toBeGreaterThan(CASTLE.plaza - 1);
+      expect(Math.min(Math.abs(l.x) - hw, Math.abs(l.z) - hd)).toBeGreaterThan(12);
+      for (const c of CIVICS) expect(Math.abs(l.x - c.x) > c.w / 2 + hw || Math.abs(l.z - c.z) > c.d / 2 + hd).toBe(true);
+      for (const s of SMITHS) expect(Math.abs(l.x - s.x) > SMITH_HALF + hw || Math.abs(l.z - s.z) > SMITH_HALF + hd).toBe(true);
+      const sp = CFG.player.spawn;
+      expect(Math.hypot(l.x - sp.x, l.z - sp.z)).toBeGreaterThan(24);
+    }
+  });
+
+  it('şehirde birkaç, her kapı kasabasının tam ortasında bir demirci vardır; kasabalarda şato yoktur', () => {
+    expect(SMITHS.filter((s) => Math.hypot(s.x, s.z) < R).length).toBeGreaterThanOrEqual(4);
+    for (const d of DISTRICTS) {
+      const own = SMITHS.filter((s) => Math.hypot(s.x - d.x, s.z - d.z) < d.r);
+      expect(own, d.name).toHaveLength(1);
+      expect(Math.hypot(own[0].x - d.x, own[0].z - d.z)).toBeLessThan(TOWN_SQUARE);
+      expect(onRoad(own[0].x, own[0].z, 8)).toBe(false);
+    }
+    expect(Math.hypot(CASTLE.x, CASTLE.z)).toBe(0);
+  });
+
+  it('kılıç ikmali şatoda, her demircide ve sur kapılarındadır; hiçbiri surun gövdesinde değildir', () => {
+    const spots = armsSpots();
+    expect(spots.filter((s) => s.name === CASTLE.name)).toHaveLength(2);
+    for (const s of SMITHS) expect(spots.some((q) => Math.hypot(q.x - s.x, q.z - s.z) < 12)).toBe(true);
+    for (const s of spots) expect(wallDist(s.x, s.z)).toBeGreaterThan(HALF_T + 4);
+  });
+
+  it('hikâye köyleri köyler arasındadır ve yerleri sabittir', () => {
+    const v = placeVillages(mulberry32(1));
+    for (const [id, s] of Object.entries(STORY_VILLAGES)) {
+      const q = v.find((x) => x.id === id)!;
+      expect([q.x, q.z, q.zone]).toEqual([s.x, s.z, s.zone]);
+      expect(ringOf(s.x, s.z)).toBe(s.zone);
+      expect(wallDist(s.x, s.z)).toBeGreaterThan(90);
     }
   });
 });

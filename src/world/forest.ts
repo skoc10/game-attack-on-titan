@@ -7,7 +7,7 @@ import { mulberry32, type Rng } from '../core/rng';
 import { treeMaterial } from '../core/foliage';
 import { bushGeo, giantGeo, leafyGeo, pineGeo, rockGeo } from './treeGeo';
 import { heightAt } from './terrain';
-import { DIRS, EDGE, GIANT_FOREST, ROAD_END, districtGap, inGiantForest, onRoad, wallDist } from './layout';
+import { DIRS, EDGE, GIANT_FOREST, ROAD_END, STORY_VILLAGES, districtGap, inGiantForest, onRoad, wallDist } from './layout';
 
 export interface Tree {
   x: number;
@@ -22,12 +22,15 @@ export interface Tree {
   slot?: number;
 }
 
+const STORY_SPOTS = Object.values(STORY_VILLAGES);
+
 function validSpot(x: number, z: number) {
   const r = Math.hypot(x, z);
-  if (r < 350 || r > EDGE - 60) return false;
+  if (r < CFG.world.walls[0].r + 50 || r > EDGE - 60) return false;
   if (onRoad(x, z, 26)) return false; // ana yollar açık kalsın
   if (districtGap(x, z) < 12) return false; // kasabaların içi ve önü açık
   if (inGiantForest(x, z, 40)) return false; // orada dev ağaçlar var
+  if (STORY_SPOTS.some((v) => Math.hypot(v.x - x, v.z - z) < 90)) return false; // hikâye köylerinde ara sahne oynar
   return wallDist(x, z) >= 34;
 }
 
@@ -56,15 +59,15 @@ export function generateTrees(rng: Rng): Tree[] {
     }
   };
   const [w0, w1, w2] = CFG.world.walls;
-  cluster(w0.r + w0.district + 20, w1.r - 50, 38);
-  cluster(w1.r + 50, w2.r - 50, 66);
-  cluster(w2.r + 60, EDGE - 120, 80);
+  cluster(w0.r + 80, w1.r - 50, 44);
+  cluster(w1.r + 50, w2.r - 50, 74);
+  cluster(w2.r + 60, EDGE - 120, 92);
   giantTrees(trees, rng);
   // Yol kenarı ağaçları: kapılar arası rotalarda kanca noktası sağlar.
   for (const ang of DIRS) {
     const fx = Math.sin(ang);
     const fz = Math.cos(ang);
-    for (let d = 380; d < ROAD_END; d += 50) {
+    for (let d = CFG.world.walls[0].r + 80; d < ROAD_END; d += 50) {
       for (const side of [-1, 1]) {
         const off = side * (30 + rng() * 14);
         const along = d + rng() * 20;
@@ -353,7 +356,7 @@ export function buildProps(trees: Tree[], rng: Rng) {
   for (const ang of DIRS) {
     const fx = Math.sin(ang);
     const fz = Math.cos(ang);
-    for (let d = 330; d < ROAD_END; d += 11) {
+    for (let d = CFG.world.walls[0].r + 30; d < ROAD_END; d += 11) {
       if (rng() < 0.5) continue;
       const off = (rng() < 0.5 ? -1 : 1) * (8 + rng() * 14);
       const along = d + rng() * 8;
@@ -362,7 +365,7 @@ export function buildProps(trees: Tree[], rng: Rng) {
   }
   const valid = spots.filter((sp) => {
     const r = Math.hypot(sp.x, sp.z);
-    return r > 345 && r < EDGE && wallDist(sp.x, sp.z) >= 12 && !onRoad(sp.x, sp.z, 7.5) && districtGap(sp.x, sp.z) > 2;
+    return r > CFG.world.walls[0].r + 45 && r < EDGE && wallDist(sp.x, sp.z) >= 12 && !onRoad(sp.x, sp.z, 7.5) && districtGap(sp.x, sp.z) > 2;
   });
   const bushMat = treeMaterial(0.04, 2);
   const rockMat = rockMaterial({ vertexColors: true }, 0.42);

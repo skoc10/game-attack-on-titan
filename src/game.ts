@@ -422,8 +422,9 @@ export class Game {
     }
     this.audio.unlock();
     if (!this.started) {
-      // Menü arkasındaki dönen kamera yerine kapıya bakarak başla.
-      this.camYaw = 0;
+      // Menü arkasındaki dönen kamera yerine caddenin ucundaki şatoya bakarak başla.
+      this.camYaw = Math.PI;
+      this.player.faceYaw = Math.PI;
       this.camPitch = -0.1;
     }
     this.input.endFrame(); // duraklamışken birikmiş tuş basışlarını at

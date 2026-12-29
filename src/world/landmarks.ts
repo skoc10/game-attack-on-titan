@@ -1,16 +1,20 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CFG } from '../data/config';
-import { mulberry32, type Rng } from '../core/rng';
+import { CFG, outerGate } from '../data/config';
+import { mulberry32 } from '../core/rng';
 import { waterMaterial } from '../core/water';
 import { masonryMaterial, plankSurface, roofSurface, stoneSurface } from '../core/masonry';
 import { heightAt } from './terrain';
+import { buildCity, type CityKind } from './cityBuild';
+import { BANNER, HOLE, Kit, MOSS, SLATE, STONE, STONE_DARK, TILE, WOOD, WOOD_DARK, merlons, prism, tbox, tcyl, tmpC, type LandmarkPiece } from './kit';
 import type { Building } from './ruins';
 import { DIRS, EDGE, HALF_T, ROAD_HALF, districtGap, inGiantForest, inSafe, onRoad, ringOf, wallDist, type Village } from './layout';
 
+export type { LandmarkPiece };
+
 const W = CFG.world;
 
-export type LandmarkKind = 'tower' | 'windmill' | 'chapel' | 'fort' | 'castle' | 'aqueduct' | 'lift' | 'yard';
+export type LandmarkKind = 'tower' | 'windmill' | 'chapel' | 'fort' | 'castle' | 'aqueduct' | 'lift' | 'yard' | CityKind;
 
 /** Haritada gösterilen yapı: türü, yeri ve (varsa) adı; su kemerinde iki uç. */
 export interface Landmark {
@@ -23,6 +27,8 @@ export interface Landmark {
   /** Yapının yanındaki doğuş noktası (yerde, açıkta). */
   sx: number;
   sz: number;
+  /** Doğuş noktası olmaz (şehrin içindeki yapılar: orada zaten doğuluyor). */
+  noCamp?: boolean;
 }
 
 /** Yerleşim denetimi için dünyanın sorguları (yapılar birbirine, ağaçlara ve evlere girmesin). */
@@ -31,152 +37,6 @@ export interface Site {
   blocked(minX: number, maxX: number, minZ: number, maxZ: number, margin: number): boolean;
   /** Katı kutuyu dünyaya ekler (çarpışma ve üstünde durma). */
   addSolid(b: Building): void;
-}
-
-type MatKey = 'stone' | 'wood' | 'roof' | 'cloth' | 'water';
-const CHUNK = 420;
-
-/** Kutu: doku her yüzde gerçek ölçüsüne göre döşenir (bir karo = tile metre). */
-function tbox(w: number, h: number, d: number, tile = 4) {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const uv = geo.attributes.uv as THREE.BufferAttribute;
-  const span: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) {
-    for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, (uv.getX(i) * span[f][0]) / tile, (uv.getY(i) * span[f][1]) / tile);
-  }
-  return geo;
-}
-
-function tcyl(rt: number, rb: number, h: number, seg: number, tile = 4, open = false) {
-  const geo = new THREE.CylinderGeometry(rt, rb, h, seg, 1, open);
-  const uv = geo.attributes.uv as THREE.BufferAttribute;
-  const around = (2 * Math.PI * Math.max(rt, rb)) / tile;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, (uv.getY(i) * h) / tile);
-  return geo;
-}
-
-/** Beşik çatı prizması: X ekseni boyunca `len`, genişlik `w`, tabandan mahyaya `h`. Taban y=0. */
-function prism(len: number, w: number, h: number) {
-  const x = len / 2;
-  const z = w / 2;
-  // prettier-ignore
-  const p = [
-    -x, 0, z, x, 0, z, x, h, 0, -x, 0, z, x, h, 0, -x, h, 0,
-    x, 0, -z, -x, 0, -z, -x, h, 0, x, 0, -z, -x, h, 0, x, h, 0,
-    x, 0, z, x, 0, -z, x, h, 0,
-    -x, 0, -z, -x, 0, z, -x, h, 0,
-  ];
-  const s = Math.hypot(z, h) / 3;
-  const u = len / 3;
-  // prettier-ignore
-  const uv = [0, 0, u, 0, u, s, 0, 0, u, s, 0, s, 0, 0, u, 0, u, s, 0, 0, u, s, 0, s, 0, 0, w / 3, 0, w / 6, h / 3, 0, 0, w / 3, 0, w / 6, h / 3];
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.computeVertexNormals();
-  return geo;
-}
-
-const tmpM = new THREE.Matrix4();
-const tmpQ = new THREE.Quaternion();
-const tmpE = new THREE.Euler();
-const tmpP = new THREE.Vector3();
-const ONE = new THREE.Vector3(1, 1, 1);
-const tmpC = new THREE.Color();
-
-/**
- * Yapının birleşik ağdaki bir parçası: hangi ağda, hangi köşelerde ve nerede. Yıkılınca bu köşeler
- * kırık bir yığına indirilir.
- */
-export interface LandmarkPiece {
-  mesh: THREE.Mesh | null;
-  start: number;
-  count: number;
-  x: number;
-  z: number;
-  wrecked: boolean;
-  /** Birleştirmeden önce: ağın anahtarı. */
-  key: string;
-}
-
-/** Parçaları malzemeye ve bölgeye göre toplayıp birleştirir; her köşeye renk yazar. */
-class Kit {
-  private readonly buckets = new Map<string, Map<MatKey, THREE.BufferGeometry[]>>();
-  private readonly used = new Map<string, number>();
-  readonly pieces: LandmarkPiece[] = [];
-
-  /** `geo`yu (x, y, z)'ye yerleştirip `color` ile boyar. Dönüş: ry (Y), rx, rz. */
-  put(mat: MatKey, geo: THREE.BufferGeometry, x: number, y: number, z: number, color: number, ry = 0, rx = 0, rz = 0) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    tmpM.compose(tmpP.set(x, y, z), tmpQ.setFromEuler(tmpE.set(rx, ry, rz, 'YXZ')), ONE);
-    g.applyMatrix4(tmpM);
-    tmpC.setHex(color);
-    const n = g.attributes.position.count;
-    const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      col[i * 3] = tmpC.r;
-      col[i * 3 + 1] = tmpC.g;
-      col[i * 3 + 2] = tmpC.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const k = `${Math.floor(x / CHUNK)}:${Math.floor(z / CHUNK)}`;
-    let byMat = this.buckets.get(k);
-    if (!byMat) this.buckets.set(k, (byMat = new Map()));
-    let list = byMat.get(mat);
-    if (!list) byMat.set(mat, (list = []));
-    list.push(g);
-    const mk = `${k}|${mat}`;
-    const start = this.used.get(mk) ?? 0;
-    this.used.set(mk, start + n);
-    this.pieces.push({ mesh: null, start, count: n, x, z, wrecked: false, key: mk });
-    geo.dispose();
-  }
-
-  build(mats: Record<MatKey, THREE.Material>) {
-    const group = new THREE.Group();
-    const byKey = new Map<string, THREE.Mesh>();
-    for (const [k, byMat] of this.buckets) {
-      for (const [mat, list] of byMat) {
-        const merged = mergeGeometries(list, false);
-        for (const g of list) g.dispose();
-        if (!merged) continue;
-        const m = new THREE.Mesh(merged, mats[mat]);
-        m.castShadow = mat !== 'water';
-        m.receiveShadow = true;
-        group.add(m);
-        byKey.set(`${k}|${mat}`, m);
-      }
-    }
-    for (const p of this.pieces) p.mesh = byKey.get(p.key) ?? null;
-    return group;
-  }
-}
-
-// Renkler: üç surun sancakları ve yapı malzemeleri.
-const BANNER = [0xa8322a, 0x3a5f8a, 0x4f7a3a];
-const STONE = 0xc9c2b4;
-const STONE_DARK = 0x8f897c;
-const MOSS = 0x8e9479;
-const WOOD = 0x7a5a3c;
-const WOOD_DARK = 0x4e3826;
-const SLATE = 0x5a6470;
-const TILE = 0xb0634a;
-const HOLE = 0x1c1a18;
-
-/** Taş kulenin mazgal dişleri: kare tepenin dört kenarı boyunca. */
-function merlons(kit: Kit, x: number, y: number, z: number, half: number, color: number, rng: Rng, broken = 0) {
-  const step = 2.3;
-  const n = Math.max(2, Math.round((half * 2) / step));
-  for (let side = 0; side < 4; side++) {
-    for (let i = 0; i <= n; i++) {
-      if (i % 2 === 1) continue;
-      if (broken > 0 && rng() < broken) continue;
-      const t = -half + (i * half * 2) / n;
-      const ox = side < 2 ? t : (side === 2 ? -1 : 1) * (half - 0.5);
-      const oz = side < 2 ? (side === 0 ? -1 : 1) * (half - 0.5) : t;
-      kit.put('stone', tbox(1.4, 1.7, 1.4), x + ox, y + 0.85, z + oz, color);
-    }
-  }
 }
 
 /**
@@ -196,6 +56,7 @@ export function buildLandmarks(site: Site, villages: Village[]) {
     const b: Building = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, base, eave: top, roofH, ridgeX: w >= d, top: top + roofH, town: true };
     if (under !== undefined) b.under = under;
     site.addSolid(b);
+    return b;
   };
   /** Yer uygun mu: yollardan, surlardan, kasabalardan, öbür yapılardan, ağaçlardan ve evlerden uzak. */
   const fits = (x: number, z: number, half: number, opts: { safe?: boolean; village?: number; forest?: boolean; trees?: number } = {}) => {
@@ -601,7 +462,7 @@ export function buildLandmarks(site: Site, villages: Village[]) {
   for (let tries = 0; tries < 300; tries++) {
     const alongX = rng() < 0.5;
     const len = 380 + rng() * 260;
-    const across = (rng() < 0.5 ? -1 : 1) * (520 + rng() * 520);
+    const across = (rng() < 0.5 ? -1 : 1) * (780 + rng() * 760);
     const start = (rng() < 0.5 ? -1 : 1) * (60 + rng() * 300) - (rng() < 0.5 ? len : 0);
     const x0 = alongX ? start : across;
     const z0 = alongX ? across : start;
@@ -632,7 +493,7 @@ export function buildLandmarks(site: Site, villages: Village[]) {
     let made = 0;
     for (let tries = 0; tries < 200 && made < 3; tries++) {
       const d = DIRS[Math.floor(rng() * 4)];
-      const along = W.walls[0].r + W.walls[0].district + 60 + rng() * 140;
+      const along = outerGate(W.walls[0]) + 60 + rng() * 140;
       const side = (rng() < 0.5 ? -1 : 1) * (45 + rng() * 40);
       const x = Math.sin(d) * along + Math.cos(d) * side;
       const z = Math.cos(d) * along - Math.sin(d) * side;
@@ -643,6 +504,8 @@ export function buildLandmarks(site: Site, villages: Village[]) {
   }
   // Köylerin yanında yel değirmenleri ve çan kuleli şapeller; sur ötesindekiler çoğu kez yıkık.
   for (const v of villages) {
+    // Ara sahne köylerinin çevresi boş kalır (kameranın önüne yapı girmesin).
+    if (v.id === 'inis' || v.id === 'golge') continue;
     const outer = v.zone === 3;
     if (rng() < (outer ? 0.35 : 0.6)) {
       for (let tries = 0; tries < 10; tries++) {
@@ -669,22 +532,8 @@ export function buildLandmarks(site: Site, villages: Village[]) {
       }
     }
   }
-  // Şehrin içinde iki büyük şapel.
-  {
-    let made = 0;
-    for (let tries = 0; tries < 300 && made < 2; tries++) {
-      const a = rng() * 6.28;
-      const r = 70 + rng() * 160;
-      const x = Math.sin(a) * r;
-      const z = Math.cos(a) * r;
-      if (Math.abs(x) < 26 || Math.abs(z) < 26 || Math.hypot(x - CFG.player.spawn.x, z - CFG.player.spawn.z) < 40) continue;
-      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 30)) continue;
-      if (site.blocked(x - 17, x + 17, z - 17, z + 17, 1)) continue;
-      chapel(x, z, rng() < 0.5);
-      claim(x, z, 18);
-      made++;
-    }
-  }
+  // Büyük şehir: şato, belediye, çarşı, kütüphane, kışla, demirciler ve meydanlar; şapelleri aşağıdaki işlev kurar.
+  buildCity(kit, solid, marks, chapel);
   // Gözcü kuleleri: her bölgenin ovalarında; sur ötesindekilerin çoğu yıkık.
   for (const [zone, count] of [[1, 7], [2, 10], [3, 12]] as const) {
     let made = 0;
@@ -701,6 +550,8 @@ export function buildLandmarks(site: Site, villages: Village[]) {
 
   const group = kit.build({
     stone: masonryMaterial(stoneSurface(), { vertexColors: true, streaks: 0.3 }),
+    ashlar: masonryMaterial(stoneSurface(), { vertexColors: true, streaks: 0.16, wash: 0.82, gain: 1.75 }),
+    slate: masonryMaterial(roofSurface(), { vertexColors: true, side: THREE.DoubleSide, wash: 1, gain: 2 }),
     wood: masonryMaterial(plankSurface(3, 3), { vertexColors: true, color: new THREE.Color(1.5, 1.5, 1.5) }),
     roof: masonryMaterial(roofSurface(), { vertexColors: true, side: THREE.DoubleSide }),
     cloth: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),

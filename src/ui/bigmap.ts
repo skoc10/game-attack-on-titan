@@ -5,6 +5,7 @@ import { RAIDS } from '../data/raids';
 import { crateColor } from '../world/crates';
 import { ARCS, DIRS, DISTRICTS, GIANT_FOREST, ROAD_END } from '../world/layout';
 import { EDGE_FOREST } from '../world/forest';
+import { CASTLE } from '../world/city';
 
 const W = CFG.world;
 /** Yakınlaştırma sınırları (ekran pikseli / metre). */
@@ -316,7 +317,7 @@ export class BigMap {
     c.lineWidth = Math.max(1.5, 13 * s);
     c.beginPath();
     for (const a of DIRS) {
-      c.moveTo(...P(Math.sin(a) * 200, Math.cos(a) * 200));
+      c.moveTo(...P(Math.sin(a) * CASTLE.half, Math.cos(a) * CASTLE.half));
       c.lineTo(...P(Math.sin(a) * ROAD_END, Math.cos(a) * ROAD_END));
     }
     c.stroke();
@@ -350,6 +351,33 @@ export class BigMap {
         c.lineWidth = 2;
         c.strokeRect(x - sz / 2, y - sz / 2, sz, sz);
         if (m.name && (m.kind === 'castle' || s > 0.05)) this.label(m.name, x, y - sz / 2 - 8, 11, '#e8dcc0');
+      } else if (m.kind === 'palace') {
+        const sz = Math.max(9, CASTLE.half * 2 * s);
+        c.fillStyle = '#8a86a0';
+        c.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+        c.strokeStyle = '#ffe07a';
+        c.lineWidth = 2;
+        c.strokeRect(x - sz / 2, y - sz / 2, sz, sz);
+        if (m.name && s > 0.045) this.label(m.name, x, y - sz / 2 - 9, 12, '#ffe07a');
+      } else if (m.kind === 'hall' || m.kind === 'market' || m.kind === 'library' || m.kind === 'barracks') {
+        if (s < 0.1) continue;
+        const sz = 62 * s;
+        c.fillStyle = '#b8a27e';
+        c.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+        if (m.name && s > 0.3) this.label(m.name, x, y - sz / 2 - 8, 11, '#e8dcc0');
+      } else if (m.kind === 'smith') {
+        // Demirci: kılıçların yenilendiği yer.
+        if (s < 0.05) continue;
+        const q = Math.max(3, Math.min(6, 12 * s));
+        c.fillStyle = '#ff9a3a';
+        c.beginPath();
+        c.moveTo(x, y - q);
+        c.lineTo(x + q, y);
+        c.lineTo(x, y + q);
+        c.lineTo(x - q, y);
+        c.closePath();
+        c.fill();
+        if (s > 0.45) this.label('Demirci', x, y - q - 8, 10, '#ffc48a');
       } else if (m.kind === 'tower' || m.kind === 'chapel' || m.kind === 'windmill') {
         if (s < 0.06) continue;
         c.fillStyle = m.kind === 'tower' ? '#d6cfbd' : m.kind === 'chapel' ? '#7f8ea0' : '#e8e0cc';

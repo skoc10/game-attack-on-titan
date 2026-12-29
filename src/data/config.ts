@@ -1,13 +1,13 @@
 // Tüm denge sayıları tek yerde.
 export const CFG = {
   world: {
-    size: 12400,
-    // Her surun dört yönünde (+Z, +X, -Z, -X) dışa taşan yarım daire biçimli bir kapı kasabası vardır.
+    size: 13800,
+    // Her surun dört yönünde (+Z, +X, -Z, -X), kapının dışında tam daire biçimli, kendi surlu bir kapı kasabası vardır.
     // district: kasabanın yarıçapı, towns: o yönlerdeki kasabaların adları.
     walls: [
-      { name: 'Taç Suru', r: 300, district: 95, towns: ['Mühürhane', 'Çanlıkapı', 'Kandilli', 'Sancaktepe'] },
-      { name: 'Demir Sur', r: 1600, district: 150, towns: ['Örsköy', 'Karakule', 'Değirmenli', 'Taşhan'] },
-      { name: 'Kalkan Suru', r: 3000, district: 200, towns: ['Sınırboyu', 'Kuzgunkapı', 'Yelkovan', 'Sonkale'] },
+      { name: 'Taç Suru', r: 560, district: 130, towns: ['Mühürhane', 'Çanlıkapı', 'Kandilli', 'Sancaktepe'] },
+      { name: 'Demir Sur', r: 1900, district: 165, towns: ['Örsköy', 'Karakule', 'Değirmenli', 'Taşhan'] },
+      { name: 'Kalkan Suru', r: 3400, district: 200, towns: ['Sınırboyu', 'Kuzgunkapı', 'Yelkovan', 'Sonkale'] },
     ],
     // Surlar arasındaki ovalara dağılmış köyler: her bölgede kaç tane ve birbirine en az uzaklıkları.
     villages: { perZone: [12, 18, 22], spacing: 260 },
@@ -15,7 +15,7 @@ export const CFG = {
     wallT: 12,
     gateHalfW: 11,
     gateH: 24,
-    townR: 292,
+    townR: 552,
   },
   player: {
     walk: 7,
@@ -27,7 +27,7 @@ export const CFG = {
     friction: 22,
     airAccel: 16,
     maxAirWish: 9,
-    spawn: { x: 0, z: 225 },
+    spawn: { x: 0, z: 470 },
   },
   // Serbest imleçte: ortadaki ölü bölge (yarı genişlik oranı) ve kenardaki dönüş hızı (rad/sn).
   // Fare: kilitliyken nişangâh ekranın ortasındaki `aimZone` alanında (ekranın yarı boyuna oranla) serbestçe kayar;
@@ -217,5 +217,13 @@ export const CFG = {
   // Orman Kapşonu: giyiliyken devler oyuncuyu ancak bu oranda yakından fark eder; saldırınca `reveal` saniye görünür olur.
   hood: { sight: 0.45, reveal: 4 },
 } as const;
+
+/** Kapı kasabasının dairesi ana sura bu oranda (yarıçapına göre) biner: iki sur tek gövde gibi birleşir. */
+const TOWN_SINK = 0.1;
+type Wall = { r: number; district: number };
+/** Kapı kasabasının merkezinin dünyanın ortasına uzaklığı. */
+export const townCentre = (w: Wall) => w.r + w.district * (1 - TOWN_SINK);
+/** Kapı kasabasının dış kapısının dünyanın ortasına uzaklığı. */
+export const outerGate = (w: Wall) => townCentre(w) + w.district;
 
 export type MeterKind = 'normal' | 'elite' | 'boss';

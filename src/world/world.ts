@@ -315,7 +315,7 @@ export class World {
     const undo: (() => void)[] = [];
     for (const b of this.buildingsIn(x, z, r)) {
       // Çok uzun yapılar (su kemerinin köprüsü) tek darbeyle bütünüyle çökmez.
-      if (!this.landmarkSolids.has(b) || b.wrecked || Math.max(b.maxX - b.minX, b.maxZ - b.minZ) > 60) continue;
+      if (!this.landmarkSolids.has(b) || b.wrecked || b.strong || Math.max(b.maxX - b.minX, b.maxZ - b.minZ) > 60) continue;
       const was = { ...b };
       hit.push(was);
       undo.push(() => Object.assign(b, was, { wrecked: false }));

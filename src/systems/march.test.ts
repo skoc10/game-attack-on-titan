@@ -52,7 +52,8 @@ describe('dönüşüm patlaması', () => {
     const mega = blastRadius(FORMS.dag.height, true, true);
     expect(big).toBeGreaterThanOrEqual(small);
     expect(col).toBeGreaterThan(small * 3);
-    expect(mega).toBeGreaterThan(CFG.world.walls[0].r);
+    // Dev patlama bir kapı kasabasını bütünüyle aşar.
+    expect(mega).toBeGreaterThan(CFG.world.walls[2].district * 2);
     expect(CFG.blast.megaChance).toBeGreaterThan(0);
     expect(CFG.blast.megaChance).toBeLessThan(1);
     expect(CFG.devour.buff).toBeGreaterThan(1);

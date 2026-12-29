@@ -1,5 +1,5 @@
 import type { Game } from '../game';
-import { CFG } from '../data/config';
+import { CFG, outerGate } from '../data/config';
 
 export interface Quest {
   id: string;
@@ -13,8 +13,8 @@ export interface Quest {
 const near = (g: Game, x: number, z: number, d: number) => Math.hypot(g.player.pos.x - x, g.player.pos.z - z) < d;
 const MID = CFG.world.walls[1].r;
 const OUT = CFG.world.walls[2].r;
-const IN_G = CFG.world.walls[0].r + CFG.world.walls[0].district;
-const OUT_G = OUT + CFG.world.walls[2].district;
+const IN_G = outerGate(CFG.world.walls[0]);
+const OUT_G = outerGate(CFG.world.walls[2]);
 
 export const QUESTS: Quest[] = [
   {

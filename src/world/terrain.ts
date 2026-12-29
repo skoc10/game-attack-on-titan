@@ -7,11 +7,14 @@ import { cobbleSurface, masonryMaterial, type Surface } from '../core/masonry';
 import { dirtTexture, grassTexture } from '../core/textures';
 import { DIRS, DISTRICTS, GIANT_FOREST, ROAD_END, ROAD_HALF, districtGap, districtHalf, wallDist } from './layout';
 
+/** Şehrin çevresindeki düz alan: surun biraz dışında biter, arazi buradan sonra yumuşakça yükselir. */
+const FLAT = CFG.world.walls[0].r + 40;
+
 /** Analitik arazi yüksekliği. Sur diplerinde, şehirde, kasabalarda ve ana yollarda düz. */
 export function heightAt(x: number, z: number) {
   const r = Math.hypot(x, z);
-  if (r < 340) return 0;
-  let a = smooth(340, 470, r);
+  if (r < FLAT) return 0;
+  let a = smooth(FLAT, FLAT + 130, r);
   if (r < ROAD_END) a *= smooth(14, 70, Math.min(Math.abs(x), Math.abs(z)));
   if (a <= 0) return 0;
   a *= smooth(0, 90, districtGap(x, z));
@@ -105,7 +108,8 @@ export function buildTerrain() {
   group.add(ground);
 
   // Dört kapıdan geçip birbirini kesen toprak yollar (şehrin dışından başlar).
-  const len = ROAD_END - 200;
+  const from = CFG.world.walls[0].r - 5;
+  const len = ROAD_END - from;
   const dirt = dirtTexture();
   dirt.repeat.set(1, len / 26);
   const roadMat = new THREE.MeshLambertMaterial({ map: dirt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -124,7 +128,7 @@ export function buildTerrain() {
   for (const ang of DIRS) {
     const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, len), roadMat);
     road.rotation.set(-Math.PI / 2, 0, ang, 'YXZ');
-    const mid = 200 + len / 2;
+    const mid = from + len / 2;
     road.position.set(Math.sin(ang) * mid, 0.08, Math.cos(ang) * mid);
     road.receiveShadow = true;
     group.add(road);
@@ -135,13 +139,13 @@ export function buildTerrain() {
   const cobble = cobbleSurface((townR * 2) / 5, (townR * 2) / 5);
   const cobbleMat = (s: Surface) =>
     masonryMaterial(s, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  const town = new THREE.Mesh(new THREE.CircleGeometry(townR, 64), cobbleMat(cobble));
+  const town = new THREE.Mesh(new THREE.CircleGeometry(townR, 96), cobbleMat(cobble));
   town.rotation.x = -Math.PI / 2;
   town.position.y = 0.05;
   town.receiveShadow = true;
   group.add(town);
 
-  // Kapı kasabalarının zemini: surun dışında kalan yarım ay biçimli alan.
+  // Kapı kasabalarının zemini: dairenin surun dışında kalan bölümü.
   const lens: THREE.BufferGeometry[] = [];
   for (const d of DISTRICTS) {
     const R = CFG.world.walls[d.ring].r;
