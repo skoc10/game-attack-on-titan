@@ -17,6 +17,7 @@ import { betterBest, chestCount, gradeOf, rollChest, trialReward, trialScore, ty
 import { HALF_T, spawnable } from './layout';
 import { CASTLE } from './city';
 import { clock } from './march';
+import { fieldTrack, wallTrack, type Frame, type Track } from './intro/track';
 
 const W = CFG.world;
 const T = TRIAL_CFG;
@@ -29,6 +30,10 @@ const BAY_Z = -2400;
 /** Gölün yarıçapları (x: en, z: boy). */
 const LAKE_X = 175;
 const LAKE_Z = 305;
+/** Kıyıdan gemiye uzanan tahta iskele: ortası (göle göre x), yarı eni, sudan yüksekliği, kıyıdaki ve göldeki ucu (göle göre z). */
+const PIER = { x: 14, half: 3.3, y: 1.25, from: -LAKE_Z - 12, to: -T.bay.len / 2 + 12 };
+/** İskelenin yüksekliği: kıyıda yerden başlar, beş metrede düze çıkar. */
+const pierY = (z: number) => PIER.y * Math.max(0.04, Math.min(1, (z - PIER.from) / 5));
 
 type Stage = 'prep' | 'fight' | 'second' | 'finale' | 'rest' | 'done';
 
@@ -67,6 +72,8 @@ export class Trials {
   private readonly site = new THREE.Vector3();
   private outward = 0;
   private readonly list: Giant[] = [];
+  /** Açılışta Kız Dev'in yerden çıktığı nokta: dövüş orada başlar. */
+  private bossAt: [number, number] | null = null;
   private boss: Giant | null = null;
   private second: Giant | null = null;
   /** Kız Dev çekildiğinde sahneden alınır; Hücum Devi düşünce geri döner. */
@@ -265,9 +272,50 @@ export class Trials {
       gi.dispose(g.scene);
       g.giants.splice(i, 1);
     }
+    this.bossAt = null;
+    // Dev formundaki oyuncu kaçmaz: baskın sahnesiz başlar.
+    if (p.mode !== 'titan') {
+      this.openScene(def);
+      return;
+    }
     g.hud.banner(def.name.toLocaleUpperCase('tr'), `${def.label} · ${T.prep} saniye içinde başlıyor`);
     g.hud.toast(def.desc);
     g.audio.giant('growl', 40, p.pos.x + Math.sin(this.outward) * 200, p.pos.z + Math.cos(this.outward) * 200, 3);
+  }
+
+  /** Baskının açılışı: kısa sahne ve kaçış. Çıkışta dövüş hemen başlar. */
+  private openScene(def: TrialDef) {
+    const g = this.game;
+    const h = (x: number, z: number) => g.world.heightAt(x, z);
+    let track: (len: number) => Track;
+    let from = 0;
+    let lane = 2.1;
+    if (def.kind === 'wall') {
+      // Surun tepesi: dışarısı koşanın sağındadır.
+      track = (len) => wallTrack(W.walls[2].r - 1.7, this.outward, W.wallH, 1, len);
+      from = 1;
+      lane = 1.8;
+    } else if (def.kind === 'bay') {
+      // Çamların arasından kıyıya, oradan iskelenin ucundaki gemiye.
+      const deck = (x: number, z: number) => g.world.realmDeck?.(x, z) ?? BAY_Y;
+      track = (len) => fieldTrack(BAY_X + PIER.x, this.shipZ + 6, 0, len, deck, 0.4);
+      lane = 1.9;
+    } else {
+      // Ana cadde: doğma yerinden şatoya doğru.
+      const sp = CFG.player.spawn;
+      track = (len) => fieldTrack(sp.x, sp.z - len, Math.PI, len, h);
+    }
+    g.intro.play(def.id, {
+      track,
+      from,
+      lane,
+      done: (end: Frame) => {
+        this.stageT = 0.5;
+        if (def.kind === 'duel') this.bossAt = [end.x + Math.sin(end.yaw) * 46, end.z + Math.cos(end.yaw) * 46];
+        if (def.kind === 'wall') g.player.faceYaw = g.camYaw = this.outward;
+        g.hud.toast(def.desc);
+      },
+    });
   }
 
   private place(x: number, y: number, z: number, yaw: number) {
@@ -372,7 +420,7 @@ export class Trials {
       this.wave = 0;
       this.spawnPack(0);
     } else if (def.kind === 'duel') {
-      const [x, z] = this.spot(90, 120);
+      const [x, z] = this.bossAt ?? this.spot(90, 120);
       this.boss = this.shifter('avci', x, z, TRIAL_POWER.kiz);
       g.hud.banner('KIZ DEV SURUN İÇİNDE', 'Aşırı güçlü — canını yarıya indir');
     } else if (def.kind === 'town') {
@@ -512,6 +560,30 @@ export class Trials {
     flag.position.set(1.8, 29, 0);
     ship.add(hull, deck, prow, mast, sail, flag);
     group.add(ship);
+    // İskele: kıyıdan geminin yanına; kazıkların üstünde enine tahtalar.
+    const plank = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wood, 400);
+    const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.24, 3.4, 8), dark, 60);
+    plank.castShadow = plank.receiveShadow = post.castShadow = post.receiveShadow = true;
+    plank.frustumCulled = post.frustumCulled = false;
+    let np = 0;
+    let nq = 0;
+    for (let z = PIER.from, i = 0; z < PIER.to && np < 400; z += 0.62, i++) {
+      tq.setFromEuler(new THREE.Euler((rnd(i) - 0.5) * 0.03, (rnd(i + 7) - 0.5) * 0.05, (rnd(i + 13) - 0.5) * 0.02));
+      plank.setMatrixAt(np++, tm.compose(new THREE.Vector3(PIER.x + (rnd(i + 3) - 0.5) * 0.3, pierY(z) - 0.07, z), tq, new THREE.Vector3(PIER.half * 2, 0.14, 0.56)));
+    }
+    tq.identity();
+    for (let z = PIER.from + 6; z < PIER.to && nq < 60; z += 5.5) {
+      for (const s of [-1, 1]) post.setMatrixAt(nq++, tm.compose(new THREE.Vector3(PIER.x + s * (PIER.half - 0.1), 0.25, z), tq, new THREE.Vector3(1, 1, 1)));
+    }
+    plank.count = np;
+    post.count = nq;
+    const len = PIER.to - PIER.from - 5;
+    for (const s of [-1, 1]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.35, len), dark);
+      beam.position.set(PIER.x + s * (PIER.half - 0.5), PIER.y - 0.32, PIER.to - len / 2);
+      group.add(beam);
+    }
+    group.add(plank, post);
     // Varış: yeşil ışık sütunu ve suyun üstünde halka.
     const beacon = new THREE.Group();
     const beam = new THREE.Mesh(
@@ -545,6 +617,7 @@ export class Trials {
     this.back.copy(p.pos);
     this.bay!.visible = true;
     g.world.realmY = BAY_Y;
+    g.world.realmDeck = (x, z) => (Math.abs(x - BAY_X - PIER.x) < PIER.half && z - BAY_Z > PIER.from && z - BAY_Z < PIER.to ? BAY_Y + pierY(z - BAY_Z) : null);
     g.world.grappleTargets.push(...this.stacks, this.ship!);
     this.inBay = true;
     this.shipZ = BAY_Z - T.bay.len / 2;
@@ -569,6 +642,7 @@ export class Trials {
     g.world.mountains.visible = s.mountains;
     g.world.sky.visible = s.sky;
     g.world.realmY = null;
+    g.world.realmDeck = null;
     g.world.bare = null;
     for (const o of [...this.stacks, this.ship!]) {
       const i = g.world.grappleTargets.indexOf(o);

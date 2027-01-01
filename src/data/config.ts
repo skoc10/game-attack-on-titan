@@ -56,7 +56,7 @@ export const CFG = {
     broken: 5,
   },
   // Kancayla savrulurken kamera ipin olduğu yana ve yanlamasına hıza göre yatar (radyan).
-  camRoll: { max: 0.32, hook: 0.75, lateral: 45, rate: 4.5 },
+  camRoll: { max: 0.4, hook: 0.75, lateral: 42, rate: 4 },
   // Gaz kendiliğinden dolmaz; yalnızca ikmal noktalarında ve gaz kutularında dolar.
   gas: { max: 100, stationRate: 55, stationReach: 5, lowRatio: 0.2 },
   // Kılıç: count tane taşınır (biri elde, ötekiler belde); her biri max kesikte kırılır, draw saniyede yenisi çekilir.

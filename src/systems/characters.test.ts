@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CFG } from '../data/config';
 import { CHARACTERS, CHAR_IDS } from '../data/characters';
 import { FORMS, INNATE, INNATE_IDS, rollTitan, TITAN_IDS } from '../data/titans';
-import { BOSSES, GIANT_TYPES, isColossus } from '../enemies/giantTypes';
+import { BOSSES, GIANT_TYPES, isColossus, lowArms } from '../enemies/giantTypes';
 import { buyChar, canBuyChar, coinsFor, newSave, ownsChar, sanitizeSave, selectChar } from './progression';
 import { TitanMeter } from './titanMeter';
 
@@ -256,5 +256,11 @@ describe('beş yeni dev', () => {
     for (const id of ['muazzam', 'yikici', 'yuruyen', 'dag', 'ulu'] as const) expect(isColossus(BOSSES[id])).toBe(true);
     expect(isColossus(BOSSES.koc)).toBe(false);
     expect(isColossus(GIANT_TYPES.normal)).toBe(false);
+  });
+
+  it('bütün iri devlerin kolları havadaki avcıya kalkmaz, olağan boydakilerinki kalkar', () => {
+    for (const id of ['muazzam', 'yikici', 'yuruyen', 'dag', 'ulu', 'kemik', 'bekci', 'kadim', 'coban'] as const) expect(lowArms(BOSSES[id])).toBe(true);
+    expect(lowArms(GIANT_TYPES.boss)).toBe(true);
+    for (const k of ['normal', 'runner', 'leaper', 'blind', 'flyer'] as const) expect(lowArms(GIANT_TYPES[k])).toBe(false);
   });
 });

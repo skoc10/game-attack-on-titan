@@ -282,6 +282,13 @@ Yürürken `G` ile bakış yönünün sağına ve soluna birden iki kanca atars�
 
 Kancayla savrulurken kamera, ipin olduğu yana ve yanlamasına kayışına doğru yatar; dönüşlerde ekran sağa sola eğilir.
 
+**Uçuş sineması:**
+
+- Yerden kancayla kalkınca zaman kısa bir an ağırlaşır ve kamera, önünden geçip gittiğin yan bir çekime geçer; sonra kesintisiz olarak sana döner. En sık 6 saniyede bir gelir (havada kanca değiştirirken 18 saniyede bir), 32 m içinde düşman dev varken hiç gelmez. `Space`, kılıç ya da kancayı bırakmak çekimi hemen bitirir.
+- Kanca belden fırlar, teli önce kırbaç gibi dalgalanır, saplanınca gerilir; bırakınca geri sarılır. Kalçadaki memelerden gaz püskürür.
+- Hızlandıkça görüş açısı açılır, kamera hafifçe geride kalır ve ekranın kenarları akar; ortası hep net kalır, nişan değişmez.
+- Kurallar: `src/systems/flight.ts`, kamera: `src/player/flight.ts`, tel: `src/player/grapple.ts`.
+
 ## Envanter modu
 
 `I` ile açılır: eşyaların ekranın altında bir şeritte dizilir, oyun sürer ve yürümeye devam edersin. Rakam ya da fare tekerleğiyle seçer, sol tıkla kullanırsın; `I` ya da `Esc` kapatır.
@@ -599,6 +606,14 @@ Oyunda `O` tuşuyla (dokunmatikte **⚔ BASKINLAR** düğmesiyle) Büyük Baskı
 | 3 | Zırhlı Dev Baskını | Orta | Gemi bir gölden geçip karşı kıyıdaki yeşil ışığa yol alır; önce sıradan devler, sonra Zırhlı Dev gemiye saldırır. Gemi batarsa kaybedilir. |
 | 4 | Muazzam Dev Baskını | Zor | Kalkan Suru'nun tepesinden toplarla dövülür; canı yarıya inince dev barı dolar ve deve dönüşülür. Sur yıkılırsa kaybedilir. |
 | 5 | Hücum Devi Baskını | En zor | Taç Suru'nun içinde, olağanın beş katı canlı Hücum Devi'yle dövüşülür. |
+
+**Baskın açılışları:** Dokuz baskının her biri kendi kısa sahnesiyle açılır, sonra bir kaçış gelir: tehlike hangi yandan gelirse ekranda o harf parlar. `A` sola kaçar, `S` altından kayar, `D` sağa kaçar; dokunmatikte harfe dokunulur. Yanlış ya da geç basmak can götürür ama seni öldürmez. Kaçış bitince dövüş başlar. `Esc` (dokunmatikte **GEÇ**) açılışı atlar.
+
+- **Kız Dev:** bir asker sana elini uzatır; eski sarnıcın tüneline kaçarsın, asker ardında Kız Dev'e dönüşür. Elleri duvarlardan ve tavandan, beklemediğin yerlerden çıkar.
+- **Öbürleri:** sürü kapıdan dalar, Zırhlı Dev'in gemisine iskeleden koşulur, Muazzam Dev surun ardında belirir, Hücum Devi caddede kovalar; köy ve sur savunmalarının da kendi sahneleri vardır.
+- Kurallar: `src/systems/escape.ts`, sahneler: `src/data/intros.ts`, oynatan: `src/world/intro/`.
+
+**Havadaki oyuncu:** 24 m ve üstü devler (Muazzam Dev gibi) ellerini başlarının üstüne kaldırıp havadaki avcıya vurmaz.
 
 - Sürülerdeki sıradan devler dışındaki baskın devleri aşırı güçlüdür (olağanın 2,5–5 katı can, 1,4–1,8 katı vuruş). Üç kez düşen baskını kaybeder.
 - Puan: %40 bitirmek, %35 hız (hedef süreye göre), %25 korunan şeyin (gemi, sur) sağlamlığı; her düşüş %12 götürür.

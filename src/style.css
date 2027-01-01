@@ -2113,6 +2113,181 @@ body.touch #hud .markDir {
   visibility: hidden;
 }
 
+/* Kancayla kalkış çekimi: ince siyah bantlar, nişangâh ve işaretler bir an gizlenir. */
+#hud::before,
+#hud::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #000;
+  transition: height 0.28s ease-out;
+}
+#hud::before {
+  top: 0;
+}
+#hud::after {
+  bottom: 0;
+}
+#hud.shot::before,
+#hud.shot::after {
+  height: 7vh;
+}
+#hud.shot > * {
+  opacity: 0 !important;
+}
+
+/* Baskın açılışındaki kaçış: A / S / D tuşları, kalan süre halkası ve alınan darbeler. */
+#hud .cine .dodge,
+#hud .cine .dodgeInfo {
+  display: none;
+}
+#hud .cine.run > i {
+  height: 5vh;
+}
+#hud .cine.run .cineFoot {
+  min-height: 9vh;
+  gap: 4px;
+  padding: 6px 24px;
+}
+#hud .cine.run p {
+  font-size: clamp(13px, 1.5vw, 17px);
+}
+#hud .cine.run .dodge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(9vh + 46px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 30px;
+}
+#hud .cine .dodge button {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(10, 9, 8, 0.5);
+  color: #cfc6b2;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.5;
+  transition: transform 0.12s ease-out, opacity 0.12s;
+  touch-action: none;
+}
+#hud .cine .dodge button b {
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+#hud .cine .dodge button small {
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+#hud .cine .dodge svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+#hud .cine .dodge circle {
+  fill: none;
+  stroke: #ffd98a;
+  stroke-width: 7;
+  stroke-dasharray: var(--left, 0) 1;
+}
+#hud .cine .dodge button.on {
+  opacity: 1;
+  transform: scale(1.5);
+  background: rgba(92, 20, 12, 0.82);
+  color: #fff4dc;
+}
+#hud .cine .dodge button.ok {
+  opacity: 1;
+  transform: scale(1.2);
+  background: rgba(30, 84, 44, 0.85);
+  color: #eaffea;
+}
+#hud .cine .dodge button.ok circle {
+  stroke: #8dffa6;
+}
+#hud .cine .dodge button.bad {
+  opacity: 1;
+  background: rgba(50, 8, 6, 0.9);
+  color: #ff8a78;
+}
+#hud .cine .dodge button.bad circle {
+  stroke: #ff5a48;
+}
+#hud .cine .dodgeMark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  text-align: center;
+  font-size: clamp(20px, 3.4vw, 38px);
+  letter-spacing: 0.3em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+  color: #d8ffe0;
+}
+#hud .cine .dodgeMark.bad {
+  color: #ff7a66;
+}
+#hud .cine:not(.run) .dodgeMark {
+  display: none;
+}
+#hud .cine.run .dodgeInfo {
+  position: absolute;
+  top: calc(5vh + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#hud .cine .dodgeInfo span {
+  margin-right: 8px;
+  color: #efe8d8;
+}
+#hud .cine .dodgeInfo i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #efe8d8;
+}
+#hud .cine .dodgeInfo i.x {
+  background: #d3321f;
+  border-color: #d3321f;
+}
+#hud .cine .cineSkip {
+  position: absolute;
+  right: calc(18px + env(safe-area-inset-right));
+  top: calc(5vh + 10px);
+  display: none;
+  border: 1px solid rgba(239, 232, 216, 0.4);
+  border-radius: 6px;
+  background: rgba(8, 7, 6, 0.6);
+  color: #efe8d8;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  padding: 10px 16px;
+}
+body.touch #hud .cine .cineSkip {
+  display: block;
+}
+body.touch #hud .cine.run .dodge {
+  gap: 48px;
+}
+body.touch #hud .cine .dodge button {
+  width: 96px;
+  height: 96px;
+}
+
 /* Uyanış: kenarları kararan ekran ve kalan süre barı. */
 #hud .awakeVig {
   position: absolute;
