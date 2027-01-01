@@ -104,6 +104,12 @@ export interface GiantType {
 /** Muazzam Dev ve öbür dev yıkıcılar (baskındaki yıkıcı da): havadaki avcıya el uzatmazlar. */
 export const isColossus = (t: Pick<GiantType, 'colossal' | 'asForm'>) => t.colossal !== undefined || t.asForm === 'muazzam';
 
+/** Bu boydan (m) uzun türler ve bütün dev yıkıcılar kollarını havadaki avcıya kaldırmaz: yalnızca yerdekini ezer ve tekmeler. */
+const LOW_ARMS_H = 24;
+/** Ayağının dibindeki avın en çok bu kadar (m) yükseğine uzanırlar. */
+export const LOW_REACH = 8;
+export const lowArms = (t: Pick<GiantType, 'colossal' | 'asForm' | 'maxH'>) => isColossus(t) || t.maxH >= LOW_ARMS_H;
+
 export const GIANT_TYPES: Record<CommonKind, GiantType> = {
   normal: {
     kind: 'normal',

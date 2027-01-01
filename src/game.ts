@@ -31,6 +31,8 @@ import { SkillTree } from './ui/skillTree';
 import { RARITY } from './data/rareSkins';
 import { TechPage } from './ui/techPage';
 import { Cinema } from './world/cinema';
+import { IntroDirector } from './world/intro/director';
+import { FlightCam } from './player/flight';
 import { Gates } from './world/gates';
 import { FormWheel } from './ui/formWheel';
 import { Hunters } from './world/hunters';
@@ -134,6 +136,12 @@ export class Game {
   readonly powerPage: PowerPage;
   readonly techPage: TechPage;
   readonly cinema: Cinema;
+  /** Baskın açılışları: sahne ve A / S / D ile kaçış. */
+  readonly intro: IntroDirector;
+  /** Kancayla uçuşun kamerası. */
+  readonly flight = new FlightCam(this);
+  /** Verilirse güneş ışığı bu yönden gelir (tüneldeki meşale ışığı). */
+  lampDir: THREE.Vector3 | null = null;
   readonly gates: Gates;
   readonly wheel: FormWheel;
   readonly hunters: Hunters;
@@ -206,7 +214,7 @@ export class Game {
   private slowT = 0;
   private shake = 0;
   private loadoutDirty = false;
-  private readonly bolt: Lightning;
+  readonly bolt: Lightning;
   /** Masaüstünde parıltı ve renk düzenlemesi (dokunmatik cihazlarda yok: doğrudan çizilir). */
   private readonly post: PostFx | null;
   /** Dönüşüm çakmasında gök ışığı bir an parlar. */
@@ -292,6 +300,7 @@ export class Game {
     this.powerPage = new PowerPage(this);
     this.techPage = new TechPage(this);
     this.cinema = new Cinema(this);
+    this.intro = new IntroDirector(this);
     this.gates = new Gates(this);
     this.wheel = new FormWheel(this);
     this.hunters = new Hunters(this);
@@ -364,7 +373,9 @@ export class Game {
       const locked = document.pointerLockElement === canvas;
       this.aimOff.set(0, 0);
       // Esc fare kilidini açar: oyunu duraklat.
-      if (!locked && this.wasLocked && this.running && !this.bigmap.open && !this.pageOpen) this.pause();
+      // Sahne sürerken Esc oyunu duraklatmaz, sahneyi geçer (tarayıcı kilidi açarken tuşu bize vermeyebilir).
+      if (!locked && this.wasLocked && this.running && (this.cinema.active || this.intro.active)) this.input.simulatePress('Escape');
+      else if (!locked && this.wasLocked && this.running && !this.bigmap.open && !this.pageOpen) this.pause();
       this.wasLocked = locked;
     });
     // Tablette uygulama değiştirilince ya da ekran kilitlenince oyun duraklar.
@@ -1071,9 +1082,18 @@ export class Game {
       if (!portraitHold) this.update(dt);
     } else this.idleCamera(dt);
     this.updateEnvironment(dt);
-    if (this.post) this.post.render();
-    else this.renderer.render(this.scene, this.camera);
+    this.draw();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private draw() {
+    const shot = this.running && !this.intro.active && !this.cinema.active;
+    if (shot) this.flight.present();
+    if (this.post) {
+      this.post.rush = shot && !this.flight.active ? this.flight.blur : 0;
+      this.post.render();
+    } else this.renderer.render(this.scene, this.camera);
+    this.flight.restore();
   }
 
   /** Gökyüzü, güneş gölgesi ve otlar oyuncuyu/kamerayı izler. */
@@ -1089,7 +1109,8 @@ export class Game {
     const cz = Math.round(p.z / 6) * 6;
     const cy = Math.round(p.y / 6) * 6;
     this.sun.target.position.set(cx, cy, cz);
-    this.sun.position.set(cx + SUN_DIR.x * 350, cy + SUN_DIR.y * 350, cz + SUN_DIR.z * 350);
+    const sd = this.lampDir ?? SUN_DIR;
+    this.sun.position.set(cx + sd.x * 350, cy + sd.y * 350, cz + sd.z * 350);
     this.sun.target.updateMatrixWorld();
     this.grass.update(p.x, p.z);
     tickWater(dt);
@@ -1141,6 +1162,16 @@ export class Game {
       this.cinema.update(dt);
       this.hud.update(dt);
       inp.endFrame();
+      return;
+    }
+    if (this.intro.active) {
+      // Baskın açılışı: dünya durur, sahnenin kendi oyuncuları ve kaçan avcı kıpırdar.
+      this.intro.update(dt);
+      this.hud.update(dt);
+      this.updateAudio(dt);
+      inp.endFrame();
+      // Sahne bitti: Esc ile geçildiyse oyun farenin kilidini geri ister.
+      if (!this.intro.active && !inp.touch && !document.pointerLockElement) inp.requestLock();
       return;
     }
     if (this.bigmap.open) {
@@ -1267,7 +1298,7 @@ export class Game {
     if (this.slowT > 0) {
       this.slowT -= dt;
       sdt = dt * 0.25;
-    }
+    } else sdt = dt * this.flight.time;
 
     this.updateCursor();
     if (!talking) this.player.handleInput();
@@ -1339,10 +1370,7 @@ export class Game {
 
     this.updateMark();
     this.bolt.update(dt);
-    if (this.skyFlashT > 0) {
-      this.skyFlashT = Math.max(0, this.skyFlashT - dt);
-      this.hemi.intensity = 1.15 + this.skyFlashT * 7 * (0.6 + 0.4 * Math.abs(Math.sin(this.skyFlashT * 60)));
-    }
+    this.tickSky(dt);
 
     const z = zoneName(this.player.pos.x, this.player.pos.z);
     if (z !== this.zone) {
@@ -1358,14 +1386,33 @@ export class Game {
     inp.endFrame();
   }
 
+  /** Yıldırımın gökyüzünde bıraktığı parlama söner. */
+  tickSky(dt: number) {
+    if (this.skyFlashT <= 0) return;
+    this.skyFlashT = Math.max(0, this.skyFlashT - dt);
+    this.hemi.intensity = 1.15 + this.skyFlashT * 7 * (0.6 + 0.4 * Math.abs(Math.sin(this.skyFlashT * 60)));
+  }
+
+  /** Sahne kamerasını sarsıntı kadar oynatır. */
+  jolt(pos: THREE.Vector3, dt: number) {
+    if (this.shake <= 0.001) return;
+    const s = this.shake * 0.4;
+    pos.x += (Math.random() - 0.5) * s;
+    pos.y += (Math.random() - 0.5) * s;
+    pos.z += (Math.random() - 0.5) * s;
+    this.shake *= Math.exp(-dt * 6);
+  }
+
   private updateCamera(dt: number) {
     const p = this.player;
     const speed = p.vel.length();
+    const fl = this.flight;
+    fl.update(dt);
     const gunner = this.cannons.manned !== null;
-    const want = gunner ? 10 : p.mode === 'titan' ? p.titan.def.camDist : p.mode === 'mounted' ? 9.5 : 6.5 + Math.min(4, speed * 0.07);
+    const want = gunner ? 10 : p.mode === 'titan' ? p.titan.def.camDist : p.mode === 'mounted' ? 9.5 : 6.5 + Math.min(4, speed * 0.07) * (1 - fl.flow * 0.8) - fl.flow * 1.5;
     this.camDist = lerp(this.camDist, want, 1 - Math.exp(-dt * 4));
-    const off = gunner ? 4.2 : p.mode === 'titan' ? p.titan.def.height * 0.85 : p.mode === 'mounted' ? 2.3 : 1.7;
-    target.set(p.pos.x, p.pos.y + off, p.pos.z);
+    const off = gunner ? 4.2 : p.mode === 'titan' ? p.titan.def.height * 0.85 : p.mode === 'mounted' ? 2.3 : 1.7 - fl.flow * 0.3;
+    target.set(p.pos.x, p.pos.y + off, p.pos.z).add(fl.lag);
     this.lookDir(look);
     const cam = this.camera;
     // Kamera sur ya da binanın içine girmesin: engele kadar yaklaş.
@@ -1410,6 +1457,13 @@ export class Game {
       cam.position.z += (Math.random() - 0.5) * s;
       this.shake *= Math.exp(-dt * 6);
     }
+    if (fl.blur > 0.05 && !this.save.calm) {
+      // Rüzgâr: hız arttıkça kamera ince ince titrer.
+      const t = performance.now() * 0.001;
+      const k = fl.blur * fl.blur * 0.055;
+      cam.position.x += Math.sin(t * 31) * k;
+      cam.position.y += Math.sin(t * 37 + 1) * k;
+    }
     target.addScaledVector(look, 30);
     cam.lookAt(target);
     // Baskındaki top sahnesi: kamera güllenin ardından devin gözüne gider.
@@ -1440,7 +1494,7 @@ export class Game {
     }
     this.camRoll = lerp(this.camRoll, rollWant, 1 - Math.exp(-dt * R.rate));
     if (Math.abs(this.camRoll) > 1e-4) cam.rotateZ(this.camRoll);
-    const fov = 70 + clamp(speed / 50, 0, 1) * 16;
+    const fov = 70 + clamp(speed / 50, 0, 1) * 16 + fl.flow * 3 + fl.punch * 7 * fl.flow;
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 5));
       cam.updateProjectionMatrix();

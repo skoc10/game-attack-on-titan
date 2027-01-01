@@ -23,14 +23,20 @@ function fill(geo: THREE.BufferGeometry, r: RawSurface) {
 export const sculpt = (prims: Prim[], o: SculptOpts) => fill(new THREE.BufferGeometry(), sculptRaw(prims, o));
 
 const waiting = new WeakMap<THREE.BufferGeometry, (() => void)[]>();
+let pending = 0;
+
+/** Arka planda yontulmayı bekleyen yüzey sayısı. */
+export const sculptsPending = () => pending;
 
 /** Boş bir geometri döndürür; yüzey arka planda yontulup içine konur. O zamana dek (~0,1 sn) hiçbir şey çizilmez. */
 export function sculptLater(prims: Prim[], opts: SculptOpts): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
   waiting.set(geo, []);
+  pending++;
   // Dokunmatik cihazda ızgara seyrektir: üçgen sayısı ve yontma süresi yarıya iner.
   later({ prims, opts: LOW_POWER ? { ...opts, cell: opts.cell * 1.3 } : opts }, (raw: RawSurface) => {
     fill(geo, raw);
+    pending--;
     const done = waiting.get(geo) ?? [];
     waiting.delete(geo);
     for (const f of done) f();

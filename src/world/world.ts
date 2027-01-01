@@ -441,6 +441,8 @@ export class World {
 
   /** Buz Âlemi açıkken zemin her yerde bu yüksekliktedir (dünya aşağıda donmuş bekler). */
   realmY: number | null = null;
+  /** O diyarda üstünde yürünen iskele: yüksekliği ya da (iskele yoksa) null. */
+  realmDeck: ((x: number, z: number) => number | null) | null = null;
   /** Hareketli güverte (Koruyucu Dev'in göğüs tablası): (x, z) onun üstündeyse yüksekliği. */
   deck: ((x: number, z: number) => number | null) | null = null;
   /** Çim bitmeyen yer (göl gibi); boşsa her yerde biter. */
@@ -452,7 +454,10 @@ export class World {
 
   /** y hizasındaki bir cismi taşıyabilecek en yüksek yüzey (arazi, sur üstü, çatı, dev ağaç dalı ve yaprak kümesi). */
   groundAt(x: number, z: number, y: number) {
-    if (this.realmY !== null) return this.realmY;
+    if (this.realmY !== null) {
+      const pier = this.realmDeck?.(x, z) ?? null;
+      return pier !== null && y >= pier - 1.2 ? pier : this.realmY;
+    }
     let g = heightAt(x, z);
     const dk = this.deck?.(x, z) ?? null;
     if (dk !== null && y >= dk - 1.8) return Math.max(g, dk);

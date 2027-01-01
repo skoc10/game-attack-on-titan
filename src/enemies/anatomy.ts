@@ -38,7 +38,7 @@ const REST_LEG = 0.1;
 const JAW_OPEN = 0.34;
 
 /** Yontulacak biçimleri eklemin kendi ekseninde toplayan yardımcı. */
-class Clay {
+export class Clay {
   readonly prims: Prim[] = [];
   private joint = 0;
   private mat = 0;
@@ -212,7 +212,7 @@ function bodyClay(q: Shape) {
 }
 
 const cache = new Map<string, THREE.BufferGeometry>();
-function cached(key: string, make: () => THREE.BufferGeometry) {
+export function cached(key: string, make: () => THREE.BufferGeometry) {
   let g = cache.get(key);
   if (!g) cache.set(key, (g = make()));
   return g;
@@ -225,7 +225,7 @@ export function roundShape(q: Shape): Shape {
 }
 const keyOf = (q: Shape) => [q.big, q.bulk.toFixed(2), q.arm.toFixed(2), q.belly.toFixed(2), q.female, q.muscle, q.feet].join('|');
 
-const SKIN_AO: [number, number, number] = [0.72, 0.95, 1];
+export const SKIN_AO: [number, number, number] = [0.72, 0.95, 1];
 
 /** Boyundan ayak bileğine tek parça gövde; `JOINT` sırasıyla eklemlere bağlı. */
 export function bodyGeometry(q: Shape) {

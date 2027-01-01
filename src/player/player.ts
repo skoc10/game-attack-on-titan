@@ -11,6 +11,7 @@ import { angDiff, clamp, lerp, turnToward } from '../core/rng';
 import { CHARACTERS, type CharDef } from '../data/characters';
 import { crateLabel } from '../world/crates';
 import { FORMS } from '../data/titans';
+import { KIND } from '../systems/fxRules';
 import { applyGait, autoBend, buildHumanoid, disposeHumanoid, GEO, Rig, setLean, setTwist, settleHips, type Humanoid } from '../enemies/humanoid';
 import { gaitPose, noise1, runAmount, strideLength, type GaitPose } from '../systems/gait';
 import { CLASSES, type ClassDef } from './classes';
@@ -177,6 +178,8 @@ export class Player {
   private airT = 0;
   /** Takla: kalan süre ve yönü. */
   rollT = 0;
+  /** Sahnede oynatılırken: kayma payı (0..1) ve başın baktığı yön. Oyun sırasında boştur. */
+  staged: { slide: number; gaze: number } | null = null;
   private rollYaw = 0;
 
   private startRoll() {
@@ -539,6 +542,7 @@ export class Player {
       g.hud.toast('İki yanda tutunacak yer yok');
       return;
     }
+    const stood = this.onGround && this.mode === 'foot';
     if (this.mode === 'mounted') this.dismount(true);
     this.grapple.release();
     this.grapple.attach(hits[0].point, hits[0].giant);
@@ -548,6 +552,7 @@ export class Player {
     this.onGround = false;
     g.audio.hook();
     if (hits[1]) g.audio.hook(0.06);
+    g.flight.launch(this.grapple.anchor, stood);
   }
 
   // ---------------------------------------------------------------- girdiler
@@ -641,6 +646,7 @@ export class Player {
       // Tüfek: nişangâhta dev varsa ateş eder (kanca atılmaz).
     } else if (inp.mousePressed(0)) {
       let hooked = false;
+      const stood = this.onGround && this.mode === 'foot';
       const hit = this.gas > 0 && this.hookOff <= 0 ? this.grapple.aim(g) : null;
       if (hit) {
         if (this.mode === 'mounted') this.dismount(true);
@@ -648,7 +654,10 @@ export class Player {
         this.twin = false;
         this.stickyHook = false;
         hooked = this.grapple.fire(g);
-        if (hooked) this.moveTarget = null;
+        if (hooked) {
+          this.moveTarget = null;
+          g.flight.launch(this.grapple.anchor, stood);
+        }
       } else if (this.gas <= 0 && this.gasToastT <= 0) {
         this.gasToastT = 3;
         g.hud.toast('Gaz bitti — ikmal noktası bul');
@@ -2071,12 +2080,38 @@ export class Player {
     for (const c of this.cloakColors) c.mat.color.copy(on ? c.hood : c.base);
   }
 
+  /** Halat çekerken kalçadaki iki memeden geriye ince gaz püskürür. */
+  private jets(dt: number) {
+    if (!this.grapple.active || this.mode !== 'foot' || this.onGround) return;
+    const speed = this.vel.length();
+    this.jetT -= dt;
+    if (this.jetT > 0 || speed < 6) return;
+    this.jetT = 0.03;
+    const c = Math.cos(this.faceYaw);
+    const s = Math.sin(this.faceYaw);
+    for (const k of [-1, 1]) {
+      const back = -7 / speed;
+      this.game.smoke.emit(
+        this.pos.x - c * 0.24 * k - s * 0.3, this.pos.y + 0.92, this.pos.z + s * 0.24 * k - c * 0.3,
+        this.vel.x * (0.55 + back * 0.4), this.vel.y * (0.55 + back * 0.4) - 1.2, this.vel.z * (0.55 + back * 0.4),
+        0.34, 0xe8eef2, 0.1, 0.12, 2.4, KIND.mist,
+      );
+    }
+  }
+  private jetT = 0;
+
+  /** Kılıç savruluyor mu. */
+  get swinging() {
+    return this.swingT >= 0;
+  }
+
   animate(dt: number) {
     const g = this.game;
     this.syncHood();
     this.titan.tickHusk(dt);
-    this.grapple.updateLine(this);
-    this.grapple2.updateLine(this);
+    this.grapple.updateLine(g, this.twin ? -1 : 1, dt);
+    this.grapple2.updateLine(g, 1, dt);
+    this.jets(dt);
     const hs = Math.hypot(this.vel.x, this.vel.z);
     const moving = hs > 0.5;
 
@@ -2187,12 +2222,21 @@ export class Player {
         kneeL = 0.9;
         kneeR = 0.45;
         if (this.grapple.active) {
-          // Bir kol kancanın teline uzanır, öbürü dengede.
-          aL = -2.3;
-          aR = 0.8;
-          outR = 0.35;
-          elbowL = -0.25;
-          twist = 0.25;
+          // Teller belden çeker: gövde hıza uzanır, kılıçlı kollar geride süzülür; yükselirken bacaklar gerilir, düşerken toplanır.
+          const up = clamp(this.vel.y / 22, -1, 1);
+          const sway = Math.sin(now * 3.1) * 0.07;
+          tilt = Math.min(1.2, this.vel.length() / 31);
+          aL = 0.95 + sway;
+          aR = 0.7 - sway;
+          outL = 0.42 + Math.abs(bank) * 0.5;
+          outR = 0.5 + Math.abs(bank) * 0.5;
+          elbowL = -0.28;
+          elbowR = -0.42;
+          lL = 0.5 - up * 0.3 + sway;
+          lR = 0.12 + up * 0.14 - sway;
+          kneeL = 0.95 - up * 0.45;
+          kneeR = 0.42 - up * 0.2;
+          twist = sway * 1.4 - bank * 0.25;
         } else if (this.vel.y < -6) {
           aL = aR = -1.1;
           outL = outR = 0.9;
@@ -2214,8 +2258,8 @@ export class Player {
     }
     // Baş nişan alınan yere bakar; gövde öne yatıkken bile ileriyi görür.
     if (!this.dead && !this.grabbedBy) {
-      headYaw = clamp(angDiff(g.aimYaw(), this.faceYaw), -1.1, 1.1);
-      headPitch = clamp(-g.camPitch * 0.5 - tilt * 0.55, -0.9, 0.5);
+      headYaw = clamp(angDiff(this.staged ? this.staged.gaze : g.aimYaw(), this.faceYaw), -1.1, 1.1);
+      headPitch = clamp((this.staged ? 0 : -g.camPitch * 0.5) - tilt * 0.55, -0.9, 0.5);
     }
     if (this.dead) {
       gait = null;
@@ -2274,8 +2318,26 @@ export class Player {
         tilt = 0.05;
       }
     }
+    if (this.staged && this.staged.slide > 0.35) {
+      // Altından kayış: gövde geriye yatar, bir bacak önde gergin, öbürü altta kırık; arkadaki el yere sürter.
+      gait = null;
+      tilt = -1.16;
+      bob = 0.03;
+      lL = -0.16;
+      kneeL = 0.08;
+      lR = -0.85;
+      kneeR = 1.5;
+      aL = 1.25;
+      outL = 0.5;
+      elbowL = -0.15;
+      aR = 0.35;
+      outR = 0.6;
+      elbowR = -0.6;
+      headPitch = 0.75;
+      bank = 0;
+    }
     const k = 1 - Math.exp(-dt * 20);
-    const ks = 1 - Math.exp(-dt * 9);
+    const ks = 1 - Math.exp(-dt * (this.staged ? 18 : 9));
     this.bobY = lerp(this.bobY, bob, k);
     b.root.position.y += this.bobY;
     b.root.rotation.y = this.faceYaw;

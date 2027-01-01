@@ -9,6 +9,7 @@ import { RaidState, smashDamage, type RaidEvent } from '../systems/raidState';
 import { storeSave } from '../core/save';
 import { HALF_T, ringOf, spawnable, wallDist } from './layout';
 import type { Building } from './ruins';
+import { clearHeading, fieldTrack, wallTrack, type Track } from './intro/track';
 import { CHEST_DMG, GRAZE_DMG, SHOT_TIME, chestHit } from '../systems/raidState';
 
 const W = CFG.world;
@@ -187,7 +188,40 @@ export class Raid {
       g.giants.splice(i, 1);
     }
     this.placePlayer();
-    g.hud.banner(def.name.toLocaleUpperCase('tr'), `${def.place} — devler ${def.prep} saniye içinde geliyor`);
+    // Dev formundaki oyuncu kaçmaz: baskın sahnesiz başlar.
+    if (g.player.mode !== 'titan') this.openScene(def);
+    else this.announce(def);
+  }
+
+  /** Baskının açılışı: kısa sahne ve savunulacak yere kaçış; varınca devlerin gelmesine az kalmıştır. */
+  private openScene(def: RaidDef) {
+    const g = this.game;
+    const w = g.world;
+    const [x, , z] = this.respawnPoint()!;
+    const wall = def.kind === 'wall';
+    // Yolu kesen ev, ağaç, sur ya da yıkık duvar olmayan yönden gelinir.
+    const blocked = (px: number, pz: number) => {
+      const y = w.heightAt(px, pz);
+      return (w.solidAt(px, y + 1.2, pz, 0.8) ? 4 : 0) + (w.nearestTree(px, pz, 2.6) ? 1 : 0) + (Math.abs(wallDist(px, pz)) < 22 ? 6 : 0) + (g.bricks.blocks(px, y + 1, pz) ? 3 : 0);
+    };
+    const track = (len: number): Track =>
+      wall ? wallTrack(W.walls[def.zone].r - 1.7, this.outward, W.wallH, 1, len) : fieldTrack(x, z, clearHeading(x, z, len, this.outward, blocked).yaw, len, (px, pz) => w.heightAt(px, pz));
+    g.intro.play(def.id, {
+      track,
+      from: wall ? 1 : 0,
+      lane: wall ? 1.8 : 2.1,
+      done: () => {
+        this.placePlayer();
+        g.player.onGround = true;
+        if (this.state) this.state.t = Math.min(this.state.t, 5);
+        this.announce(def);
+      },
+    });
+  }
+
+  private announce(def: RaidDef) {
+    const g = this.game;
+    g.hud.banner(def.name.toLocaleUpperCase('tr'), `${def.place} — devler ${Math.ceil(this.state?.t ?? def.prep)} saniye içinde geliyor`);
     g.hud.toast(def.kind === 'purge' ? 'Yıkık evlerdeki devleri askerlerinle temizle — darbeler duvarı yalnızca değdiği yerden deler' : def.kind === 'village' ? 'Köyü savun: devler evleri yıkarsa köyün sağlamlığı düşer' : 'Suru savun: toplara geç (E), bacaklarını kes, ensesine ulaş');
     g.audio.giant('growl', 40, this.site.x + Math.sin(this.outward) * 300, this.site.z + Math.cos(this.outward) * 300, 3);
   }
@@ -224,11 +258,42 @@ export class Raid {
       if (gun) return gun;
       const x = this.site.x - Math.sin(this.outward) * 45;
       const z = this.site.z - Math.cos(this.outward) * 45;
-      return [x, this.game.world.heightAt(x, z) + 1, z];
+      return this.openGround(x, z);
     }
-    const x = this.site.x - Math.sin(this.outward) * 20;
-    const z = this.site.z - Math.cos(this.outward) * 20;
-    return [x, this.game.world.heightAt(x, z) + 1, z];
+    return this.openGround(this.site.x - Math.sin(this.outward) * 20, this.site.z - Math.cos(this.outward) * 20);
+  }
+
+  /** (x, z)'ye en yakın açıklık: ev duvarı ya da ağaç gövdesi içinde doğulmaz. */
+  private openGround(x: number, z: number): [number, number, number] {
+    const w = this.game.world;
+    const s = Math.sin(this.outward);
+    const c = Math.cos(this.outward);
+    const open = (px: number, pz: number) => {
+      // Arkada kameranın duracağı yer de açık olmalı: duvar dibinde başlanmaz.
+      for (const back of [0, 3, 6, 9]) {
+        const qx = px - s * back;
+        const qz = pz - c * back;
+        const y = w.heightAt(qx, qz) + 1.2;
+        if (w.solidAt(qx, y, qz, 2.2) || w.nearestTree(qx, qz, 1.6)) return false;
+      }
+      if (!this.game.bricks.active) return true;
+      // Yıkık evlerin içi boştur: çevre sık aralıkla yoklanır ki dört duvar arasında da başlanmasın.
+      const y = w.heightAt(px, pz) + 1.2;
+      for (let back = -4.5; back <= 9; back += 1.5) {
+        for (let k = -4.5; k <= 4.5; k += 1.5) if (this.game.bricks.blocks(px - s * back + c * k, y, pz - c * back - s * k)) return false;
+      }
+      return true;
+    };
+    for (let r = 0; r <= 40; r += 2.5) {
+      const n = r === 0 ? 1 : 16;
+      for (let i = 0; i < n; i++) {
+        const a = this.outward + (i / n) * Math.PI * 2;
+        const px = x + Math.sin(a) * r;
+        const pz = z + Math.cos(a) * r;
+        if (open(px, pz)) return [px, w.heightAt(px, pz) + 1, pz];
+      }
+    }
+    return [x, w.heightAt(x, z) + 1, z];
   }
 
   // ---------------------------------------------------------------- dalgalar

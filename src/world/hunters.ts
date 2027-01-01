@@ -105,6 +105,14 @@ export class Hunters {
     if (i >= 0) this.list.splice(i, 1);
   }
 
+  /** Baskın açılışında askerler gözden çekilir. */
+  hide(on: boolean) {
+    for (const u of this.list) {
+      u.h.root.visible = !on;
+      if (on) u.rope.visible = false;
+    }
+  }
+
   /** Görünen avcı sayıları (dost, düşman). */
   get counts() {
     const foes = this.list.filter((u) => u.hostile).length;

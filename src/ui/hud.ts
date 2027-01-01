@@ -75,7 +75,7 @@ export class Hud {
       <div class="blind" data-id="blind"></div>
       <div class="wheel" data-id="wheel"></div>
       <div class="awakeVig" data-id="awakeVig"></div><div class="awakeBar" data-id="awakeBar"><i data-id="awakeFill"></i></div>
-      <div class="cine" data-id="cine" data-key="Enter"><i></i><div class="cineTitle"><small data-id="cineLabel"></small><b data-id="cineTitle"></b></div><div class="cineFoot"><p data-id="cineText"></p><span data-id="cineKeys"></span></div></div>
+      <div class="cine" data-id="cine" data-key="Enter"><i></i><div class="cineTitle"><small data-id="cineLabel"></small><b data-id="cineTitle"></b></div><div class="cineFoot"><p data-id="cineText"></p><span data-id="cineKeys"></span></div><div class="dodge" data-id="dodge"><button data-id="dodgeA" data-key="KeyA"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="1"/></svg><b>A</b><small>sola</small></button><button data-id="dodgeS" data-key="KeyS"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="1"/></svg><b>S</b><small>eğil</small></button><button data-id="dodgeD" data-key="KeyD"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="1"/></svg><b>D</b><small>sağa</small></button></div><div class="dodgeMark" data-id="dodgeMark"></div><div class="dodgeInfo" data-id="dodgeInfo"></div><button class="cineSkip" data-key="Escape">GEÇ ›</button></div>
       <div class="dialog" data-id="dialog" data-key="Enter"><b data-id="dialogWho"></b><span data-id="dialogText"></span><kbd>Enter</kbd><em class="tapNext">dokun ›</em></div>
       <div class="bl">
         <div class="row"><span class="label">CAN</span><div class="bar hp"><i data-id="hp"></i></div></div>
@@ -166,6 +166,18 @@ export class Hud {
     requestAnimationFrame(() => {
       this.flashEl.style.transition = `opacity ${time}s ease-out`;
       this.flashEl.style.opacity = '0';
+    });
+  }
+
+  /** Ekran `time` saniyede kararır; açmak için ardından `flash` çağrılır. */
+  fade(time: number) {
+    this.flashEl.style.transition = 'none';
+    this.flashEl.style.background = '#000000';
+    this.flashEl.style.opacity = time > 0 ? '0' : '1';
+    if (time <= 0) return;
+    requestAnimationFrame(() => {
+      this.flashEl.style.transition = `opacity ${time}s ease-in`;
+      this.flashEl.style.opacity = '1';
     });
   }
 
@@ -266,7 +278,25 @@ export class Hud {
     if (g.blood.awake) this.el.awakeFill.style.width = `${(100 * g.blood.awakeT) / CFG.blood.celik.dur}%`;
     this.el.trialBtn.style.display = freeUnlocked(g.save) ? '' : 'none';
     // Ara sahne: üstte ve altta siyah şerit, altta anlatıcının yazısı; ilk çekimde sezon başlığı.
-    const cv = g.cinema.view();
+    this.root.classList.toggle('shot', g.flight.active);
+    const intro = g.intro.view();
+    const run = intro?.run ?? null;
+    const cv = g.cinema.view() ?? (intro ? { ...intro, n: 0, of: 0 } : null);
+    this.el.cine.classList.toggle('run', run !== null);
+    if (run) {
+      // Kaçış: gereken tuş büyür, çevresindeki halka darbeye kalan süreyi gösterir.
+      for (const k of ['A', 'S', 'D'] as const) {
+        const el = this.el[`dodge${k}`];
+        const on = run.key === k;
+        el.classList.toggle('on', on && run.answer === null);
+        el.classList.toggle('ok', on && run.answer === true);
+        el.classList.toggle('bad', on && run.answer === false);
+        el.style.setProperty('--left', on ? run.left.toFixed(3) : '0');
+      }
+      this.text('dodgeMark', run.mark === 'ok' ? 'SIYRILDIN' : run.mark === 'bad' ? 'DARBE ALDIN' : '');
+      this.el.dodgeMark.className = `dodgeMark ${run.mark}`;
+      this.html('dodgeInfo', `<span>${Math.min(run.n + 1, run.of)}/${run.of}</span>${[0, 1, 2].map((i) => `<i class="${i < run.misses ? 'x' : ''}"></i>`).join('')}`);
+    }
     this.el.cine.classList.toggle('show', cv !== null);
     this.root.classList.toggle('cinema', cv !== null);
     if (cv) {
@@ -274,7 +304,7 @@ export class Hud {
       this.text('cineLabel', cv.label);
       this.text('cineTitle', cv.title);
       this.el.cine.classList.toggle('first', cv.first);
-      this.html('cineKeys', `${cv.n}/${cv.of} · <kbd>Enter</kbd> sıradaki · <kbd>Esc</kbd> geç`);
+      this.html('cineKeys', run ? '<kbd>A</kbd> sola kaç · <kbd>S</kbd> altından kay · <kbd>D</kbd> sağa kaç · <kbd>Esc</kbd> geç' : `${cv.of ? `${cv.n}/${cv.of} · ` : ''}<kbd>Enter</kbd> sıradaki · <kbd>Esc</kbd> geç`);
     }
     // Özellikler sayfası: teknikler, soğukkanlılık ve kostümler.
     const kv = g.techPage.view();

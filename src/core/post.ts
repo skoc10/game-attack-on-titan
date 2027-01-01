@@ -19,10 +19,11 @@ const GradeShader = {
     saturation: { value: 1.1 },
     contrast: { value: 0.16 },
     sharpen: { value: 0.22 },
+    rush: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec2 texel; uniform float vignette; uniform float saturation; uniform float contrast; uniform float sharpen;
+    uniform sampler2D tDiffuse; uniform vec2 texel; uniform float vignette; uniform float saturation; uniform float contrast; uniform float sharpen; uniform float rush;
     varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
@@ -30,6 +31,16 @@ const GradeShader = {
       vec3 n = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb
              + texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
       c.rgb = clamp(c.rgb + (c.rgb - n * 0.25) * sharpen, 0.0, 1.0);
+      // Hız: kenarlar merkezden dışarı doğru akar; ortası (nişan) hep nettir.
+      if (rush > 0.01) {
+        vec2 r = vUv - 0.5;
+        float k = rush * smoothstep(0.16, 0.62, length(r));
+        if (k > 0.004) {
+          vec3 sum = c.rgb;
+          for (int i = 1; i < 9; i++) sum += texture2D(tDiffuse, vUv - r * k * 0.075 * float(i) / 8.0).rgb;
+          c.rgb = mix(c.rgb, sum / 9.0, min(1.0, k * 5.0));
+        }
+      }
       // Yumuşak S eğrisi: orta tonlar derinleşir, ışıklar ve gölgeler kırpılmaz.
       c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), contrast);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -149,6 +160,11 @@ export class PostFx {
     this.composer.setSize(w, h);
     this.bloom.resolution.set((w * pixelRatio) / 2, (h * pixelRatio) / 2);
     this.grade.uniforms.texel.value.set(1 / (w * pixelRatio), 1 / (h * pixelRatio));
+  }
+
+  /** Hız bulanıklığı 0..1. */
+  set rush(k: number) {
+    this.grade.uniforms.rush.value = k;
   }
 
   render() {
